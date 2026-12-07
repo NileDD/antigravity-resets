@@ -31,7 +31,7 @@ const enPath = isZh
   : currentPath;
 const zhPath = isZh 
   ? currentPath 
-  : (currentPath === '/' ? '/zh/' : `/zh${currentPath}`);
+  : (currentPath.startsWith('/admin') ? '/zh/' : (currentPath === '/' ? '/zh/' : `/zh${currentPath}`));
 
 const socialImage = ogImage || (isZh ? '/og-zh.png' : '/og-en.png');
 const fullOgImageUrl = new URL(socialImage, 'https://reset-antigravity.com').toString();

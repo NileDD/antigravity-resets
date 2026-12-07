@@ -80,8 +80,11 @@ export async function postTweetToX(
   const endpoint = 'https://api.twitter.com/2/tweets';
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
 
+  const isPlanned = reset.event_kind === 'planned';
   const tweetText = [
-    `⚡ Google Antigravity global quota reset confirmed!`,
+    isPlanned
+      ? `📢 [PLANNED] Google Antigravity upcoming quota reset notice:`
+      : `⚡ Google Antigravity global quota reset confirmed!`,
     ``,
     `🕒 Time: ${reset.reset_at} (UTC)`,
     `🔍 Source: ${reset.source_author || reset.source_type}`,

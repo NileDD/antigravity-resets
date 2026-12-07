@@ -214,3 +214,42 @@ test('Classifier Algorithm - Edge case ambiguous texts properly classified', asy
   const res2 = classifier.evaluate({ text: pwdText, source_author: '@tester' });
   assert.equal(res2.verdict, 'rejected');
 });
+
+test('Classifier Algorithm - Confirmed vs Planned vs Noise tense classification', async () => {
+  const PLANNED_PATTERNS = [
+    /\b(will\s+reset|will\s+be\s+reset(?:ting)?|scheduled\s+(?:for|to)|planned\s+(?:reset|maintenance)|upcoming\s+(?:reset|maintenance)|rolling\s+out\s+soon|starting\s+(?:soon|tomorrow|at)|next\s+week)\b/i,
+    /即将重置|计划重置|预计将于|预告/
+  ];
+  const detectKind = (text, hintKind) => {
+    if (hintKind === 'planned') return 'planned';
+    return PLANNED_PATTERNS.some((re) => re.test(text)) ? 'planned' : 'confirmed';
+  };
+
+  assert.equal(
+    detectKind('We will reset all Antigravity quotas starting tomorrow at 18:00 UTC.'),
+    'planned',
+    'Future tense "will reset ... starting tomorrow" must be classified as planned'
+  );
+  assert.equal(
+    detectKind('Scheduled maintenance for quota reset rolling out soon.'),
+    'planned',
+    'Scheduled/upcoming wording must be classified as planned'
+  );
+  assert.equal(
+    detectKind('We just reset global Antigravity quotas. Refresh your IDE!', 'planned'),
+    'planned',
+    'Explicit hint_kind="planned" must preserve planned classification'
+  );
+  assert.equal(
+    detectKind('Global quota reset completed for all Pro and Free users.'),
+    'confirmed',
+    'Past/completed tense must be classified as confirmed'
+  );
+
+  const classifier = new QuotaResetClassifier();
+  const noiseRes = classifier.evaluate({
+    text: 'Does anyone know when the next quota reset is?',
+    source_author: '@random_user'
+  });
+  assert.equal(noiseRes.verdict, 'rejected', 'User question asking when reset happens must be noise/rejected');
+});

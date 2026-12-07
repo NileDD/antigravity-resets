@@ -32,14 +32,23 @@ export async function dispatchEmailNotifications(
     const isZh = sub.locale === 'zh';
     const unsubUrl = `${appUrl}/api/unsubscribe?token=${encodeURIComponent(sub.unsub_token_hash)}`;
 
-    const subject = isZh
-      ? `⚡ [Antigravity] 全球额度已重置 (${new Date(reset.reset_at).toUTCString()})`
-      : `⚡ [Antigravity] Global Quota Reset Confirmed (${new Date(reset.reset_at).toUTCString()})`;
+    const isPlanned = reset.event_kind === 'planned';
+    const subject = isPlanned
+      ? (isZh
+          ? `📢 【官方预告】[Antigravity] 即将进行配额重置 (${new Date(reset.reset_at).toUTCString()})`
+          : `📢 [PLANNED] [Antigravity] Upcoming Quota Reset Notice (${new Date(reset.reset_at).toUTCString()})`)
+      : (isZh
+          ? `⚡ [Antigravity] 全球额度已重置 (${new Date(reset.reset_at).toUTCString()})`
+          : `⚡ [Antigravity] Global Quota Reset Confirmed (${new Date(reset.reset_at).toUTCString()})`);
+
+    const headingZh = isPlanned ? '📢 【官方预告】Antigravity 即将重置配额' : '⚡ Antigravity 额度已完成全球重置';
+    const headingEn = isPlanned ? '📢 [PLANNED] Antigravity Upcoming Quota Reset Notice' : '⚡ Antigravity Global Quota Reset Confirmed';
+    const accentColor = isPlanned ? '#F59E0B' : '#00F5D4';
 
     const htmlBody = isZh
       ? `
         <div style="background-color: #07090E; color: #E2E8F0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-          <h2 style="color: #00F5D4; margin-top: 0;">⚡ Antigravity 额度已完成全球重置</h2>
+          <h2 style="color: ${accentColor}; margin-top: 0;">${headingZh}</h2>
           <p style="font-size: 16px; line-height: 1.6;">${reset.summary_zh}</p>
           <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 16px; margin: 16px 0;">
             <p style="margin: 4px 0; color: #94A3B8;">重置时间 (UTC): <strong style="color: #F8FAFC;">${reset.reset_at}</strong></p>
@@ -53,7 +62,7 @@ export async function dispatchEmailNotifications(
       `
       : `
         <div style="background-color: #07090E; color: #E2E8F0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;">
-          <h2 style="color: #00F5D4; margin-top: 0;">⚡ Antigravity Global Quota Reset Confirmed</h2>
+          <h2 style="color: ${accentColor}; margin-top: 0;">${headingEn}</h2>
           <p style="font-size: 16px; line-height: 1.6;">${reset.summary_en}</p>
           <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 16px; margin: 16px 0;">
             <p style="margin: 4px 0; color: #94A3B8;">Reset Time (UTC): <strong style="color: #F8FAFC;">${reset.reset_at}</strong></p>

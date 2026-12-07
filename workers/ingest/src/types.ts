@@ -19,6 +19,7 @@ export interface IngestEnv {
 }
 
 export type ResetStatus = 'published' | 'pending' | 'rejected';
+export type ResetEventKind = 'confirmed' | 'planned';
 export type ResetConfidence = 'high' | 'low' | 'manual';
 export type ResetSourceType = 'primary_tracker' | 'socialdata' | 'x_rss' | 'manual';
 
@@ -29,12 +30,14 @@ export interface RawCandidate {
   source_url: string;
   source_author?: string;
   raw_text: string;
+  hint_kind?: ResetEventKind;
 }
 
 export interface ClassifiedReset {
   event_uid: string;
   reset_at: string;
   status: ResetStatus;
+  event_kind: ResetEventKind;
   confidence: ResetConfidence;
   scope: string;
   source_type: ResetSourceType;

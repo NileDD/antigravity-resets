@@ -196,6 +196,19 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                   <option value="low">low (Hold for draft)</option>
                 </select>
               </div>
+
+              <!-- event_kind -->
+              <div>
+                <label class="block text-slate-400 mb-1">Event Kind</label>
+                <select 
+                  id="form-event-kind" 
+                  name="event_kind" 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                >
+                  <option value="confirmed">confirmed (Global Reset Happened)</option>
+                  <option value="planned">planned (Official Notice / Maintenance)</option>
+                </select>
+              </div>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -426,6 +439,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <div>
                 <span class="text-cyan-300 font-bold">${item.reset_at}</span>
                 <span class="text-slate-400 ml-2">[${item.scope}]</span>
+                ${item.event_kind === 'planned' ? '<span class="ml-2 px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-300 font-bold">PLANNED</span>' : ''}
               </div>
               <span class="text-emerald-400">Published</span>
             </div>

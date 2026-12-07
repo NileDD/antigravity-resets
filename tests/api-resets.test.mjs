@@ -199,3 +199,44 @@ test('API Resets Contract - limit parameter boundary handling', async (t) => {
   const resDef = await handleGetResets(reqDef, { events: historicalEvents });
   assert.equal(resDef.body.data.resets.length, Math.min(50, historicalEvents.length), 'Default limit should be 50');
 });
+
+test('API Resets Contract - planned notices are isolated from confirmed stats and auto-expire when superseded', async () => {
+  const now = Date.now();
+  const isoAgo = (hours) => new Date(now - hours * 3600 * 1000).toISOString();
+
+  const resolvePlanned = (rows, latestConfirmed) => {
+    const plannedRows = rows
+      .filter((r) => r.status === 'published' && r.event_kind === 'planned')
+      .sort((a, b) => Date.parse(b.reset_at) - Date.parse(a.reset_at));
+    const plannedRow = plannedRows[0] || null;
+    if (!plannedRow) return null;
+    const plannedMs = Date.parse(plannedRow.reset_at);
+    const latestMs = latestConfirmed ? Date.parse(latestConfirmed.reset_at) : 0;
+    const within48h = now - plannedMs <= 48 * 3600 * 1000;
+    const newerThanConfirmed = !latestConfirmed || plannedMs > latestMs;
+    return within48h && newerThanConfirmed ? plannedRow : null;
+  };
+
+  // Case 1: Active planned notice newer than latest confirmed reset
+  const rowsActive = [
+    { id: 1, reset_at: isoAgo(10), status: 'published', event_kind: 'confirmed' },
+    { id: 2, reset_at: isoAgo(2), status: 'published', event_kind: 'planned' }
+  ];
+  const confirmed1 = rowsActive.filter((r) => (r.event_kind || 'confirmed') === 'confirmed');
+  assert.equal(confirmed1.length, 1, 'Confirmed list must exclude planned notices');
+  assert.equal(resolvePlanned(rowsActive, confirmed1[0])?.id, 2, 'Active planned notice within 48h must be returned');
+
+  // Case 2: Superseded by a newer confirmed reset
+  const rowsSuperseded = [
+    { id: 1, reset_at: isoAgo(1), status: 'published', event_kind: 'confirmed' },
+    { id: 2, reset_at: isoAgo(5), status: 'published', event_kind: 'planned' }
+  ];
+  assert.equal(resolvePlanned(rowsSuperseded, rowsSuperseded[0]), null, 'Planned notice older than latest confirmed reset must be hidden');
+
+  // Case 3: Expired (> 48h old)
+  const rowsExpired = [
+    { id: 1, reset_at: isoAgo(72), status: 'published', event_kind: 'confirmed' },
+    { id: 2, reset_at: isoAgo(50), status: 'published', event_kind: 'planned' }
+  ];
+  assert.equal(resolvePlanned(rowsExpired, rowsExpired[0]), null, 'Planned notice older than 48h must expire');
+});

@@ -46,6 +46,7 @@ export async function handleAdminCreateReset(request: Request, env: Env): Promis
   const resetAt = body.reset_at ? new Date(body.reset_at).toISOString() : new Date().toISOString();
   const eventUid = body.event_uid || `manual-${Date.now()}`;
   const status = body.status === 'pending' ? 'pending' : 'published';
+  const eventKind = body.event_kind === 'planned' ? 'planned' : 'confirmed';
   const scope = body.scope || 'global';
   const sourceType = body.source_type || 'manual';
   const sourceUrl = body.source_url || 'https://reset-antigravity.com';
@@ -55,15 +56,16 @@ export async function handleAdminCreateReset(request: Request, env: Env): Promis
 
   const res = await env.DB.prepare(
     `INSERT INTO resets (
-      event_uid, reset_at, status, confidence, scope,
+      event_uid, reset_at, status, event_kind, confidence, scope,
       source_type, source_url, source_author,
       summary_en, summary_zh
-    ) VALUES (?, ?, ?, 'manual', ?, ?, ?, ?, ?, ?) RETURNING *`
+    ) VALUES (?, ?, ?, ?, 'manual', ?, ?, ?, ?, ?, ?) RETURNING *`
   )
     .bind(
       eventUid,
       resetAt,
       status,
+      eventKind,
       scope,
       sourceType,
       sourceUrl,
@@ -99,6 +101,10 @@ export async function handleAdminPatchReset(request: Request, env: Env, idStr: s
   if (body.status && ['published', 'pending', 'rejected'].includes(body.status)) {
     updates.push('status = ?');
     bindings.push(body.status);
+  }
+  if (body.event_kind && ['confirmed', 'planned'].includes(body.event_kind)) {
+    updates.push('event_kind = ?');
+    bindings.push(body.event_kind);
   }
   if (body.reset_at) {
     updates.push('reset_at = ?');

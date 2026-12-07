@@ -8,20 +8,20 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
   const limit = Math.min(Math.max(limitParam, 1), 100);
   const offset = Math.max(offsetParam, 0);
 
-  // 1. Fetch paginated published resets
+  // 1. Fetch paginated published confirmed resets
   const { results: items } = await env.DB.prepare(
     `SELECT * FROM resets 
-     WHERE status = 'published' 
+     WHERE status = 'published' AND event_kind = 'confirmed'
      ORDER BY reset_at DESC 
      LIMIT ? OFFSET ?`
   )
     .bind(limit, offset)
     .all<ResetItem>();
 
-  // 2. Fetch all published reset timestamps for interval & median calculations
+  // 2. Fetch all published confirmed reset timestamps for interval & median calculations
   const { results: allTimestamps } = await env.DB.prepare(
     `SELECT reset_at FROM resets 
-     WHERE status = 'published' 
+     WHERE status = 'published' AND event_kind = 'confirmed'
      ORDER BY reset_at ASC`
   ).all<{ reset_at: string }>();
 
@@ -71,7 +71,7 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
   const { results: dailyCounts } = await env.DB.prepare(
     `SELECT substr(reset_at, 1, 10) as day, COUNT(*) as cnt 
      FROM resets 
-     WHERE status = 'published' AND reset_at >= ?
+     WHERE status = 'published' AND event_kind = 'confirmed' AND reset_at >= ?
      GROUP BY day`
   )
     .bind(startDateStr)
@@ -96,9 +96,29 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
 
   const latestItem = items && items.length > 0 ? items[0] : null;
 
+  // 5. Fetch latest active official planned notice (within 48h and newer than latest confirmed reset)
+  const plannedRow = await env.DB.prepare(
+    `SELECT * FROM resets 
+     WHERE status = 'published' AND event_kind = 'planned' 
+     ORDER BY reset_at DESC 
+     LIMIT 1`
+  ).first<ResetItem>();
+
+  let activePlanned: ResetItem | null = null;
+  if (plannedRow) {
+    const plannedMs = Date.parse(plannedRow.reset_at);
+    const latestMs = latestItem ? Date.parse(latestItem.reset_at) : 0;
+    const within48h = Number.isFinite(plannedMs) && Date.now() - plannedMs <= 48 * 3600 * 1000;
+    const newerThanConfirmed = !latestItem || (Number.isFinite(plannedMs) && plannedMs > latestMs);
+    if (within48h && newerThanConfirmed) {
+      activePlanned = plannedRow;
+    }
+  }
+
   return jsonResponse({
     items: items || [],
     latest: latestItem,
+    planned: activePlanned,
     stats: {
       totalCount: allTimestamps ? allTimestamps.length : 0,
       averageIntervalSeconds,

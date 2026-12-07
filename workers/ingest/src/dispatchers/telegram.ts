@@ -12,8 +12,12 @@ export async function broadcastToTelegramChannel(
   }
 
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
+  const isPlanned = reset.event_kind === 'planned';
+  const header = isPlanned
+    ? `📢 <b>[PLANNED / 官方预告] Google Antigravity Upcoming Reset Notice</b>`
+    : `⚡ <b>Google Antigravity Quota Reset Confirmed!</b>`;
   const text = [
-    `⚡ <b>Google Antigravity Quota Reset Confirmed!</b>`,
+    header,
     ``,
     `🕒 <b>Time:</b> <code>${reset.reset_at} (UTC)</code>`,
     `🌐 <b>Scope:</b> <code>${reset.scope}</code>`,

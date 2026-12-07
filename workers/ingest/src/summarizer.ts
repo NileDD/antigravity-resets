@@ -1,8 +1,11 @@
 import type { IngestEnv } from './types.ts';
 
+export type SemanticKind = 'confirmed' | 'planned' | 'noise';
+
 export interface SummaryResult {
   summary_en: string;
   summary_zh: string;
+  event_kind?: SemanticKind;
 }
 
 /**
@@ -22,8 +25,14 @@ function parseAiJsonResponse(text: string): SummaryResult | null {
       if (typeof parsed.summary_en === 'string' && typeof parsed.summary_zh === 'string') {
         const en = parsed.summary_en.trim().replace(/^["']|["']$/g, '');
         const zh = parsed.summary_zh.trim().replace(/^["']|["']$/g, '');
+        const kind =
+          parsed.event_kind === 'confirmed' ||
+          parsed.event_kind === 'planned' ||
+          parsed.event_kind === 'noise'
+            ? (parsed.event_kind as SemanticKind)
+            : undefined;
         if (en && zh) {
-          return { summary_en: en, summary_zh: zh };
+          return { summary_en: en, summary_zh: zh, event_kind: kind };
         }
       }
     }
@@ -37,11 +46,23 @@ function parseAiJsonResponse(text: string): SummaryResult | null {
 /**
  * Fallback template summary when AI is unavailable or fails
  */
-export function getFallbackSummary(rawText: string, author?: string): SummaryResult {
+export function getFallbackSummary(
+  rawText: string,
+  author?: string,
+  eventKind: 'confirmed' | 'planned' = 'confirmed'
+): SummaryResult {
   const authorStr = author || 'Official team';
+  if (eventKind === 'planned') {
+    return {
+      summary_en: `Google Antigravity upcoming quota reset notice via ${authorStr}.`,
+      summary_zh: `通过 ${authorStr} 发布 Google Antigravity 即将重置配额预告。`,
+      event_kind: 'planned'
+    };
+  }
   return {
     summary_en: `Google Antigravity global quota reset confirmed via ${authorStr}.`,
-    summary_zh: `通过 ${authorStr} 确认 Google Antigravity 全球配额已重置。`
+    summary_zh: `通过 ${authorStr} 确认 Google Antigravity 全球配额已重置。`,
+    event_kind: 'confirmed'
   };
 }
 
@@ -56,12 +77,16 @@ async function callWorkersAi(
   if (!ai || typeof ai.run !== 'function') return null;
 
   const systemPrompt = `You are a concise telemetry intelligence assistant for Google Antigravity quota resets.
-Given an official post text, extract a faithful, precise summary in both English and Simplified Chinese.
+Given an official post text, classify its tense/semantic kind and extract a faithful, precise summary in both English and Simplified Chinese.
 Strict constraints:
-1. ONLY state facts directly mentioned in the text (e.g. model names like Gemini, Argon, Neon, caching speedups, anniversary, etc.).
-2. NEVER hallucinate or assume models or tiers not explicitly mentioned.
-3. Keep English <= 140 characters, Chinese <= 40 characters.
-4. Output MUST be strictly valid raw JSON with keys "summary_en" and "summary_zh". No markdown, no explanations.`;
+1. Classify "event_kind" as:
+   - "confirmed": the quota reset HAS already happened / completed / is live now (past or present completed state).
+   - "planned": an official notice of an UPCOMING / scheduled / future quota reset or maintenance ("will reset", "scheduled", "soon", "tomorrow").
+   - "noise": questions asking when reset happens, jokes, complaints, or unrelated chatter.
+2. ONLY state facts directly mentioned in the text (e.g. model names like Gemini, Argon, Neon, caching speedups, anniversary, etc.).
+3. NEVER hallucinate or assume models or tiers not explicitly mentioned.
+4. Keep English <= 140 characters, Chinese <= 40 characters.
+5. Output MUST be strictly valid raw JSON with keys "event_kind", "summary_en", and "summary_zh". No markdown, no explanations.`;
 
   const userPrompt = `Author: ${author || 'Official team'}
 Post Text: "${rawText.replace(/\n+/g, ' ')}"`;
@@ -93,8 +118,8 @@ async function callGeminiAi(
   try {
     const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent?key=${apiKey}`;
     const prompt = `You are a concise telemetry summarizer for Google Antigravity quota resets.
-Extract faithful bilingual summaries from this tweet by ${author || 'Official team'}: "${rawText}".
-Output strictly raw JSON without markdown: {"summary_en": "Concise English <= 140 chars", "summary_zh": "简洁中文 <= 40 字"}`;
+Classify "event_kind" as "confirmed" (already reset / live now), "planned" (upcoming / scheduled future notice), or "noise" (question / unrelated chatter), and extract faithful bilingual summaries from this tweet by ${author || 'Official team'}: "${rawText}".
+Output strictly raw JSON without markdown: {"event_kind": "confirmed", "summary_en": "Concise English <= 140 chars", "summary_zh": "简洁中文 <= 40 字"}`;
 
     const res = await fetch(url, {
       method: 'POST',
@@ -126,9 +151,10 @@ Output strictly raw JSON without markdown: {"summary_en": "Concise English <= 14
 export async function generateResetSummary(
   env: IngestEnv,
   rawText: string,
-  author?: string
+  author?: string,
+  defaultEventKind: 'confirmed' | 'planned' = 'confirmed'
 ): Promise<SummaryResult> {
-  const fallback = getFallbackSummary(rawText, author);
+  const fallback = getFallbackSummary(rawText, author, defaultEventKind);
 
   // Short-circuit if empty text
   if (!rawText || !rawText.trim()) {

@@ -113,13 +113,20 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
           continue;
         }
 
-        // Generate high-fidelity AI summaries if published event
+        // Generate high-fidelity AI summaries & semantic tense check if published event
         if (classified.status === 'published') {
           const aiSummary = await generateResetSummary(
             env,
             candidate.raw_text,
-            candidate.source_author
+            candidate.source_author,
+            classified.event_kind
           );
+          if (aiSummary?.event_kind === 'noise') {
+            continue;
+          }
+          if (aiSummary?.event_kind === 'planned' || aiSummary?.event_kind === 'confirmed') {
+            classified.event_kind = aiSummary.event_kind;
+          }
           if (aiSummary && aiSummary.summary_en && aiSummary.summary_zh) {
             classified.summary_en = aiSummary.summary_en;
             classified.summary_zh = aiSummary.summary_zh;
@@ -129,15 +136,16 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
         // Insert into D1 database
         const insertRes = await env.DB.prepare(
           `INSERT INTO resets (
-            event_uid, reset_at, status, confidence, scope,
+            event_uid, reset_at, status, event_kind, confidence, scope,
             source_type, source_url, source_author,
             summary_en, summary_zh
-          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`
+          ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING id, created_at`
         )
           .bind(
             classified.event_uid,
             classified.reset_at,
             classified.status,
+            classified.event_kind,
             classified.confidence,
             classified.scope,
             classified.source_type,

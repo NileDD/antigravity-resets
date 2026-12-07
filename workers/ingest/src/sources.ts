@@ -230,13 +230,20 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
           const resetAt = item.reset_at || item.announced_at || item.timestamp || new Date().toISOString();
           const uid = tweetId ? `x-status-${tweetId}` : await sha256Hex(`${orgUrl}:${resetAt}`);
 
+          const isPlannedHint =
+            item.event_kind === 'planned' ||
+            item.status === 'planned' ||
+            item.planned === true ||
+            /\bplanned\b/i.test(String(item.badge || item.type || item.kind || ''));
+
           candidates.push({
             event_uid: uid,
             reset_at: new Date(resetAt).toISOString(),
             source_type: 'primary_tracker',
             source_url: tweetUrl || orgUrl,
             source_author: author,
-            raw_text: item.summary || item.text || item.summary_en || 'Antigravity quota reset signal.'
+            raw_text: item.summary || item.text || item.summary_en || 'Antigravity quota reset signal.',
+            hint_kind: isPlannedHint ? 'planned' : undefined
           });
         }
         if (candidates.length > 0) {
@@ -290,7 +297,8 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
           source_type: 'primary_tracker',
           source_url: `https://x.com/${author}/status/${tweetId}`,
           source_author: `@${author}`,
-          raw_text: context || `Resetting quota on Antigravity confirmed by @${author}`
+          raw_text: context || `Resetting quota on Antigravity confirmed by @${author}`,
+          hint_kind: /\bplanned\b/i.test(context) ? 'planned' : undefined
         });
       }
     } else {

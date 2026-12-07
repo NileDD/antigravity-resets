@@ -17,6 +17,7 @@ export interface ResetItem {
   event_uid: string;
   reset_at: string;
   status: 'published' | 'pending' | 'rejected';
+  event_kind?: 'confirmed' | 'planned';
   confidence: 'high' | 'low' | 'manual';
   scope: string;
   source_type: string;

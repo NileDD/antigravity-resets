@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import HeroStatus, { type ResetEvent } from '../../components/HeroStatus.astro';
+import PlannedNoticeBanner from '../../components/PlannedNoticeBanner.astro';
 import CountdownModule from '../../components/CountdownModule.astro';
 import Heatmap26Weeks from '../../components/Heatmap26Weeks.astro';
 import TapButton from '../../components/TapButton.astro';
@@ -31,6 +32,7 @@ const medianInterval = intervals.length === 0
 ---
 
 <BaseLayout locale="zh" title="Google Antigravity 全球配额重置监测">
+  <PlannedNoticeBanner locale="zh" />
   <!-- 第 1 段：开放式大字 Hero（无外框，唯一醒目 H1 与正向秒表） -->
   <section>
     <HeroStatus locale="zh" latestEvent={latestEvent} />

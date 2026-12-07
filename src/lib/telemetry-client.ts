@@ -9,6 +9,7 @@ export interface ResetItem {
   event_uid: string;
   reset_at: string;
   status: string;
+  event_kind?: 'confirmed' | 'planned';
   confidence: string;
   scope: string;
   source_type: string;
@@ -22,7 +23,8 @@ export interface ResetItem {
 
 export interface TelemetryResponse {
   items: ResetItem[];
-  latest?: ResetItem;
+  latest?: ResetItem | null;
+  planned?: ResetItem | null;
   stats?: {
     totalCount: number;
     averageIntervalSeconds: number;

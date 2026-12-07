@@ -1,6 +1,7 @@
 ---
 import BaseLayout from '../layouts/BaseLayout.astro';
 import HeroStatus, { type ResetEvent } from '../components/HeroStatus.astro';
+import PlannedNoticeBanner from '../components/PlannedNoticeBanner.astro';
 import CountdownModule from '../components/CountdownModule.astro';
 import Heatmap26Weeks from '../components/Heatmap26Weeks.astro';
 import TapButton from '../components/TapButton.astro';
@@ -31,6 +32,7 @@ const medianInterval = intervals.length === 0
 ---
 
 <BaseLayout locale="en" title="Google Antigravity Global Quota Resets">
+  <PlannedNoticeBanner locale="en" />
   <!-- Tier 1: Open-Frame Minimalist Hero (No Enclosing Box, Clear H1 & Stopwatch) -->
   <section>
     <HeroStatus locale="en" latestEvent={latestEvent} />

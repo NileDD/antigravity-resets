@@ -30,7 +30,7 @@ export async function handleGetBadgeSvg(request: Request, env: Env): Promise<Res
   let latestResetAt: string | null = null;
   try {
     const row = await env.DB.prepare(
-      `SELECT reset_at FROM resets WHERE status = 'published' ORDER BY reset_at DESC LIMIT 1`
+      `SELECT reset_at FROM resets WHERE status = 'published' AND event_kind = 'confirmed' ORDER BY reset_at DESC LIMIT 1`
     ).first<{ reset_at: string }>();
     latestResetAt = row?.reset_at || null;
   } catch {

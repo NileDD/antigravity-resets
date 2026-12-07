@@ -75,6 +75,20 @@ export async function isDuplicateEvent(
   return Boolean(nearby);
 }
 
+const PLANNED_PATTERNS = [
+  /\b(will\s+reset|will\s+be\s+reset(?:ting)?|scheduled\s+(?:for|to)|planned\s+(?:reset|maintenance)|upcoming\s+(?:reset|maintenance)|rolling\s+out\s+soon|starting\s+(?:soon|tomorrow|at)|next\s+week)\b/i,
+  /即将重置|计划重置|预计将于|预告/
+];
+
+export function detectEventKind(candidate: Pick<RawCandidate, 'raw_text' | 'hint_kind'>): 'confirmed' | 'planned' {
+  if (candidate.hint_kind === 'planned') return 'planned';
+  const text = candidate.raw_text || '';
+  if (PLANNED_PATTERNS.some((re) => re.test(text))) {
+    return 'planned';
+  }
+  return 'confirmed';
+}
+
 /**
  * Classify raw text and metadata into high confidence (published) or low confidence (pending)
  */
@@ -88,6 +102,7 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
     }
   }
 
+  const eventKind = detectEventKind(candidate);
   const isStrong = STRONG_KEYWORDS.some((re) => re.test(text));
   const isPrimary = candidate.source_type === 'primary_tracker';
   const isOfficialAuthor = candidate.source_author ? OFFICIAL_AUTHORS.has(candidate.source_author) : false;
@@ -99,13 +114,20 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
       event_uid: candidate.event_uid,
       reset_at: candidate.reset_at,
       status: 'published',
+      event_kind: eventKind,
       confidence: 'high',
       scope: /pro|banked/i.test(text) ? 'pro_tier' : 'global',
       source_type: candidate.source_type,
       source_url: candidate.source_url,
       source_author: candidate.source_author,
-      summary_en: `Google Antigravity global quota reset confirmed via ${authorStr}.`,
-      summary_zh: `通过 ${authorStr} 确认 Google Antigravity 全球配额已重置。`
+      summary_en:
+        eventKind === 'planned'
+          ? `Google Antigravity upcoming quota reset notice via ${authorStr}.`
+          : `Google Antigravity global quota reset confirmed via ${authorStr}.`,
+      summary_zh:
+        eventKind === 'planned'
+          ? `通过 ${authorStr} 发布 Google Antigravity 即将重置配额预告。`
+          : `通过 ${authorStr} 确认 Google Antigravity 全球配额已重置。`
     };
   }
 
@@ -115,6 +137,7 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
       event_uid: candidate.event_uid,
       reset_at: candidate.reset_at,
       status: 'pending',
+      event_kind: eventKind,
       confidence: 'low',
       scope: 'global',
       source_type: candidate.source_type,

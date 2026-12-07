@@ -1,7 +1,7 @@
 [
   {
     "event_uid": "evt-20261021-01",
-    "reset_at": "2026-10-21T21:05:00Z",
+    "reset_at": "2026-05-21T05:25:12Z",
     "status": "published",
     "confidence": "high",
     "scope": "pro_tier",
@@ -13,7 +13,7 @@
   },
   {
     "event_uid": "evt-20261022-01",
-    "reset_at": "2026-10-22T17:00:00Z",
+    "reset_at": "2026-05-22T04:31:23Z",
     "status": "published",
     "confidence": "high",
     "scope": "global",
@@ -25,7 +25,7 @@
   },
   {
     "event_uid": "evt-20261107-01",
-    "reset_at": "2026-11-07T19:20:00Z",
+    "reset_at": "2026-11-06T23:57:39Z",
     "status": "published",
     "confidence": "high",
     "scope": "all_tiers",
@@ -37,7 +37,7 @@
   },
   {
     "event_uid": "evt-20261114-01",
-    "reset_at": "2026-11-14T16:45:00Z",
+    "reset_at": "2026-11-13T23:13:18Z",
     "status": "published",
     "confidence": "high",
     "scope": "global",
@@ -49,7 +49,7 @@
   },
   {
     "event_uid": "evt-20261117-01",
-    "reset_at": "2026-11-17T23:38:00Z",
+    "reset_at": "2026-11-17T23:38:48Z",
     "status": "published",
     "confidence": "high",
     "scope": "all_tiers",
@@ -61,7 +61,7 @@
   },
   {
     "event_uid": "evt-20261121-01",
-    "reset_at": "2026-11-21T20:15:00Z",
+    "reset_at": "2026-11-21T09:18:53Z",
     "status": "published",
     "confidence": "high",
     "scope": "global",
@@ -70,6 +70,18 @@
     "source_author": "@_mohansolo",
     "summary_en": "Reset everyone's Gemini quota on Antigravity; caching improvements boost effective quota throughput by 22%.",
     "summary_zh": "全员 Gemini 额度清零重置，结合上下文缓存大幅提升 22% 实际可用吞吐量。"
+  },
+  {
+    "event_uid": "x-status-2124960419429458207",
+    "reset_at": "2026-11-23T20:16:58Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "all_tiers",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2124960419429458207",
+    "source_author": "@_mohansolo",
+    "summary_en": "Upgrading model tiers across Antigravity with Carbon for Pro and Hydrogen for all users alongside a full quota reset.",
+    "summary_zh": "Antigravity 模型层级升级：全员配额清零重置，Pro 开放 Carbon、全员开放 Hydrogen。"
   },
   {
     "event_uid": "evt-20261126-01",
@@ -85,7 +97,7 @@
   },
   {
     "event_uid": "evt-20261201-01",
-    "reset_at": "2026-12-01T06:19:00Z",
+    "reset_at": "2026-12-01T06:19:52Z",
     "status": "published",
     "confidence": "high",
     "scope": "all_tiers",
@@ -94,5 +106,17 @@
     "source_author": "@_mohansolo",
     "summary_en": "Resetting Gemini quota on Antigravity for all users as legacy models (Gemini 3.8 Flash, Argon) retire to consolidate capacity around Neon.",
     "summary_zh": "Varun Mohan 宣布面向全员重置 Antigravity Gemini 配额，同时下线 Gemini 3.8 Flash 与 Argon 等旧模型，将算力集中至 Neon 等主力模型。"
+  },
+  {
+    "event_uid": "x-status-2129336314948681895",
+    "reset_at": "2026-12-05T22:05:13Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "global",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2129336314948681895",
+    "source_author": "@_mohansolo",
+    "summary_en": "Global Antigravity Gemini quota reset confirmed by Varun Mohan.",
+    "summary_zh": "Varun Mohan 宣布 Google Antigravity 全球 Gemini 配额再次全量重置。"
   }
 ]

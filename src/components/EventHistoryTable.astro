@@ -265,8 +265,9 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
 
     // 3. Client-side telemetry fetch to hydrate any newly published resets without full re-deploy
     fetchTelemetry().then(telemetry => {
-      if (telemetry && telemetry.history && telemetry.history.length > 0) {
-        renderTimelineItems(telemetry.history, isZh, currentFilter);
+      const items = telemetry?.items;
+      if (items && items.length > 0) {
+        renderTimelineItems(items, isZh, currentFilter);
       }
     }).catch(() => {
       // Keep static SSR rendered list on error

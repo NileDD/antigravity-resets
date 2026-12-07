@@ -449,10 +449,11 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         }
       }
 
-      // Re-hydrate cell attributes if history is returned
-      if (data.history && data.history.length > 0) {
+      // Re-hydrate cell attributes if items are returned
+      const liveItems = data?.items;
+      if (liveItems && liveItems.length > 0) {
         const liveEventMap = new Map<string, ResetItem[]>();
-        data.history.forEach(evt => {
+        liveItems.forEach(evt => {
           const dKey = (evt.reset_at || '').slice(0, 10);
           if (dKey) {
             const list = liveEventMap.get(dKey) || [];
@@ -461,7 +462,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           }
         });
 
-        const totalResets = data.history.length;
+        const totalResets = liveItems.length;
         const totalDays = liveEventMap.size;
 
         rootEl.setAttribute('data-total-count', String(totalResets));
@@ -516,7 +517,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         });
 
         // Set initial inspector to latest reset
-        const latest = data.history[0]; // descending order
+        const latest = liveItems[0]; // descending order
         if (latest) {
           const lDate = latest.reset_at.slice(0, 10);
           if (detailDate) detailDate.textContent = lDate;

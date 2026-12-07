@@ -18,6 +18,20 @@ async function sha256Hex(message: string): Promise<string> {
 }
 
 /**
+ * Decode exact UTC ISO timestamp from an X/Twitter Snowflake status ID.
+ */
+function tweetIdToIso(tweetId: string): string | null {
+  try {
+    if (!/^\d{15,22}$/.test(tweetId)) return null;
+    const ms = Number((BigInt(tweetId) >> 22n) + 1288834974657n);
+    if (!Number.isFinite(ms) || ms < 1700000000000 || ms > 2500000000000) return null;
+    return new Date(ms).toISOString();
+  } catch {
+    return null;
+  }
+}
+
+/**
  * Priority 1 - Channel A: SocialData API (Direct primary source for official X tweets)
  * Queries user timelines for _mohansolo, kevinhou22, anshulr
  */
@@ -260,12 +274,15 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
         seenIds.add(tweetId);
 
         const matchIdx = match.index;
-        const start = Math.max(0, matchIdx - 150);
-        const end = Math.min(html.length, matchIdx + match[0].length + 150);
+        const start = Math.max(0, matchIdx - 500);
+        const end = Math.min(html.length, matchIdx + match[0].length + 500);
         const context = html.slice(start, end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
         const dateMatch = context.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)/);
-        const resetAt = dateMatch ? new Date(dateMatch[1]).toISOString() : new Date().toISOString();
+        const resetAt = dateMatch
+          ? new Date(dateMatch[1]).toISOString()
+          : tweetIdToIso(tweetId);
+        if (!resetAt) continue;
 
         candidates.push({
           event_uid: `x-status-${tweetId}`,
@@ -316,15 +333,17 @@ export async function fetchAntigravityResetOnline(): Promise<SourceFetchResult> 
       if (res.ok) {
         isSuccessful = true;
         const data = await res.json() as any;
-        const list = Array.isArray(data) ? data : (data.items || data.resets || [data]);
+        const list = Array.isArray(data)
+          ? data
+          : (data.items || data.resets || data.events || (data.latest ? [data.latest] : [data]));
 
         for (const item of list) {
           if (!item) continue;
-          const tweetUrl = item.tweet_url || item.source_url || item.url || '';
+          const tweetUrl = item.tweet_url || item.source_url || item.post_url || item.url || '';
           const match = tweetUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
           const author = match ? `@${match[1]}` : (item.author || item.source_author || '@antigravity_ops');
           const tweetId = match ? match[2] : '';
-          const resetAt = item.announced_at || item.reset_at || item.timestamp;
+          const resetAt = item.announced_at || item.reset_at || item.timestamp || item.at || (tweetId ? tweetIdToIso(tweetId) : null);
           if (!resetAt) continue;
 
           const uid = tweetId ? `x-status-${tweetId}` : await sha256Hex(`${baseUrl}:${resetAt}`);

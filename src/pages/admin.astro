@@ -1,0 +1,524 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Admin Observatory Console" locale="en" noindex={true}>
+  <div class="max-w-4xl mx-auto space-y-8 py-4">
+    <!-- Header -->
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-6 border-b border-slate-800">
+      <div>
+        <div class="flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase tracking-wider mb-1">
+          <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+          <span>DISPATCH & REVIEW TELEMETRY</span>
+        </div>
+        <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+          Admin Observatory Console
+        </h1>
+        <p class="text-xs text-slate-400 font-mono mt-1">
+          Review pending drafts, manual quota event logging, and emergency dispatch.
+        </p>
+      </div>
+
+      <!-- Token status pill -->
+      <div id="auth-status-bar" class="flex items-center gap-2 text-xs font-mono">
+        <span id="auth-badge" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700">
+          Locked
+        </span>
+        <button 
+          id="btn-logout" 
+          type="button" 
+          class="hidden px-2.5 py-1 rounded-lg bg-rose-500/20 text-rose-300 border border-rose-500/40 hover:bg-rose-500/30 transition-colors"
+        >
+          Logout
+        </button>
+      </div>
+    </div>
+
+    <!-- Login Modal / Card if not authenticated -->
+    <div id="login-container" class="telemetry-card p-6 sm:p-8 rounded-2xl border border-cyan-500/30 space-y-4 max-w-md mx-auto">
+      <div class="flex items-center gap-2 text-cyan-400 text-xs font-mono">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
+        </svg>
+        <span>ENTER ADMIN_TOKEN</span>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed font-mono">
+        Input the authorized administrative token configured via Wrangler secret to unlock verification and publishing controls.
+      </p>
+
+      <form id="login-form" class="space-y-4">
+        <div>
+          <label for="admin-token-input" class="block text-xs font-mono text-slate-400 mb-1.5">
+            Admin Secret Token
+          </label>
+          <input 
+            type="password" 
+            id="admin-token-input" 
+            required 
+            placeholder="agy-admin-secret-..." 
+            class="w-full px-4 py-2.5 rounded-xl bg-[#080c14] border border-slate-700 focus:border-cyan-400 focus:ring-2 focus:ring-cyan-500/30 text-white font-mono text-xs sm:text-sm outline-none"
+          />
+        </div>
+        <button 
+          type="submit" 
+          class="w-full py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 active:scale-95 text-white font-mono font-bold text-xs transition-all shadow-md cursor-pointer"
+        >
+          Authenticate & Load
+        </button>
+        <div id="login-error" class="hidden text-xs text-rose-400 font-mono text-center"></div>
+      </form>
+    </div>
+
+    <!-- Authenticated Dashboard -->
+    <div id="dashboard-container" class="hidden space-y-8">
+      <!-- Conversion & Telemetry Overview Bar -->
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 font-mono text-xs">
+        <div class="p-4 rounded-xl bg-[#0b0f17] border border-slate-800 space-y-1">
+          <div class="text-slate-400">Active Subscribers</div>
+          <div id="ov-active-subs" class="text-xl font-bold text-emerald-400">—</div>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0b0f17] border border-slate-800 space-y-1">
+          <div class="text-slate-400">Pending Opt-In</div>
+          <div id="ov-pending-subs" class="text-xl font-bold text-amber-400">—</div>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0b0f17] border border-slate-800 space-y-1">
+          <div class="text-slate-400">Global Taps (1h)</div>
+          <div id="ov-taps" class="text-xl font-bold text-cyan-400">—</div>
+        </div>
+        <div class="p-4 rounded-xl bg-[#0b0f17] border border-slate-800 space-y-1">
+          <div class="text-slate-400">Published Resets</div>
+          <div id="ov-resets" class="text-xl font-bold text-white">—</div>
+        </div>
+      </div>
+
+      <!-- Tabs Navigation -->
+      <div class="flex items-center gap-2 border-b border-slate-800 pb-2 text-xs font-mono">
+        <button 
+          type="button" 
+          id="tab-btn-drafts" 
+          class="admin-tab-btn active px-4 py-2 rounded-lg font-bold bg-cyan-600/30 text-cyan-300 border border-cyan-500/40"
+        >
+          Pending Drafts (<span id="drafts-count">0</span>)
+        </button>
+        <button 
+          type="button" 
+          id="tab-btn-manual" 
+          class="admin-tab-btn px-4 py-2 rounded-lg font-bold text-slate-400 hover:text-slate-200"
+        >
+          Manual Event Entry
+        </button>
+        <button 
+          type="button" 
+          id="tab-btn-history" 
+          class="admin-tab-btn px-4 py-2 rounded-lg font-bold text-slate-400 hover:text-slate-200"
+        >
+          Published Log
+        </button>
+      </div>
+
+      <!-- Tab 1: Pending Drafts Review -->
+      <div id="tab-content-drafts" class="space-y-4">
+        <div class="flex items-center justify-between text-xs font-mono text-slate-400">
+          <span>Awaiting Triangulation / Confidence Confirmation</span>
+          <button id="btn-refresh-drafts" class="text-cyan-400 hover:underline">Refresh</button>
+        </div>
+
+        <div id="drafts-list" class="space-y-3">
+          <div class="p-8 rounded-xl bg-[#080c14] border border-slate-800 text-center font-mono text-xs text-slate-400">
+            No pending drafts found. Upstream probe stream is quiet.
+          </div>
+        </div>
+      </div>
+
+      <!-- Tab 2: Manual Event Entry Form -->
+      <div id="tab-content-manual" class="hidden">
+        <div class="telemetry-card p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-6">
+          <div class="border-b border-slate-800 pb-3">
+            <h3 class="text-base font-bold text-white font-mono">Log Verified Quota Reset Event</h3>
+            <p class="text-xs text-slate-400 font-mono mt-0.5">
+              Instantly records to D1 resets table and queues multi-channel push dispatch.
+            </p>
+          </div>
+
+          <form id="manual-event-form" class="space-y-4 text-xs font-mono">
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- reset_at -->
+              <div>
+                <label class="block text-slate-400 mb-1">Reset Timestamp (UTC ISO-8601)</label>
+                <input 
+                  type="text" 
+                  id="form-reset-at" 
+                  name="reset_at" 
+                  required 
+                  placeholder="2026-11-28T21:00:00Z" 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                />
+              </div>
+
+              <!-- scope -->
+              <div>
+                <label class="block text-slate-400 mb-1">Scope</label>
+                <select 
+                  id="form-scope" 
+                  name="scope" 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                >
+                  <option value="global">global (All tiers)</option>
+                  <option value="pro_tier">pro_tier (Pro developers only)</option>
+                  <option value="all_tiers">all_tiers (Universal)</option>
+                </select>
+              </div>
+
+              <!-- source_type -->
+              <div>
+                <label class="block text-slate-400 mb-1">Source Type</label>
+                <select 
+                  id="form-source-type" 
+                  name="source_type" 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                >
+                  <option value="manual">manual (Verified by operator)</option>
+                  <option value="primary_tracker">primary_tracker</option>
+                  <option value="x_rss">x_rss</option>
+                </select>
+              </div>
+
+              <!-- confidence -->
+              <div>
+                <label class="block text-slate-400 mb-1">Confidence</label>
+                <select 
+                  id="form-confidence" 
+                  name="confidence" 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                >
+                  <option value="high">high (Confirmed)</option>
+                  <option value="manual">manual</option>
+                  <option value="low">low (Hold for draft)</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <!-- source_url -->
+              <div>
+                <label class="block text-slate-400 mb-1">Source Proof URL</label>
+                <input 
+                  type="url" 
+                  id="form-source-url" 
+                  name="source_url" 
+                  required 
+                  placeholder="https://x.com/... or https://antigravityreset.online" 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                />
+              </div>
+
+              <!-- source_author -->
+              <div>
+                <label class="block text-slate-400 mb-1">Source Author</label>
+                <input 
+                  type="text" 
+                  id="form-source-author" 
+                  name="source_author" 
+                  placeholder="@_mohansolo, @kevinhou22, etc." 
+                  class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none"
+                />
+              </div>
+            </div>
+
+            <!-- summary_en -->
+            <div>
+              <label class="block text-slate-400 mb-1">English Summary</label>
+              <textarea 
+                id="form-summary-en" 
+                name="summary_en" 
+                rows="2" 
+                required 
+                placeholder="Global quota reset confirmed in logs..." 
+                class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none resize-none"
+              ></textarea>
+            </div>
+
+            <!-- summary_zh -->
+            <div>
+              <label class="block text-slate-400 mb-1">Chinese Summary (手写中文摘要)</label>
+              <textarea 
+                id="form-summary-zh" 
+                name="summary_zh" 
+                rows="2" 
+                required 
+                placeholder="全层级通用配额重置已在日志与观测面板中得到多方确认。" 
+                class="w-full px-3.5 py-2.5 rounded-lg bg-[#080c14] border border-slate-700 text-white font-mono focus:border-cyan-400 outline-none resize-none"
+              ></textarea>
+            </div>
+
+            <div class="pt-2 flex items-center justify-between">
+              <span id="manual-form-msg" class="text-xs"></span>
+              <button 
+                type="submit" 
+                id="btn-submit-manual" 
+                class="px-6 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-cyan-600 hover:from-emerald-400 hover:to-cyan-500 font-bold text-white transition-all shadow-md cursor-pointer"
+              >
+                Publish & Dispatch
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Tab 3: Published Log -->
+      <div id="tab-content-history" class="hidden space-y-4">
+        <div id="admin-history-list" class="space-y-3 font-mono text-xs">
+          Loading published records...
+        </div>
+      </div>
+    </div>
+  </div>
+</BaseLayout>
+
+<!-- Admin client controller script -->
+<script>
+  function initAdminConsole() {
+    const tokenInput = document.getElementById('admin-token-input') as HTMLInputElement | null;
+    const loginForm = document.getElementById('login-form');
+    const loginContainer = document.getElementById('login-container');
+    const dashboardContainer = document.getElementById('dashboard-container');
+    const authBadge = document.getElementById('auth-badge');
+    const logoutBtn = document.getElementById('btn-logout');
+    const loginError = document.getElementById('login-error');
+
+    // Tabs
+    const tabDrafts = document.getElementById('tab-btn-drafts');
+    const tabManual = document.getElementById('tab-btn-manual');
+    const tabHistory = document.getElementById('tab-btn-history');
+    const contentDrafts = document.getElementById('tab-content-drafts');
+    const contentManual = document.getElementById('tab-content-manual');
+    const contentHistory = document.getElementById('tab-content-history');
+
+    // Forms & lists
+    const draftsList = document.getElementById('drafts-list');
+    const draftsCount = document.getElementById('drafts-count');
+    const manualForm = document.getElementById('manual-event-form');
+    const formResetAt = document.getElementById('form-reset-at') as HTMLInputElement | null;
+    const manualMsg = document.getElementById('manual-form-msg');
+    const adminHistoryList = document.getElementById('admin-history-list');
+    const refreshDraftsBtn = document.getElementById('btn-refresh-drafts');
+
+    let currentToken = localStorage.getItem('agy_admin_token') || '';
+
+    // Auto set current UTC ISO time in manual form
+    if (formResetAt) {
+      formResetAt.value = new Date().toISOString();
+    }
+
+    function setAuthUI(authenticated: boolean) {
+      if (authenticated) {
+        loginContainer?.classList.add('hidden');
+        dashboardContainer?.classList.remove('hidden');
+        logoutBtn?.classList.remove('hidden');
+        if (authBadge) {
+          authBadge.className = 'px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 border border-emerald-500/40';
+          authBadge.textContent = 'Authenticated';
+        }
+      } else {
+        loginContainer?.classList.remove('hidden');
+        dashboardContainer?.classList.add('hidden');
+        logoutBtn?.classList.add('hidden');
+        if (authBadge) {
+          authBadge.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 border border-slate-700';
+          authBadge.textContent = 'Locked';
+        }
+      }
+    }
+
+    async function loadAdminData() {
+      if (!currentToken) return;
+
+      try {
+        const res = await fetch('/api/admin/resets', {
+          headers: { 'Authorization': `Bearer ${currentToken}` }
+        });
+
+        if (res.status === 401 || res.status === 403) {
+          localStorage.removeItem('agy_admin_token');
+          currentToken = '';
+          setAuthUI(false);
+          if (loginError) {
+            loginError.textContent = 'Invalid token. Authorization rejected.';
+            loginError.classList.remove('hidden');
+          }
+          return;
+        }
+
+        const data = await res.json().catch(() => ({}));
+        setAuthUI(true);
+
+        const allItems = data.items || [];
+        const pending = data.pending || allItems.filter((i: any) => i.status === 'pending');
+        const published = data.published || allItems.filter((i: any) => i.status === 'published');
+
+        // Load conversion overview stats
+        fetch('/api/admin/overview', {
+          headers: { 'Authorization': `Bearer ${currentToken}` }
+        })
+          .then((r) => (r.ok ? r.json() : null))
+          .then((ov: any) => {
+            if (!ov) return;
+            const elSub = document.getElementById('ov-active-subs');
+            const elPend = document.getElementById('ov-pending-subs');
+            const elTaps = document.getElementById('ov-taps');
+            const elResets = document.getElementById('ov-resets');
+            if (elSub) elSub.textContent = String(ov.activeSubscribers ?? 0);
+            if (elPend) elPend.textContent = String(ov.pendingSubscribers ?? 0);
+            if (elTaps) elTaps.textContent = `${ov.totalTaps ?? 0} (${ov.lastHourTaps ?? 0})`;
+            if (elResets) elResets.textContent = String(ov.publishedResets ?? 0);
+          })
+          .catch(() => {});
+
+        // Render drafts
+        if (draftsCount) draftsCount.textContent = String(pending.length);
+        if (draftsList) {
+          if (pending.length === 0) {
+            draftsList.innerHTML = `
+              <div class="p-8 rounded-xl bg-[#080c14] border border-slate-800 text-center font-mono text-xs text-slate-400">
+                No pending drafts found. Upstream probe stream is quiet.
+              </div>
+            `;
+          } else {
+            draftsList.innerHTML = pending.map((item: any) => `
+              <div class="p-4 rounded-xl bg-[#0b0f17] border border-amber-500/40 space-y-3 font-mono text-xs">
+                <div class="flex items-center justify-between">
+                  <span class="text-amber-400 font-bold">[PENDING DRAFT] ${item.scope}</span>
+                  <span class="text-slate-400">${item.reset_at}</span>
+                </div>
+                <p class="text-slate-200">"${item.summary_en || item.summary_zh}"</p>
+                <div class="flex items-center justify-between pt-2 border-t border-slate-800">
+                  <a href="${item.source_url}" target="_blank" class="text-cyan-400 underline">Proof URL</a>
+                  <div class="flex items-center gap-2">
+                    <button class="btn-approve-draft px-3 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white font-bold" data-id="${item.id}">Approve & Publish</button>
+                    <button class="btn-reject-draft px-3 py-1 rounded bg-rose-600 hover:bg-rose-500 text-white font-bold" data-id="${item.id}">Reject</button>
+                  </div>
+                </div>
+              </div>
+            `).join('');
+
+            // Bind approval clicks
+            document.querySelectorAll('.btn-approve-draft').forEach(b => {
+              b.addEventListener('click', async (e) => {
+                const id = (e.target as HTMLElement).getAttribute('data-id');
+                await fetch(`/api/admin/resets?id=${id}`, {
+                  method: 'PATCH',
+                  headers: { 
+                    'Authorization': `Bearer ${currentToken}`,
+                    'Content-Type': 'application/json' 
+                  },
+                  body: JSON.stringify({ action: 'publish' })
+                });
+                loadAdminData();
+              });
+            });
+          }
+        }
+
+        // Render published log
+        if (adminHistoryList) {
+          adminHistoryList.innerHTML = published.slice(0, 15).map((item: any) => `
+            <div class="p-3 rounded-lg bg-[#080c14] border border-slate-800 flex items-center justify-between">
+              <div>
+                <span class="text-cyan-300 font-bold">${item.reset_at}</span>
+                <span class="text-slate-400 ml-2">[${item.scope}]</span>
+              </div>
+              <span class="text-emerald-400">Published</span>
+            </div>
+          `).join('');
+        }
+      } catch (e) {
+        // Fallback UI
+      }
+    }
+
+    if (currentToken) {
+      loadAdminData();
+    }
+
+    // Login submit
+    loginForm?.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!tokenInput) return;
+      currentToken = tokenInput.value.trim();
+      if (!currentToken) return;
+      localStorage.setItem('agy_admin_token', currentToken);
+      loadAdminData();
+    });
+
+    // Logout
+    logoutBtn?.addEventListener('click', () => {
+      localStorage.removeItem('agy_admin_token');
+      currentToken = '';
+      setAuthUI(false);
+    });
+
+    // Refresh drafts
+    refreshDraftsBtn?.addEventListener('click', loadAdminData);
+
+    // Tab navigation switching
+    function switchTab(activeTab: HTMLElement | null, activeContent: HTMLElement | null) {
+      [tabDrafts, tabManual, tabHistory].forEach(t => {
+        t?.classList.remove('bg-cyan-600/30', 'text-cyan-300', 'border', 'border-cyan-500/40');
+        t?.classList.add('text-slate-400');
+      });
+      [contentDrafts, contentManual, contentHistory].forEach(c => c?.classList.add('hidden'));
+
+      activeTab?.classList.add('bg-cyan-600/30', 'text-cyan-300', 'border', 'border-cyan-500/40');
+      activeTab?.classList.remove('text-slate-400');
+      activeContent?.classList.remove('hidden');
+    }
+
+    tabDrafts?.addEventListener('click', () => switchTab(tabDrafts, contentDrafts));
+    tabManual?.addEventListener('click', () => switchTab(tabManual, contentManual));
+    tabHistory?.addEventListener('click', () => switchTab(tabHistory, contentHistory));
+
+    // Manual Event Entry form submission
+    manualForm?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (!manualMsg) return;
+
+      const formData = new FormData(manualForm as HTMLFormElement);
+      const payload: Record<string, any> = {};
+      formData.forEach((val, key) => { payload[key] = val; });
+
+      manualMsg.className = 'text-xs text-cyan-300';
+      manualMsg.textContent = 'Submitting event to D1 cluster...';
+
+      try {
+        const res = await fetch('/api/admin/resets', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${currentToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(payload)
+        });
+
+        if (res.ok) {
+          manualMsg.className = 'text-xs text-emerald-400 font-bold';
+          manualMsg.textContent = 'Event recorded and published successfully!';
+          (manualForm as HTMLFormElement).reset();
+          if (formResetAt) formResetAt.value = new Date().toISOString();
+          loadAdminData();
+        } else {
+          manualMsg.className = 'text-xs text-rose-400 font-bold';
+          manualMsg.textContent = 'Failed to submit event. Check fields or token.';
+        }
+      } catch (err) {
+        manualMsg.className = 'text-xs text-rose-400 font-bold';
+        manualMsg.textContent = 'Network error while contacting admin API.';
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initAdminConsole);
+  } else {
+    initAdminConsole();
+  }
+</script>

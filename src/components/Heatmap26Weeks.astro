@@ -1,0 +1,672 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+import { formatScope, type ResetItem } from '../lib/telemetry-client';
+
+interface Props {
+  locale?: Locale;
+  events?: ResetItem[];
+}
+
+const { locale = 'en', events = [] } = Astro.props;
+const t = translations[locale];
+const isZh = locale === 'zh';
+
+// Base date: TODAY (UTC)
+const now = new Date();
+const todayUtcStr = now.toISOString().slice(0, 10);
+
+// Build map of YYYY-MM-DD -> events
+const eventMap: Record<string, ResetItem[]> = {};
+events.forEach(e => {
+  const dateKey = (e.reset_at || '').slice(0, 10);
+  if (dateKey) {
+    if (!eventMap[dateKey]) eventMap[dateKey] = [];
+    eventMap[dateKey].push(e);
+  }
+});
+
+// 1. Generate 90 Days for View A (OpenStatus Pulse Bars: 89 days ago -> today)
+const pulseDays: Array<{
+  dateStr: string;
+  count: number;
+  events: ResetItem[];
+}> = [];
+
+for (let i = 89; i >= 0; i--) {
+  const d = new Date(now);
+  d.setUTCDate(d.getUTCDate() - i);
+  const dateStr = d.toISOString().slice(0, 10);
+  const evts = eventMap[dateStr] || [];
+  pulseDays.push({
+    dateStr,
+    count: evts.length,
+    events: evts
+  });
+}
+
+// 2. Generate 26 Weeks for View B (Calendar Grid strictly aligned Sunday -> Saturday)
+const currentDayOfWeek = now.getUTCDay(); // 0 = Sun ... 6 = Sat
+const calendarEnd = new Date(now);
+calendarEnd.setUTCDate(calendarEnd.getUTCDate() + (6 - currentDayOfWeek)); // Next Saturday
+
+// 26 weeks * 7 days = 182 days
+const calendarStart = new Date(calendarEnd);
+calendarStart.setUTCDate(calendarStart.getUTCDate() - (26 * 7 - 1)); // Sunday 26 weeks ago
+
+const calendarWeeks: Array<Array<{
+  dateStr: string;
+  dayOfWeek: number;
+  count: number;
+  isFuture: boolean;
+  events: ResetItem[];
+}>> = [];
+
+let currentWeek: Array<{
+  dateStr: string;
+  dayOfWeek: number;
+  count: number;
+  isFuture: boolean;
+  events: ResetItem[];
+}> = [];
+
+for (let i = 0; i < 182; i++) {
+  const d = new Date(calendarStart);
+  d.setUTCDate(d.getUTCDate() + i);
+  const dateStr = d.toISOString().slice(0, 10);
+  const isFuture = dateStr > todayUtcStr;
+  const evts = eventMap[dateStr] || [];
+
+  currentWeek.push({
+    dateStr,
+    dayOfWeek: d.getUTCDay(),
+    count: isFuture ? 0 : evts.length,
+    isFuture,
+    events: evts
+  });
+
+  if (currentWeek.length === 7) {
+    calendarWeeks.push(currentWeek);
+    currentWeek = [];
+  }
+}
+
+// Month labels for the 26 columns
+const monthNamesZh = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
+const monthNamesEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthLabels: Array<{ col: number; text: string }> = [];
+
+let lastMonth = -1;
+calendarWeeks.forEach((week, wIdx) => {
+  const firstDay = week[0];
+  const m = new Date(firstDay.dateStr).getUTCMonth();
+  if (m !== lastMonth) {
+    monthLabels.push({
+      col: wIdx,
+      text: isZh ? monthNamesZh[m] : monthNamesEn[m]
+    });
+    lastMonth = m;
+  }
+});
+
+const totalResetsCount = events.length;
+const totalDaysWithResets = Object.keys(eventMap).length;
+const latestResetEvent = events.length > 0 ? events[events.length - 1] : null;
+const initialSelectedDate = latestResetEvent ? latestResetEvent.reset_at.slice(0, 10) : todayUtcStr;
+const initialSummary = latestResetEvent 
+  ? (isZh ? latestResetEvent.summary_zh : latestResetEvent.summary_en)
+  : (isZh ? '当日无确认重置记录' : 'No verified reset events on this date');
+const initialAuthor = latestResetEvent ? (latestResetEvent.source_author || '@antigravity') : '';
+const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
+---
+
+<section 
+  id="heatmap" 
+  class="openstatus-card p-5 sm:p-7 space-y-5"
+  data-locale={locale}
+  data-initial-date={initialSelectedDate}
+  data-total-count={totalResetsCount}
+  data-active-days={totalDaysWithResets}
+>
+  <!-- Top Bar: Title + Inline Stats + View Switcher + Export -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+    <div class="space-y-1">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight">
+          {isZh ? '重置周期脉搏' : 'Reset Cadence Pulse'}
+        </h2>
+        <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
+        <div class="flex items-center gap-2 text-xs font-mono text-[var(--text-secondary)]">
+          <span id="heatmap-total-stat">{isZh ? `共 ${totalResetsCount} 次实锤` : `${totalResetsCount} events`}</span>
+          <span>·</span>
+          <span id="heatmap-days-stat">{isZh ? `活跃 ${totalDaysWithResets} 天` : `${totalDaysWithResets} active days`}</span>
+          <span>·</span>
+          <span id="heatmap-median-stat" class="text-amber-500 font-semibold">{isZh ? '中位 ~3.9 天' : 'Median ~3.9d'}</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Controls: Tab Switch + Export Button -->
+    <div class="flex items-center gap-2 text-xs font-mono self-start sm:self-auto">
+      <!-- 90d / 26w View Tabs -->
+      <div class="flex items-center bg-[var(--bg-subtle)] border border-[var(--border-subtle)] rounded-lg p-0.5">
+        <button 
+          type="button" 
+          id="tab-view-pulse"
+          class="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer"
+        >
+          {isZh ? '90天脉搏' : '90d Pulse'}
+        </button>
+        <button 
+          type="button" 
+          id="tab-view-calendar"
+          class="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          {isZh ? '26周日历' : '26w Grid'}
+        </button>
+      </div>
+
+      <!-- Export Poster Button -->
+      <button 
+        id="btn-export-poster" 
+        type="button"
+        class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-mono font-medium transition-colors cursor-pointer min-h-[44px] sm:min-h-[36px]"
+        title="Export shareable PNG card"
+      >
+        <svg class="w-3.5 h-3.5 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+        </svg>
+        <span id="export-btn-label">{isZh ? '导出海报' : 'Export Card'}</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- VIEW A: OpenStatus 90-Day Slender Pulse Bars (Default) -->
+  <div id="container-view-pulse" class="space-y-2 py-1">
+    <!-- 90 vertical bars -->
+    <div id="pulse-bars-wrapper" class="flex items-stretch gap-[2px] sm:gap-[3px] h-10 w-full">
+      {pulseDays.map((day) => {
+        const count = day.count;
+        let barClass = 'bg-[var(--pulse-bar-empty)] hover:bg-[var(--text-muted)]';
+        if (count === 1) {
+          barClass = 'bg-emerald-500 hover:brightness-125';
+        } else if (count >= 2) {
+          barClass = 'bg-cyan-400 hover:brightness-125';
+        }
+
+        const summaryText = day.events.map(e => `${e.source_author || '@antigravity'}: ${isZh ? e.summary_zh : e.summary_en}`).join(' | ');
+        const firstEvt = day.events[0];
+
+        return (
+          <div 
+            class={`flex-1 rounded-xs transition-all duration-100 cursor-pointer pulse-bar-cell ${barClass}`}
+            data-date={day.dateStr}
+            data-count={day.count}
+            data-summary={summaryText || (isZh ? '当日无确认重置记录' : 'No verified reset events on this date')}
+            data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : ''}
+            data-url={firstEvt ? firstEvt.source_url : ''}
+            data-scope={firstEvt ? firstEvt.scope : ''}
+          ></div>
+        );
+      })}
+    </div>
+
+    <!-- Bottom edge labels -->
+    <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-0.5">
+      <span>{isZh ? '90 天前' : '90 days ago'}</span>
+      <div class="flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+        <span class="text-emerald-500 font-medium">{isZh ? '今天' : 'Today'}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- VIEW B: 26-Week Standard 15x15px GitHub Calendar Matrix (Initially Hidden) -->
+  <div id="container-view-calendar" class="hidden space-y-3 py-1">
+    <div class="overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden py-1">
+      <div class="w-fit mx-auto flex flex-col pr-3">
+        <!-- Month labels aligned with week columns -->
+        <div class="flex items-center text-[10px] font-mono text-[var(--text-muted)] pb-1.5">
+          <div class="sticky left-0 z-10 bg-[var(--bg-surface)] pr-2 text-transparent select-none pointer-events-none">Sun</div>
+          <div class="flex gap-[4px]">
+            {calendarWeeks.map((week, idx) => {
+              const ml = monthLabels.find(m => m.col === idx);
+              return (
+                <div class="w-[15px] h-3 text-[10px] text-left whitespace-nowrap overflow-visible">
+                  {ml ? ml.text : ''}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        <div class="inline-flex items-start">
+          <!-- Weekday initials aligned strictly: Row 0 Sun, Row 2 Tue, Row 4 Thu, Row 6 Sat -->
+          <div class="sticky left-0 z-10 bg-[var(--bg-surface)] pr-2 grid grid-rows-7 gap-[4px] text-[10px] font-mono text-[var(--text-muted)] select-none">
+            <span class="h-[15px] flex items-center">Sun</span>
+            <span class="h-[15px] flex items-center opacity-0">Mon</span>
+            <span class="h-[15px] flex items-center">Tue</span>
+            <span class="h-[15px] flex items-center opacity-0">Wed</span>
+            <span class="h-[15px] flex items-center">Thu</span>
+            <span class="h-[15px] flex items-center opacity-0">Fri</span>
+            <span class="h-[15px] flex items-center">Sat</span>
+          </div>
+
+          <!-- 26 columns of 7 days (15x15px locked size) -->
+          <div class="flex gap-[4px]">
+            {calendarWeeks.map((week) => (
+              <div class="grid grid-rows-7 gap-[4px]">
+                {week.map((day) => {
+                  const count = day.count;
+                  let bg = 'bg-[var(--pulse-bar-empty)] hover:bg-[var(--text-muted)]';
+                  if (day.isFuture) {
+                    bg = 'opacity-0 pointer-events-none';
+                  } else if (count === 1) {
+                    bg = 'bg-emerald-500 hover:brightness-125';
+                  } else if (count >= 2) {
+                    bg = 'bg-cyan-400 hover:brightness-125';
+                  }
+
+                  const summaryText = day.events.map(e => `${e.source_author || '@antigravity'}: ${isZh ? e.summary_zh : e.summary_en}`).join(' | ');
+                  const firstEvt = day.events[0];
+
+                  return (
+                    <div 
+                      class={`w-[15px] h-[15px] rounded-xs transition-all duration-100 cursor-pointer calendar-grid-cell ${bg}`}
+                      data-date={day.dateStr}
+                      data-count={day.count}
+                      data-summary={summaryText || (isZh ? '当日无确认重置记录' : 'No verified reset events on this date')}
+                      data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : ''}
+                      data-url={firstEvt ? firstEvt.source_url : ''}
+                      data-scope={firstEvt ? firstEvt.scope : ''}
+                    ></div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Calendar Legend -->
+    <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-1 max-w-[480px] mx-auto">
+      <span>{isZh ? '← 26 周前' : '← 26 weeks ago'}</span>
+      <div class="flex items-center gap-1.5">
+        <span>{isZh ? '少' : 'Less'}</span>
+        <div class="w-2.5 h-2.5 rounded-xs bg-[var(--pulse-bar-empty)]"></div>
+        <div class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></div>
+        <div class="w-2.5 h-2.5 rounded-xs bg-cyan-400"></div>
+        <span>{isZh ? '多' : 'More'}</span>
+      </div>
+      <span>{isZh ? '今天 →' : 'Today →'}</span>
+    </div>
+  </div>
+
+  <!-- Single-Line Live Inspector Strip (Default shows LATEST VERIFIED RESET DAY!) -->
+  <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs font-mono">
+    <div class="flex items-center gap-2 min-w-0">
+      <span id="detail-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
+      <span id="detail-date" class="font-bold text-[var(--text-primary)] shrink-0 font-mono">
+        {initialSelectedDate}
+      </span>
+      <span id="detail-badge" class="px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0">
+        {events.length > 0 ? (isZh ? '最新重置' : 'Latest Reset') : ''}
+      </span>
+      <span id="detail-summary" class="text-[var(--text-secondary)] truncate font-sans text-xs">
+        "{initialSummary}"
+      </span>
+    </div>
+
+    <div class="shrink-0 flex items-center gap-2">
+      <span id="detail-author" class="text-xs font-mono text-[var(--text-muted)]">
+        {initialAuthor}
+      </span>
+      <a 
+        id="detail-link" 
+        href={initialUrl} 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        class="text-cyan-500 hover:underline inline-flex items-center gap-1 min-h-[36px]"
+        style={initialUrl ? 'display: inline-flex;' : 'display: none;'}
+      >
+        <span>{isZh ? '查看凭据' : 'Inspect'}</span>
+        <span>↗</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- Pure Script (NO define:vars! NO is:inline!) -->
+<script>
+  import { fetchTelemetry, formatScope, type ResetItem } from '../lib/telemetry-client';
+
+  function initHeatmap() {
+    const rootEl = document.getElementById('heatmap');
+    if (!rootEl) return;
+
+    const isZh = (rootEl.getAttribute('data-locale') || 'en') === 'zh';
+    const tabPulse = document.getElementById('tab-view-pulse');
+    const tabCalendar = document.getElementById('tab-view-calendar');
+    const viewPulse = document.getElementById('container-view-pulse');
+    const viewCalendar = document.getElementById('container-view-calendar');
+
+    const detailDot = document.getElementById('detail-dot');
+    const detailDate = document.getElementById('detail-date');
+    const detailBadge = document.getElementById('detail-badge');
+    const detailSummary = document.getElementById('detail-summary');
+    const detailAuthor = document.getElementById('detail-author');
+    const detailLink = document.getElementById('detail-link') as HTMLAnchorElement | null;
+    const exportBtn = document.getElementById('btn-export-poster');
+    const exportLabel = document.getElementById('export-btn-label');
+
+    // 1. Tab Switching (90d vs 26w)
+    if (tabPulse && tabCalendar && viewPulse && viewCalendar) {
+      tabPulse.addEventListener('click', () => {
+        viewPulse.classList.remove('hidden');
+        viewCalendar.classList.add('hidden');
+        tabPulse.className = 'px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer';
+        tabCalendar.className = 'px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer';
+      });
+
+      tabCalendar.addEventListener('click', () => {
+        viewPulse.classList.add('hidden');
+        viewCalendar.classList.remove('hidden');
+        tabCalendar.className = 'px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer';
+        tabPulse.className = 'px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer';
+      });
+    }
+
+    // 2. Interactive Cell Hover / Tap
+    const updateInspector = (cell: Element) => {
+      const date = cell.getAttribute('data-date');
+      const count = parseInt(cell.getAttribute('data-count') || '0', 10);
+      const summary = cell.getAttribute('data-summary') || '';
+      const author = cell.getAttribute('data-author') || '';
+      const url = cell.getAttribute('data-url') || '';
+      const scope = cell.getAttribute('data-scope') || '';
+
+      if (detailDate) detailDate.textContent = date || '';
+      if (detailSummary) detailSummary.textContent = `"${summary}"`;
+
+      // Update Dot
+      if (detailDot) {
+        if (count > 0) {
+          detailDot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+        } else {
+          detailDot.className = 'w-2 h-2 rounded-full bg-[var(--text-muted)]/50 shrink-0';
+        }
+      }
+
+      // Update Badge
+      if (detailBadge) {
+        if (count > 0) {
+          const scopeInfo = formatScope(scope || 'global', isZh);
+          detailBadge.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0';
+          detailBadge.textContent = `${count} ${isZh ? '次重置' : 'Reset'} · ${isZh ? scopeInfo.labelZh : scopeInfo.labelEn}`;
+        } else {
+          detailBadge.className = 'px-1.5 py-0.5 rounded text-[10px] bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)] shrink-0';
+          detailBadge.textContent = isZh ? '无重置' : 'No Reset';
+        }
+      }
+
+      // Update Author
+      if (detailAuthor) {
+        detailAuthor.textContent = count > 0 ? author : '';
+      }
+
+      // Update Link (Strict display styling to prevent Tailwind hidden override)
+      if (detailLink) {
+        if (count > 0 && url) {
+          detailLink.href = url;
+          detailLink.style.display = 'inline-flex';
+        } else {
+          detailLink.style.display = 'none';
+        }
+      }
+    };
+
+    const attachCellListeners = () => {
+      const allCells = document.querySelectorAll('.pulse-bar-cell, .calendar-grid-cell');
+      allCells.forEach(cell => {
+        cell.addEventListener('mouseenter', () => updateInspector(cell));
+        cell.addEventListener('click', () => updateInspector(cell));
+      });
+    };
+    attachCellListeners();
+
+    // 3. Dynamic Hydration of Heatmap Cells and Stats from live Telemetry
+    let liveMedianDaysStr = '3.9';
+
+    fetchTelemetry().then((data) => {
+      if (!data) return;
+
+      // Update live median
+      if (data.stats && data.stats.medianIntervalSeconds > 0) {
+        liveMedianDaysStr = (data.stats.medianIntervalSeconds / 86400).toFixed(1);
+        const medianEl = document.getElementById('heatmap-median-stat');
+        if (medianEl) {
+          medianEl.textContent = isZh ? `中位 ~${liveMedianDaysStr} 天` : `Median ~${liveMedianDaysStr}d`;
+        }
+      }
+
+      // Re-hydrate cell attributes if history is returned
+      if (data.history && data.history.length > 0) {
+        const liveEventMap = new Map<string, ResetItem[]>();
+        data.history.forEach(evt => {
+          const dKey = (evt.reset_at || '').slice(0, 10);
+          if (dKey) {
+            const list = liveEventMap.get(dKey) || [];
+            list.push(evt);
+            liveEventMap.set(dKey, list);
+          }
+        });
+
+        const totalResets = data.history.length;
+        const totalDays = liveEventMap.size;
+
+        rootEl.setAttribute('data-total-count', String(totalResets));
+        rootEl.setAttribute('data-active-days', String(totalDays));
+
+        const totalStatEl = document.getElementById('heatmap-total-stat');
+        if (totalStatEl) {
+          totalStatEl.textContent = isZh ? `共 ${totalResets} 次实锤` : `${totalResets} events`;
+        }
+        const daysStatEl = document.getElementById('heatmap-days-stat');
+        if (daysStatEl) {
+          daysStatEl.textContent = isZh ? `活跃 ${totalDays} 天` : `${totalDays} active days`;
+        }
+
+        // Update Pulse Bars and Calendar Cells
+        const cells = document.querySelectorAll('.pulse-bar-cell, .calendar-grid-cell');
+        cells.forEach(cell => {
+          const d = cell.getAttribute('data-date');
+          if (!d) return;
+
+          const evts = liveEventMap.get(d) || [];
+          const count = evts.length;
+          cell.setAttribute('data-count', String(count));
+
+          if (count > 0) {
+            const firstEvt = evts[0];
+            const summaryText = evts.map(e => `${e.source_author || '@antigravity'}: ${isZh ? e.summary_zh : e.summary_en}`).join(' | ');
+            cell.setAttribute('data-summary', summaryText);
+            cell.setAttribute('data-author', firstEvt.source_author || '@antigravity');
+            cell.setAttribute('data-url', firstEvt.source_url || '');
+            cell.setAttribute('data-scope', firstEvt.scope || 'global');
+
+            // Apply active colors
+            if (cell.classList.contains('pulse-bar-cell')) {
+              cell.classList.remove('bg-[var(--pulse-bar-empty)]', 'hover:bg-[var(--text-muted)]');
+              if (count >= 2) {
+                cell.classList.remove('bg-emerald-500');
+                cell.classList.add('bg-cyan-400', 'hover:brightness-125');
+              } else {
+                cell.classList.add('bg-emerald-500', 'hover:brightness-125');
+              }
+            } else if (cell.classList.contains('calendar-grid-cell') && !cell.classList.contains('opacity-0')) {
+              cell.classList.remove('bg-[var(--pulse-bar-empty)]', 'hover:bg-[var(--text-muted)]');
+              if (count >= 2) {
+                cell.classList.remove('bg-emerald-500');
+                cell.classList.add('bg-cyan-400', 'hover:brightness-125');
+              } else {
+                cell.classList.add('bg-emerald-500', 'hover:brightness-125');
+              }
+            }
+          }
+        });
+
+        // Set initial inspector to latest reset
+        const latest = data.history[0]; // descending order
+        if (latest) {
+          const lDate = latest.reset_at.slice(0, 10);
+          if (detailDate) detailDate.textContent = lDate;
+          if (detailSummary) detailSummary.textContent = `"${isZh ? latest.summary_zh : latest.summary_en}"`;
+          if (detailAuthor) detailAuthor.textContent = latest.source_author || '@_mohansolo';
+          if (detailLink) {
+            detailLink.href = latest.source_url;
+            detailLink.style.display = 'inline-flex';
+          }
+          if (detailDot) detailDot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
+          if (detailBadge) {
+            detailBadge.className = 'px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/10 text-emerald-400 border border-emerald-500/25 shrink-0';
+            detailBadge.textContent = isZh ? '最新重置' : 'Latest Reset';
+          }
+        }
+      }
+    }).catch(() => {
+      // Keep SSR fallback
+    });
+
+    // 4. Canvas Share Card Export (Bilingual, High Res, Real Data)
+    if (exportBtn) {
+      exportBtn.addEventListener('click', () => {
+        const originalText = exportLabel ? exportLabel.textContent : '';
+        if (exportLabel) exportLabel.textContent = isZh ? '生成中...' : 'Generating...';
+
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = 1200;
+          canvas.height = 630;
+          const ctx = canvas.getContext('2d');
+          if (!ctx) return;
+
+          // Pure minimal dark canvas
+          ctx.fillStyle = '#09090b';
+          ctx.fillRect(0, 0, 1200, 630);
+
+          // Subtle dot grid
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+          for (let x = 12; x < 1200; x += 24) {
+            for (let y = 12; y < 630; y += 24) {
+              ctx.fillRect(x, y, 1.5, 1.5);
+            }
+          }
+
+          // Border
+          ctx.strokeStyle = 'rgba(255, 255, 255, 0.12)';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(24, 24, 1152, 582);
+
+          // Header
+          ctx.fillStyle = '#10b981';
+          ctx.font = 'bold 15px ui-monospace, monospace';
+          ctx.fillText(isZh ? '● GOOGLE ANTIGRAVITY 全球额度重置脉搏' : '● GOOGLE ANTIGRAVITY QUOTA RESET CADENCE', 60, 75);
+
+          ctx.fillStyle = '#fafafa';
+          ctx.font = 'bold 36px -apple-system, sans-serif';
+          ctx.fillText(isZh ? '近 90 天官方实锤重置状态脉搏' : '90-Day Verified Quota Reset Telemetry', 60, 125);
+
+          ctx.fillStyle = '#71717a';
+          ctx.font = '15px ui-monospace, monospace';
+          ctx.fillText(isZh ? '多方交叉核验 · 官方团队推文实锤 · reset-antigravity.com' : 'Official Verified Proof · Real-time Status · reset-antigravity.com', 60, 160);
+
+          // Draw 90 pulse bars
+          const pulseCells = document.querySelectorAll('.pulse-bar-cell');
+          const startX = 60;
+          const startY = 220;
+          const barWidth = 9.5;
+          const barHeight = 70;
+          const gap = 2.5;
+
+          pulseCells.forEach((c, idx) => {
+            const count = parseInt(c.getAttribute('data-count') || '0', 10);
+            if (count === 0) {
+              ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+            } else if (count === 1) {
+              ctx.fillStyle = '#10b981';
+            } else {
+              ctx.fillStyle = '#06b6d4';
+            }
+            ctx.fillRect(startX + idx * (barWidth + gap), startY, barWidth, barHeight);
+          });
+
+          // Labels under bars
+          ctx.fillStyle = '#71717a';
+          ctx.font = '12px ui-monospace, monospace';
+          ctx.fillText(isZh ? '90 天前' : '90 days ago', 60, 315);
+          ctx.fillText(isZh ? '今天 (最新)' : 'Today (Latest)', 1060, 315);
+
+          // 3 Stats Boxes
+          const statY = 360;
+          const totalCount = rootEl.getAttribute('data-total-count') || '8';
+
+          const statBoxes = isZh ? [
+            { label: '监测时间跨度', val: '90 天 / 近26周' },
+            { label: '官方确认重置', val: `${totalCount} 次实锤` },
+            { label: '中位重置间隔', val: `~${liveMedianDaysStr} 天 / 次` }
+          ] : [
+            { label: 'MONITORED WINDOW', val: '90 Days / 26 Weeks' },
+            { label: 'VERIFIED RESETS', val: `${totalCount} Events` },
+            { label: 'MEDIAN INTERVAL', val: `~${liveMedianDaysStr} Days` }
+          ];
+
+          statBoxes.forEach((box, i) => {
+            const bx = 60 + i * 365;
+            ctx.fillStyle = '#111113';
+            ctx.fillRect(bx, statY, 345, 80);
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.08)';
+            ctx.lineWidth = 1;
+            ctx.strokeRect(bx, statY, 345, 80);
+
+            ctx.fillStyle = '#71717a';
+            ctx.font = '12px ui-monospace, monospace';
+            ctx.fillText(box.label, bx + 20, statY + 32);
+
+            ctx.fillStyle = '#fafafa';
+            ctx.font = 'bold 22px ui-monospace, monospace';
+            ctx.fillText(box.val, bx + 20, statY + 62);
+          });
+
+          // Footer
+          ctx.fillStyle = '#71717a';
+          ctx.font = '12px ui-monospace, monospace';
+          ctx.fillText('HOST: reset-antigravity.com', 60, 565);
+          ctx.fillText('CC BY 4.0 · UNOFFICIAL COMMUNITY TOOL', 820, 565);
+
+          // Download PNG
+          const dataUrl = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = dataUrl;
+          a.download = `antigravity-resets-pulse-${new Date().toISOString().slice(0, 10)}.png`;
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+
+          if (exportLabel) exportLabel.textContent = isZh ? '已导出海报' : 'Exported!';
+          setTimeout(() => {
+            if (exportLabel) exportLabel.textContent = originalText;
+          }, 3000);
+        } catch (err) {
+          console.error(err);
+          if (exportLabel) exportLabel.textContent = originalText;
+        }
+      });
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initHeatmap);
+  } else {
+    initHeatmap();
+  }
+</script>

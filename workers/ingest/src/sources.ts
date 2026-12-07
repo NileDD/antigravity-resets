@@ -1,0 +1,435 @@
+import type { IngestEnv, RawCandidate } from './types.ts';
+
+// Target Twitter/X official Antigravity core team accounts
+export const TARGET_AUTHORS = ['_mohansolo', 'kevinhou22', 'anshulr'];
+
+export interface SourceFetchResult {
+  candidates: RawCandidate[];
+  status: string; // 'ok' | 'unconfigured' | '401' | '403' | 'error' | etc.
+  statusCode?: number;
+  error?: string;
+}
+
+async function sha256Hex(message: string): Promise<string> {
+  const msgUint8 = new TextEncoder().encode(message);
+  const hashBuffer = await crypto.subtle.digest('SHA-256', msgUint8);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * Priority 1 - Channel A: SocialData API (Direct primary source for official X tweets)
+ * Queries user timelines for _mohansolo, kevinhou22, anshulr
+ */
+export async function fetchSocialDataTweets(env: IngestEnv): Promise<SourceFetchResult> {
+  if (!env.SOCIALDATA_API_KEY) {
+    return { candidates: [], status: 'unconfigured' };
+  }
+
+  const candidates: RawCandidate[] = [];
+  let worstErrorStatus: number | undefined;
+  let lastErrorMessage: string | undefined;
+  let successCount = 0;
+
+  for (const author of TARGET_AUTHORS) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const url = `https://api.socialdata.tools/twitter/user/${encodeURIComponent(author)}/tweets`;
+
+      const res = await fetch(url, {
+        signal: controller.signal,
+        headers: {
+          'Authorization': `Bearer ${env.SOCIALDATA_API_KEY}`,
+          'Accept': 'application/json',
+          'User-Agent': 'AntigravityResetBot/1.0 (+https://reset-antigravity.com)'
+        }
+      });
+      clearTimeout(timeoutId);
+
+      if (!res.ok) {
+        worstErrorStatus = res.status;
+        lastErrorMessage = `SocialData returned HTTP ${res.status} for @${author}`;
+        // If unauthorized or forbidden, break immediately so alert is surfaced
+        if (res.status === 401 || res.status === 403) {
+          break;
+        }
+        continue;
+      }
+
+      const data = await res.json() as any;
+      const tweets = Array.isArray(data) ? data : (data.tweets || data.data || []);
+      successCount++;
+
+      for (const tweet of tweets) {
+        if (!tweet) continue;
+        const text: string = tweet.full_text || tweet.text || '';
+        const tweetId: string = tweet.id_str || String(tweet.id || '');
+        const createdAt: string = tweet.tweet_created_at || tweet.created_at || new Date().toISOString();
+
+        if (!text || !tweetId) continue;
+
+        // Check if tweet mentions relevant keywords
+        if (/(?:reset|quota|antigravity|restore|refill|rate\s*limit|AGY)/i.test(text)) {
+          candidates.push({
+            event_uid: `x-status-${tweetId}`,
+            reset_at: new Date(createdAt).toISOString(),
+            source_type: 'socialdata',
+            source_url: `https://x.com/${author}/status/${tweetId}`,
+            source_author: `@${author}`,
+            raw_text: text
+          });
+        }
+      }
+    } catch (err: any) {
+      lastErrorMessage = err.message || String(err);
+    }
+  }
+
+  if (worstErrorStatus) {
+    return {
+      candidates,
+      status: String(worstErrorStatus),
+      statusCode: worstErrorStatus,
+      error: lastErrorMessage
+    };
+  }
+
+  if (successCount === 0 && lastErrorMessage) {
+    return {
+      candidates: [],
+      status: 'error',
+      error: lastErrorMessage
+    };
+  }
+
+  return {
+    candidates,
+    status: 'ok'
+  };
+}
+
+/**
+ * Priority 1 - Channel B: User-configured RSS Feeds (RSS.app / private RSSHub)
+ */
+export async function fetchConfiguredRssFeeds(env: IngestEnv): Promise<SourceFetchResult> {
+  if (!env.RSS_FEED_URLS) {
+    return { candidates: [], status: 'unconfigured' };
+  }
+
+  const feedUrls = env.RSS_FEED_URLS.split(',').map((u) => u.trim()).filter(Boolean);
+  if (feedUrls.length === 0) {
+    return { candidates: [], status: 'unconfigured' };
+  }
+
+  const candidates: RawCandidate[] = [];
+  let worstErrorStatus: number | undefined;
+  let lastErrorMessage: string | undefined;
+  let successCount = 0;
+
+  for (const feedUrl of feedUrls) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const resp = await fetch(feedUrl, {
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; AntigravityResetBot/1.0; +https://reset-antigravity.com)'
+        }
+      });
+      clearTimeout(timeoutId);
+
+      if (!resp.ok) {
+        worstErrorStatus = resp.status;
+        lastErrorMessage = `RSS feed returned HTTP ${resp.status}`;
+        if (resp.status === 401 || resp.status === 403) {
+          break;
+        }
+        continue;
+      }
+
+      const xml = await resp.text();
+      const items = extractRssItems(xml);
+      candidates.push(...items);
+      successCount++;
+    } catch (err: any) {
+      lastErrorMessage = err.message || String(err);
+    }
+  }
+
+  if (worstErrorStatus && successCount === 0) {
+    return {
+      candidates,
+      status: String(worstErrorStatus),
+      statusCode: worstErrorStatus,
+      error: lastErrorMessage
+    };
+  }
+
+  if (successCount === 0 && lastErrorMessage) {
+    return {
+      candidates: [],
+      status: 'error',
+      error: lastErrorMessage
+    };
+  }
+
+  return {
+    candidates,
+    status: 'ok'
+  };
+}
+
+/**
+ * Priority 2 - Secondary Backup Source A: https://antigravityreset.org
+ */
+export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
+  const candidates: RawCandidate[] = [];
+  const orgUrl = 'https://antigravityreset.org';
+  let isSuccessful = false;
+  let lastError: string | undefined;
+
+  // 1. Try public JSON API
+  const apiEndpoints = ['/api/latest', '/api/resets', '/api/timeline'];
+  for (const endpoint of apiEndpoints) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 4000);
+      const res = await fetch(`${orgUrl}${endpoint}`, {
+        signal: controller.signal,
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'AntigravityResetBot/1.0 (+https://reset-antigravity.com)'
+        }
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        isSuccessful = true;
+        const data = await res.json() as any;
+        const list = Array.isArray(data) ? data : (data.items || data.resets || []);
+        for (const item of list) {
+          const tweetUrl = item.tweet_url || item.source_url || item.url || '';
+          const match = tweetUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
+          const author = match ? `@${match[1]}` : (item.author || '@_mohansolo');
+          const tweetId = match ? match[2] : '';
+          const resetAt = item.reset_at || item.announced_at || item.timestamp || new Date().toISOString();
+          const uid = tweetId ? `x-status-${tweetId}` : await sha256Hex(`${orgUrl}:${resetAt}`);
+
+          candidates.push({
+            event_uid: uid,
+            reset_at: new Date(resetAt).toISOString(),
+            source_type: 'primary_tracker',
+            source_url: tweetUrl || orgUrl,
+            source_author: author,
+            raw_text: item.summary || item.text || item.summary_en || 'Antigravity quota reset signal.'
+          });
+        }
+        if (candidates.length > 0) {
+          return { candidates, status: 'ok' };
+        }
+      }
+    } catch (err: any) {
+      lastError = err.message || String(err);
+    }
+  }
+
+  // 2. HTML Scraper fallback
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(orgUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
+      }
+    });
+    clearTimeout(timeoutId);
+
+    if (res.ok) {
+      isSuccessful = true;
+      const html = await res.text();
+      const tweetRegex = /(?:https?:\/\/)?(?:x|twitter)\.com\/(_mohansolo|kevinhou22|anshulr)\/status\/(\d+)/gi;
+      let match: RegExpExecArray | null;
+      const seenIds = new Set<string>();
+
+      while ((match = tweetRegex.exec(html)) !== null) {
+        const author = match[1];
+        const tweetId = match[2];
+        if (seenIds.has(tweetId)) continue;
+        seenIds.add(tweetId);
+
+        const matchIdx = match.index;
+        const start = Math.max(0, matchIdx - 150);
+        const end = Math.min(html.length, matchIdx + match[0].length + 150);
+        const context = html.slice(start, end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+
+        const dateMatch = context.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)/);
+        const resetAt = dateMatch ? new Date(dateMatch[1]).toISOString() : new Date().toISOString();
+
+        candidates.push({
+          event_uid: `x-status-${tweetId}`,
+          reset_at: resetAt,
+          source_type: 'primary_tracker',
+          source_url: `https://x.com/${author}/status/${tweetId}`,
+          source_author: `@${author}`,
+          raw_text: context || `Resetting quota on Antigravity confirmed by @${author}`
+        });
+      }
+    } else {
+      lastError = `HTML scraper returned status ${res.status}`;
+    }
+  } catch (err: any) {
+    lastError = err.message || String(err);
+  }
+
+  return {
+    candidates,
+    status: isSuccessful ? 'ok' : 'error',
+    error: isSuccessful ? undefined : lastError
+  };
+}
+
+/**
+ * Priority 2 - Secondary Backup Source B: https://antigravityreset.online
+ */
+export async function fetchAntigravityResetOnline(): Promise<SourceFetchResult> {
+  const candidates: RawCandidate[] = [];
+  const baseUrl = 'https://antigravityreset.online';
+  const endpoints = ['/api/latest.json', '/api/timeline.json'];
+  let isSuccessful = false;
+  let lastError: string | undefined;
+
+  for (const ep of endpoints) {
+    try {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 6000);
+      const res = await fetch(`${baseUrl}${ep}`, {
+        signal: controller.signal,
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'AntigravityResetBot/1.0 (+https://reset-antigravity.com)'
+        }
+      });
+      clearTimeout(timeoutId);
+
+      if (res.ok) {
+        isSuccessful = true;
+        const data = await res.json() as any;
+        const list = Array.isArray(data) ? data : (data.items || data.resets || [data]);
+
+        for (const item of list) {
+          if (!item) continue;
+          const tweetUrl = item.tweet_url || item.source_url || item.url || '';
+          const match = tweetUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
+          const author = match ? `@${match[1]}` : (item.author || item.source_author || '@antigravity_ops');
+          const tweetId = match ? match[2] : '';
+          const resetAt = item.announced_at || item.reset_at || item.timestamp;
+          if (!resetAt) continue;
+
+          const uid = tweetId ? `x-status-${tweetId}` : await sha256Hex(`${baseUrl}:${resetAt}`);
+
+          candidates.push({
+            event_uid: uid,
+            reset_at: new Date(resetAt).toISOString(),
+            source_type: 'primary_tracker',
+            source_url: tweetUrl || baseUrl,
+            source_author: author,
+            raw_text: item.summary || item.summary_en || item.text || 'Antigravity quota reset signal from online tracker.'
+          });
+        }
+
+        if (candidates.length > 0) {
+          return { candidates, status: 'ok' };
+        }
+      }
+    } catch (err: any) {
+      lastError = err.message || String(err);
+    }
+  }
+
+  // HTML fallback
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const resp = await fetch(baseUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; AntigravityResetBot/1.0; +https://reset-antigravity.com)'
+      }
+    });
+    clearTimeout(timeoutId);
+
+    if (resp.ok) {
+      isSuccessful = true;
+      const html = await resp.text();
+      const dateMatch = html.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)/);
+      const textSnippetMatch = html.match(/(?:reset|quota|antigravity)[^<>{}\n]{10,200}/i);
+
+      if (dateMatch) {
+        const resetAt = new Date(dateMatch[1]).toISOString();
+        const snippet = textSnippetMatch ? textSnippetMatch[0].trim() : 'Primary tracker indicated quota reset activity.';
+        const uid = await sha256Hex(`${baseUrl}:${resetAt}`);
+
+        candidates.push({
+          event_uid: uid,
+          reset_at: resetAt,
+          source_type: 'primary_tracker',
+          source_url: baseUrl,
+          source_author: '@antigravity_ops',
+          raw_text: snippet
+        });
+      }
+    } else {
+      lastError = `HTML fallback returned ${resp.status}`;
+    }
+  } catch (err: any) {
+    lastError = err.message || String(err);
+  }
+
+  return {
+    candidates,
+    status: isSuccessful ? 'ok' : 'error',
+    error: isSuccessful ? undefined : lastError
+  };
+}
+
+function extractRssItems(xml: string): RawCandidate[] {
+  const items: RawCandidate[] = [];
+  const itemRegex = /<item>([\s\S]*?)<\/item>/g;
+  let match: RegExpExecArray | null;
+
+  while ((match = itemRegex.exec(xml)) !== null) {
+    const itemBlock = match[1];
+
+    const titleMatch = itemBlock.match(/<title><!\[CDATA\[(.*?)\]\]><\/title>/) || itemBlock.match(/<title>(.*?)<\/title>/);
+    const descMatch = itemBlock.match(/<description><!\[CDATA\[(.*?)\]\]><\/description>/) || itemBlock.match(/<description>(.*?)<\/description>/);
+    const linkMatch = itemBlock.match(/<link>(.*?)<\/link>/);
+    const pubDateMatch = itemBlock.match(/<pubDate>(.*?)<\/pubDate>/);
+
+    const title = titleMatch ? titleMatch[1] : '';
+    const desc = descMatch ? descMatch[1].replace(/<[^>]*>?/gm, '') : '';
+    const link = linkMatch ? linkMatch[1].trim() : '';
+    const pubDate = pubDateMatch ? new Date(pubDateMatch[1]).toISOString() : new Date().toISOString();
+
+    const fullText = `${title} ${desc}`.trim();
+
+    const tweetMatch = link.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
+    const author = tweetMatch ? `@${tweetMatch[1]}` : '@community';
+    const tweetId = tweetMatch ? tweetMatch[2] : '';
+    const uid = tweetId ? `x-status-${tweetId}` : `rss-${new Date(pubDate).getTime()}`;
+
+    if (/reset|quota|antigravity|refill|restore|AGY/i.test(fullText)) {
+      items.push({
+        event_uid: uid,
+        reset_at: pubDate,
+        source_type: 'x_rss',
+        source_url: link,
+        source_author: author,
+        raw_text: fullText
+      });
+    }
+  }
+
+  return items;
+}

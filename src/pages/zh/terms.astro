@@ -1,0 +1,89 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="免责声明与知识共享协议 (Terms & CC BY 4.0)" locale="zh">
+  <div class="max-w-3xl mx-auto space-y-8 py-4">
+    <!-- Header -->
+    <div class="border-b border-slate-800 pb-6 space-y-2">
+      <div class="flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase tracking-wider">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <span>合规声明与开放数据共享协议</span>
+      </div>
+      <h1 class="text-3xl font-extrabold text-white tracking-tight">
+        免责声明与知识共享许可 (CC BY 4.0)
+      </h1>
+      <p class="text-xs text-slate-400 font-mono">
+        生效日期：2026年11月28日 · 官方域名：reset-antigravity.com
+      </p>
+    </div>
+
+    <!-- Article Content -->
+    <article class="telemetry-card p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-6 text-sm text-slate-300 leading-relaxed font-sans">
+      <!-- Section 1: Non-Official Disclaimer -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-amber-400">01.</span> 非官方属性严正声明
+        </h2>
+        <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-mono text-amber-300">
+          Antigravity Resets（反重力额度重置监控站）是由开源社区维护的独立技术遥测与数据观测工具。<strong>本站非 Google LLC、Alphabet Inc. 或任何其关联子公司之官方服务、官方合作方或授权站点，亦未获得其任何形式的直接赞助、背书或商业关联。</strong>
+        </div>
+        <p>
+          所有与“Antigravity”、“Google”、“Gemini”、“Alphabet”相关的商标、服务标志与商号均归其各自所有者独立所有。本站对上述名称与概念的引用，仅出于客观识别、技术分析及社区讨论之必要描述目的。
+        </p>
+      </section>
+
+      <!-- Section 2: Projections & No Guarantee -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-amber-400">02.</span> 遥测推算性质与责任限制
+        </h2>
+        <p>
+          本站所展示的“上次重置时间”、“推算重置窗口”、“周期热图”及“倒计时”，全部基于开源社区报告、GitHub 提交历史、公开 API 状态探测等历史样本的统计学推算模型（Rolling Empirical Telemetry Model）。
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-slate-300">
+          <li>
+            <strong>非官方保证与无 SLA 承诺</strong>：本站数据仅供技术爱好者和开发者日程规划参考，绝非任何形式的官方服务等级协议（SLA）承诺、保修或时间保证。
+          </li>
+          <li>
+            <strong>动态变动风险</strong>：服务端配额调度规则受云厂商策略实时动态控制，实际重置时刻可能提前、延迟、拆分为多批次或临时变更。
+          </li>
+          <li>
+            <strong>免除间接损失责任</strong>：在法律允许的最大限度内，因依赖本站提供的数据、倒计时、邮件通知或不可抗力导致的服务中断所产生的任何直接、间接、偶然或连带损失，本站维护团队均不承担法律责任。
+          </li>
+        </ul>
+      </section>
+
+      <!-- Section 3: CC BY 4.0 License -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-emerald-400">03.</span> 知识共享署名 4.0 国际许可 (CC BY 4.0)
+        </h2>
+        <p>
+          本站所整理输出的历史重置时间序列表格、周期热图数据统计以及推算窗口模型结果，均在 
+          <a href="https://creativecommons.org/licenses/by/4.0/deed.zh-hans" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-semibold">
+            知识共享 署名 4.0 国际许可协议 (CC BY 4.0)
+          </a> 
+          下免费开放共享。
+        </p>
+        <p>
+          您可以在任何媒介以任何形式自由地复制、发行作品，或基于本作品进行二次创作（包括出于商业目的），唯一的前提是遵守署名规则：
+        </p>
+        <div class="p-3.5 rounded-lg bg-[#080c14] border border-slate-700 text-xs font-mono text-cyan-300">
+          数据来源：Antigravity Resets 极客观测站 (https://reset-antigravity.com)<br/>
+          遵循知识共享署名 4.0 国际许可协议 (CC BY 4.0)
+        </div>
+      </section>
+    </article>
+
+    <!-- Navigation Back -->
+    <div class="flex items-center justify-between text-xs font-mono">
+      <a href="/zh/" class="text-cyan-400 hover:underline flex items-center gap-1">
+        <span>← 返回观测雷达</span>
+      </a>
+      <a href="/terms" class="text-slate-400 hover:text-slate-200">
+        Read English Version →
+      </a>
+    </div>
+  </div>
+</BaseLayout>

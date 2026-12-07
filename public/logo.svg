@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="100%" height="100%">
+  <defs>
+    <!-- Background Gradient -->
+    <radialGradient id="bg-glow" cx="50%" cy="50%" r="70%">
+      <stop offset="0%" stop-color="#0d1b2a"/>
+      <stop offset="60%" stop-color="#080e18"/>
+      <stop offset="100%" stop-color="#030712"/>
+    </radialGradient>
+
+    <!-- Core Rings Gradients -->
+    <linearGradient id="cyan-lime" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#00f5d4"/>
+      <stop offset="50%" stop-color="#00b4d8"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+
+    <linearGradient id="pulse-accent" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#00f5d4"/>
+    </linearGradient>
+
+    <!-- Filters for Glow effects -->
+    <filter id="glow-bright" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+
+    <filter id="glow-subtle" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="3" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+  </defs>
+
+  <!-- Dark Space Base -->
+  <rect width="512" height="512" rx="112" fill="url(#bg-glow)"/>
+  <rect width="510" height="510" x="1" y="1" rx="111" fill="none" stroke="#1e293b" stroke-width="2" stroke-opacity="0.8"/>
+
+  <!-- Telemetry Grid & Reticle -->
+  <circle cx="256" cy="256" r="216" fill="none" stroke="#1e293b" stroke-width="1" stroke-dasharray="4 8" stroke-opacity="0.6"/>
+  <circle cx="256" cy="256" r="184" fill="none" stroke="#00f5d4" stroke-width="1.5" stroke-opacity="0.15"/>
+  <circle cx="256" cy="256" r="88" fill="none" stroke="#334155" stroke-width="1" stroke-dasharray="2 6"/>
+
+  <!-- Crosshair ticks -->
+  <path d="M 256 36 L 256 56 M 256 456 L 256 476 M 36 256 L 56 256 M 456 256 L 476 256" stroke="#00f5d4" stroke-width="2" stroke-opacity="0.4" stroke-linecap="round"/>
+
+  <!-- Orbital Ring 1: Broken Telemetry Segment -->
+  <path d="M 120 256 A 136 136 0 1 1 392 256" fill="none" stroke="url(#cyan-lime)" stroke-width="6" stroke-linecap="round" stroke-dasharray="140 24 30 16 60 20" filter="url(#glow-subtle)"/>
+  
+  <!-- Orbital Ring 2: Reverse Counter Arc (Reset Loop) -->
+  <path d="M 392 256 A 136 136 0 0 1 150 340" fill="none" stroke="#10b981" stroke-width="4" stroke-linecap="round" stroke-opacity="0.7"/>
+
+  <!-- Outer Energy Pulse Nodes -->
+  <circle cx="256" cy="120" r="5" fill="#00f5d4" filter="url(#glow-bright)"/>
+  <circle cx="392" cy="256" r="6" fill="#10b981" filter="url(#glow-bright)"/>
+  <circle cx="150" cy="340" r="4" fill="#38bdf8"/>
+
+  <!-- Anti-Gravity Center Core: Inverted Levitation Glyph (Lambda/Chevron with Reset Ring) -->
+  <!-- Outer Delta / Inverted Gravity Arrow -->
+  <path d="M 256 148 L 332 296 L 290 296 L 256 228 L 222 296 L 180 296 Z" fill="url(#cyan-lime)" filter="url(#glow-bright)"/>
+
+  <!-- Quantum Singularity / Core Ring -->
+  <circle cx="256" cy="336" r="28" fill="none" stroke="url(#pulse-accent)" stroke-width="4.5" filter="url(#glow-subtle)"/>
+  <circle cx="256" cy="336" r="10" fill="#00f5d4" filter="url(#glow-bright)"/>
+
+  <!-- Dynamic Reset Orbit Marker -->
+  <path d="M 242 314 A 26 26 0 1 1 270 360" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/>
+  <!-- Arrow tip for reset orbit -->
+  <polygon points="274,354 274,364 264,363" fill="#ffffff"/>
+
+  <!-- Corner Telemetry Markers -->
+  <text x="56" y="80" fill="#64748b" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Fira Code', monospace" font-size="14" font-weight="600" letter-spacing="1.5">AGY//SYS.01</text>
+  <text x="368" y="80" fill="#00f5d4" font-family="-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'Fira Code', monospace" font-size="13" font-weight="700" letter-spacing="1">LIVE:200</text>
+</svg>

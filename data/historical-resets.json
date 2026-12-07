@@ -1,0 +1,98 @@
+[
+  {
+    "event_uid": "evt-20261021-01",
+    "reset_at": "2026-10-21T21:05:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "pro_tier",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2057331857755422922",
+    "source_author": "@_mohansolo",
+    "summary_en": "Permanent 3x rate limit increase rolled out for Gemini models across all paid tiers alongside a full weekly quota reset.",
+    "summary_zh": "全区付费层级 Gemini 速率上限永久提升至 3 倍，并同步下发本周全量配额提前刷新。"
+  },
+  {
+    "event_uid": "evt-20261022-01",
+    "reset_at": "2026-10-22T17:00:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "global",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/kevinhou22/status/2057680701374582790",
+    "source_author": "@kevinhou22",
+    "summary_en": "Antigravity team confirmed 3x weekly limit expansion accompanied by a full one-time quota reset across all active workspaces.",
+    "summary_zh": "Antigravity 官方团队确认 3 倍周限额扩容，并伴随全网一次性配额清零重置。"
+  },
+  {
+    "event_uid": "evt-20261107-01",
+    "reset_at": "2026-11-07T19:20:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "all_tiers",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2118855362518675720",
+    "source_author": "@_mohansolo",
+    "summary_en": "Weekend building boost: resetting everyone's Gemini and Argon quota on Antigravity across all tiers.",
+    "summary_zh": "周末算力充能：Antigravity 全体用户的 Gemini 与 Argon 额度同步全量重置完成。"
+  },
+  {
+    "event_uid": "evt-20261114-01",
+    "reset_at": "2026-11-14T16:45:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "global",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2121380918355234957",
+    "source_author": "@_mohansolo",
+    "summary_en": "Celebrating a week of relentless shipping by resetting everyone's Gemini quota on Antigravity for swarm workflows.",
+    "summary_zh": "庆祝团队连续高频发版，Antigravity 全员 Gemini 额度完成全量刷新，加速开发者智能体工作流。"
+  },
+  {
+    "event_uid": "evt-20261117-01",
+    "reset_at": "2026-11-17T23:38:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "all_tiers",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2122836883877347836",
+    "source_author": "@_mohansolo",
+    "summary_en": "In honor of Antigravity turning 1, global quota reset deployed for everyone across all models.",
+    "summary_zh": "Antigravity 一周年官方庆典：全模型、全用户配额同步全量重置！"
+  },
+  {
+    "event_uid": "evt-20261121-01",
+    "reset_at": "2026-11-21T20:15:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "global",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2124070033534161407",
+    "source_author": "@_mohansolo",
+    "summary_en": "Reset everyone's Gemini quota on Antigravity; caching improvements boost effective quota throughput by 22%.",
+    "summary_zh": "全员 Gemini 额度清零重置，结合上下文缓存大幅提升 22% 实际可用吞吐量。"
+  },
+  {
+    "event_uid": "evt-20261126-01",
+    "reset_at": "2026-11-26T07:19:24Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "all_tiers",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2125851902009311306",
+    "source_author": "@_mohansolo",
+    "summary_en": "Thanksgiving celebration: resetting Gemini quota for all Antigravity users worldwide.",
+    "summary_zh": "感恩节全员特别重置：全球所有 Antigravity 用户的 Gemini 配额已完全重置并恢复上限。"
+  },
+  {
+    "event_uid": "evt-20261201-01",
+    "reset_at": "2026-12-01T06:19:00Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "all_tiers",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2127648858826223888",
+    "source_author": "@_mohansolo",
+    "summary_en": "Resetting Gemini quota on Antigravity for all users as legacy models (Gemini 3.8 Flash, Argon) retire to consolidate capacity around Neon.",
+    "summary_zh": "Varun Mohan 宣布面向全员重置 Antigravity Gemini 配额，同时下线 Gemini 3.8 Flash 与 Argon 等旧模型，将算力集中至 Neon 等主力模型。"
+  }
+]

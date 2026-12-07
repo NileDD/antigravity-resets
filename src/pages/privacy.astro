@@ -1,0 +1,87 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Privacy Policy" locale="en">
+  <div class="max-w-3xl mx-auto space-y-8 py-4">
+    <!-- Header -->
+    <div class="border-b border-slate-800 pb-6 space-y-2">
+      <div class="flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase tracking-wider">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <span>COMPLIANCE & DATA MINIMIZATION</span>
+      </div>
+      <h1 class="text-3xl font-extrabold text-white tracking-tight">
+        Privacy Policy
+      </h1>
+      <p class="text-xs text-slate-400 font-mono">
+        Effective Date: November 28, 2026 · Domain: reset-antigravity.com
+      </p>
+    </div>
+
+    <!-- Article Content -->
+    <article class="telemetry-card p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-6 text-sm text-slate-300 leading-relaxed font-sans">
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">01.</span> Core Principles & Scope
+        </h2>
+        <p>
+          Antigravity Resets (<code class="text-cyan-300 font-mono">reset-antigravity.com</code>, hereinafter referred to as "the Observatory") is an independent, community-driven telemetry observatory. We strictly uphold a strict <strong>data minimization policy</strong> and zero-commercialization of user information.
+        </p>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">02.</span> Information We Collect
+        </h2>
+        <ul class="list-disc pl-5 space-y-2 text-slate-300">
+          <li>
+            <strong>Email Address for Push Alerts</strong>: Only when you voluntarily subscribe to the reset notification system do we collect and securely encrypt your email address in our Cloudflare D1 database.
+          </li>
+          <li>
+            <strong>Anonymous Security & Rate Limiting Telemetry</strong>: To protect the service from DDoS attacks and abusive scraping, edge network layers (Cloudflare) process hashed IP addresses solely for rate limiting (e.g., maximum 20 wooden fish strikes per minute). IP addresses are cryptographically salted and hashed.
+          </li>
+          <li>
+            <strong>Cyber Wooden Fish Counter</strong>: Tap metrics are stored only as anonymous aggregate numbers, without hardware identifiers or cookie tracking.
+          </li>
+        </ul>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">03.</span> Strict Zero-Spam & Zero-Sale Guarantee
+        </h2>
+        <div class="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-300">
+          We will NEVER sell, lease, trade, or distribute your email address to advertisers, data brokers, or commercial third parties. Your email is exclusively utilized to dispatch instantaneous reset alerts.
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">04.</span> Double Opt-In & One-Click Instant Unsubscribe
+        </h2>
+        <p>
+          Every new email subscription requires verification via a confirmation link sent to your inbox. Every alert dispatch email contains an automated, single-click unsubscribe link at the bottom. Clicking this link immediately and permanently removes your record from our database.
+        </p>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">05.</span> Right to Erasure & Contact
+        </h2>
+        <p>
+          You retain the unconditional right to request the permanent purge of your email record at any time. For privacy inquiries or immediate data deletion, please submit an issue via our public GitHub repository or contact our team via the domain support address.
+        </p>
+      </section>
+    </article>
+
+    <!-- Navigation Back -->
+    <div class="flex items-center justify-between text-xs font-mono">
+      <a href="/" class="text-cyan-400 hover:underline flex items-center gap-1">
+        <span>← Back to Radar</span>
+      </a>
+      <a href="/zh/privacy" class="text-slate-400 hover:text-slate-200">
+        阅读中文版隐私政策 (Simplified Chinese) →
+      </a>
+    </div>
+  </div>
+</BaseLayout>

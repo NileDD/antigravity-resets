@@ -1,0 +1,68 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import HeroStatus, { type ResetEvent } from '../components/HeroStatus.astro';
+import CountdownModule from '../components/CountdownModule.astro';
+import Heatmap26Weeks from '../components/Heatmap26Weeks.astro';
+import TapButton from '../components/TapButton.astro';
+import SubscribeBox from '../components/SubscribeBox.astro';
+import EventHistoryTable from '../components/EventHistoryTable.astro';
+import FaqSection from '../components/FaqSection.astro';
+import rawEvents from '../../data/historical-resets.json';
+
+const events: ResetEvent[] = (rawEvents as ResetEvent[]) || [];
+const latestEvent = events.length > 0 ? events[events.length - 1] : undefined;
+
+let intervals: number[] = [];
+for (let i = 1; i < events.length; i++) {
+  const prev = new Date(events[i - 1].reset_at).getTime();
+  const curr = new Date(events[i].reset_at).getTime();
+  const diffSec = Math.floor((curr - prev) / 1000);
+  if (diffSec > 0) {
+    intervals.push(diffSec);
+  }
+}
+intervals.sort((a, b) => a - b);
+const mid = Math.floor(intervals.length / 2);
+const medianInterval = intervals.length === 0 
+  ? 333420 
+  : (intervals.length % 2 !== 0 
+      ? intervals[mid] 
+      : Math.round((intervals[mid - 1] + intervals[mid]) / 2));
+---
+
+<BaseLayout locale="en" title="Google Antigravity Global Quota Resets">
+  <!-- Tier 1: Open-Frame Minimalist Hero (No Enclosing Box, Clear H1 & Stopwatch) -->
+  <section>
+    <HeroStatus locale="en" latestEvent={latestEvent} />
+  </section>
+
+  <!-- Tier 2: Strictly Equal-Height 2-Column Precision Cards (0px Gap) -->
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+    <div class="h-full">
+      <CountdownModule locale="en" latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
+    </div>
+    <div class="h-full">
+      <TapButton locale="en" />
+    </div>
+  </section>
+
+  <!-- Tier 3: OpenStatus 90-Day Status Pulse & 26-Week Calendar Grid -->
+  <section>
+    <Heatmap26Weeks locale="en" events={events} />
+  </section>
+
+  <!-- Tier 4: Dual-Channel Real-time Alerts (Email Double Opt-in + Official X Card) -->
+  <section>
+    <SubscribeBox locale="en" />
+  </section>
+
+  <!-- Tier 5: Vertical Evidence Timeline -->
+  <section>
+    <EventHistoryTable locale="en" events={events} />
+  </section>
+
+  <!-- Tier 6: SEO-Friendly Minimalist FAQ -->
+  <section>
+    <FaqSection locale="en" />
+  </section>
+</BaseLayout>

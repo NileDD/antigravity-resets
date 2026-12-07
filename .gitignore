@@ -1,0 +1,28 @@
+# Dependencies & Build Outputs
+node_modules/
+dist/
+.astro/
+.wrangler/
+
+# Environment & Secrets
+.env
+.env.*
+.dev.vars
+.dev.vars.*
+
+# Local Backups & Logs
+backups/
+*.log
+.DS_Store
+
+# Internal Planning & Ops Notes (keep README.md & content/ public)
+PLAN.md
+REDESIGN_PLAN.md
+POLISH_FIXLIST.md
+INGEST_AND_REALTIME_FIX.md
+LONG_TERM_OPS_PLAN.md
+X_DIRECT_AND_PLANNED_PLAN.md
+SEO_AND_GROWTH_PLAN.md
+GROWTH_AND_ANALYTICS_PLAN.md
+OPERATIONS_MANUAL.md
+qa-reports/

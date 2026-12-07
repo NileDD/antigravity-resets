@@ -1,0 +1,225 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = translations[locale];
+const isZh = locale === 'zh';
+---
+
+<section id="subscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+  <!-- Left Card (Col 7): Email Subscription with Double Opt-In -->
+  <div class="lg:col-span-7 openstatus-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
+    <div class="space-y-2">
+      <div class="flex items-center gap-2 text-xs font-mono text-cyan-500 uppercase tracking-wider">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+        </svg>
+        <span>{isZh ? '邮件秒级预警' : 'Email Dispatch Channel'}</span>
+      </div>
+      <h2 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+        {t.subscription.title}
+      </h2>
+      <p class="text-xs text-[var(--text-secondary)] font-mono leading-relaxed">
+        {t.subscription.subtitle}
+      </p>
+    </div>
+
+    <!-- Form Container (novalidate to suppress native browser English bubbles) -->
+    <form id="subscribe-form" class="space-y-3" novalidate data-locale={locale}>
+      <div class="flex flex-col sm:flex-row gap-2.5">
+        <div class="relative flex-grow">
+          <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-muted)]">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
+            </svg>
+          </div>
+          <input 
+            type="email" 
+            id="subscribe-email-input"
+            name="email"
+            placeholder={t.subscription.inputPlaceholder}
+            class="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm font-mono transition-colors outline-none min-h-[44px]"
+          />
+        </div>
+
+        <button 
+          type="submit" 
+          id="subscribe-submit-btn"
+          class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono font-bold text-xs sm:text-sm hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 min-h-[44px]"
+        >
+          <span id="subscribe-btn-text">{t.subscription.submitButton}</span>
+          <svg id="subscribe-spinner" class="hidden animate-spin w-4 h-4 text-[var(--bg-canvas)]" fill="none" viewBox="0 0 24 24">
+            <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+            <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+          </svg>
+        </button>
+      </div>
+
+      <!-- Alert / Status Feedback Box -->
+      <div id="subscribe-feedback" class="hidden p-3.5 rounded-lg text-xs font-mono transition-all duration-200"></div>
+
+      <!-- Compliance Note -->
+      <div class="pt-1 space-y-1 text-[11px] text-[var(--text-muted)] font-mono">
+        <div class="flex items-center gap-1.5 text-[var(--text-secondary)]">
+          <svg class="w-3.5 h-3.5 text-emerald-500 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+          </svg>
+          <span>{t.subscription.doubleOptInNotice}</span>
+        </div>
+        <p class="text-[var(--text-muted)] leading-normal pl-5">
+          {t.subscription.privacyAssurance}
+        </p>
+      </div>
+    </form>
+  </div>
+
+  <!-- Right Card (Col 5): X (Twitter) Official Broadcast Alerts -->
+  <div class="lg:col-span-5 openstatus-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
+    <div class="space-y-2">
+      <div class="flex items-center gap-2 text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
+        <svg class="w-3.5 h-3.5 text-[var(--text-primary)]" fill="currentColor" viewBox="0 0 24 24">
+          <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+        </svg>
+        <span>{isZh ? '社交实时广播源' : 'Social Broadcast'}</span>
+      </div>
+      <h3 class="text-xl font-bold text-[var(--text-primary)] tracking-tight">
+        {isZh ? '关注官方推文直达预警' : 'Follow Official X Alerts'}
+      </h3>
+      <p class="text-xs text-[var(--text-secondary)] font-mono leading-relaxed">
+        {isZh 
+          ? 'Google Antigravity 团队的配额刷新多由主创工程师在 X 突发宣布。关注并开启小铃铛，第一时间获取算力补满信号。' 
+          : 'Antigravity quota replenishments are usually announced first on X by core engineers. Follow and turn on the bell icon.'}
+      </p>
+    </div>
+
+    <!-- Official accounts ribbon -->
+    <div class="space-y-2.5">
+      <a 
+        href="https://x.com/_mohansolo" 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        class="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-cyan-500/10 border border-cyan-500/20 flex items-center justify-center text-cyan-500 font-mono text-xs font-bold">
+            VM
+          </div>
+          <div>
+            <div class="text-xs font-bold text-[var(--text-primary)] group-hover:text-cyan-500 transition-colors">Varun Mohan</div>
+            <div class="text-[11px] font-mono text-[var(--text-muted)]">@_mohansolo · Antigravity Lead</div>
+          </div>
+        </div>
+        <span class="text-xs font-mono text-cyan-500 group-hover:translate-x-0.5 transition-transform">↗</span>
+      </a>
+
+      <a 
+        href="https://x.com/kevinhou22" 
+        target="_blank" 
+        rel="noopener noreferrer" 
+        class="flex items-center justify-between p-3 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-8 h-8 rounded-full bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center text-emerald-500 font-mono text-xs font-bold">
+            KH
+          </div>
+          <div>
+            <div class="text-xs font-bold text-[var(--text-primary)] group-hover:text-emerald-500 transition-colors">Kevin Hou</div>
+            <div class="text-[11px] font-mono text-[var(--text-muted)]">@kevinhou22 · Antigravity Team</div>
+          </div>
+        </div>
+        <span class="text-xs font-mono text-emerald-500 group-hover:translate-x-0.5 transition-transform">↗</span>
+      </a>
+    </div>
+  </div>
+</section>
+
+<script>
+  function initSubscribeForm() {
+    const form = document.getElementById('subscribe-form');
+    const input = document.getElementById('subscribe-email-input') as HTMLInputElement | null;
+    const btn = document.getElementById('subscribe-submit-btn') as HTMLButtonElement | null;
+    const btnText = document.getElementById('subscribe-btn-text');
+    const spinner = document.getElementById('subscribe-spinner');
+    const feedback = document.getElementById('subscribe-feedback');
+
+    if (!form || !input || !btn || !btnText || !spinner || !feedback) return;
+
+    const locale = form.getAttribute('data-locale') || 'en';
+    const isZh = locale === 'zh';
+
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.get('subscribed') === '1') {
+      feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400';
+      feedback.innerHTML = isZh 
+        ? '✓ 邮箱验证成功！您已正式加入反重力配额预警通道。' 
+        : '✓ Email verified successfully! You are now subscribed to instant quota alerts.';
+      feedback.classList.remove('hidden');
+    }
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = input.value.trim();
+
+      // Custom validation
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!email || !emailRegex.test(email)) {
+        feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
+        feedback.textContent = isZh ? '请输入规范的有效电子邮箱地址。' : 'Please enter a valid email address.';
+        feedback.classList.remove('hidden');
+        input.focus();
+        return;
+      }
+
+      feedback.classList.add('hidden');
+      btn.disabled = true;
+      btnText.textContent = isZh ? '正在登记...' : 'Registering...';
+      spinner.classList.remove('hidden');
+
+      try {
+        const res = await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, locale })
+        });
+
+        const data = await res.json().catch(() => ({}));
+
+        if (res.ok) {
+          feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 space-y-1';
+          feedback.innerHTML = `
+            <div class="font-bold">${isZh ? '✓ 双向确认邮件已发出！' : '✓ Confirmation Email Dispatched!'}</div>
+            <div class="text-[var(--text-secondary)] text-[11px] leading-relaxed">
+              ${isZh 
+                ? '我们已向您的邮箱发送了一封确认激活信，请点击信中的激活按钮完成验证。' 
+                : 'A confirmation link has been sent to your inbox. Please click it to activate alerts.'}
+            </div>
+          `;
+          feedback.classList.remove('hidden');
+          input.value = '';
+        } else {
+          feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
+          feedback.textContent = data.error || (isZh ? '订阅服务暂时不可用，请稍后重试。' : 'Subscription service unavailable. Please retry later.');
+          feedback.classList.remove('hidden');
+        }
+      } catch {
+        feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
+        feedback.textContent = isZh ? '网络请求超时，请检查连接后重试。' : 'Network timeout. Please check your connection and retry.';
+        feedback.classList.remove('hidden');
+      } finally {
+        btn.disabled = false;
+        btnText.textContent = isZh ? '订阅重置提醒' : 'Subscribe to Alerts';
+        spinner.classList.add('hidden');
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initSubscribeForm);
+  } else {
+    initSubscribeForm();
+  }
+</script>

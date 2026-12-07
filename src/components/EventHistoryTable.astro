@@ -1,0 +1,281 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+import { formatScope, type ResetItem } from '../lib/telemetry-client';
+
+interface Props {
+  locale?: Locale;
+  events?: ResetItem[];
+}
+
+const { locale = 'en', events = [] } = Astro.props;
+const t = translations[locale];
+const isZh = locale === 'zh';
+
+// Sort in descending order by reset_at
+const sortedEvents = [...events].sort((a, b) => {
+  return new Date(b.reset_at).getTime() - new Date(a.reset_at).getTime();
+});
+
+const globalCount = sortedEvents.filter(e => e.scope === 'global' || e.scope === 'all_tiers').length;
+const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
+---
+
+<section 
+  id="history" 
+  class="openstatus-card p-5 sm:p-7 space-y-6"
+  data-locale={locale}
+>
+  <!-- Top Bar: Title + Scope Filter Pills -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
+    <div class="space-y-1">
+      <div class="flex items-center gap-2 text-xs font-mono text-cyan-500 uppercase tracking-wider">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+        </svg>
+        <span>{isZh ? '实锤时间线' : 'Evidence Timeline'}</span>
+      </div>
+      <h2 class="text-base sm:text-lg font-bold text-[var(--text-primary)] tracking-tight">
+        {t.history.title}
+      </h2>
+    </div>
+
+    <!-- Filter Buttons with Real Counts -->
+    <div class="flex flex-wrap items-center gap-1.5 text-xs font-mono bg-[var(--bg-subtle)] p-0.5 rounded-lg border border-[var(--border-subtle)]">
+      <button 
+        type="button" 
+        class="timeline-filter-btn active px-3 py-1.5 rounded-md font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center" 
+        data-filter="all"
+      >
+        <span>{isZh ? '全部' : 'All'}</span>
+        <span id="filter-count-all" class="ml-1 text-[11px] text-[var(--text-muted)] font-normal">({sortedEvents.length})</span>
+      </button>
+      <button 
+        type="button" 
+        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center" 
+        data-filter="global"
+      >
+        <span>{isZh ? '全层级全员' : 'Global / All'}</span>
+        <span id="filter-count-global" class="ml-1 text-[11px] text-[var(--text-muted)] font-normal">({globalCount})</span>
+      </button>
+      <button 
+        type="button" 
+        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center" 
+        data-filter="pro_tier"
+      >
+        <span>{isZh ? 'Pro 专属' : 'Pro Tier'}</span>
+        <span id="filter-count-pro" class="ml-1 text-[11px] text-[var(--text-muted)] font-normal">({proCount})</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- OpenStatus Vertical Timeline (Desktop & Mobile Unified) -->
+  <div id="timeline-list" class="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-2 sm:before:left-2.5 before:top-2 before:bottom-2 before:w-[1px] before:bg-[var(--border-subtle)]">
+    {sortedEvents.map((evt) => {
+      const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
+      const scopeInfo = formatScope(evt.scope, isZh);
+
+      return (
+        <div 
+          class="timeline-entry relative space-y-2 group" 
+          data-scope={evt.scope}
+        >
+          <!-- Left Emerald Dot along the vertical rail -->
+          <div class="absolute -left-6 sm:-left-8 top-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-4 ring-[var(--bg-canvas)]"></div>
+
+          <!-- Top Meta Row -->
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono">
+            <div class="flex flex-wrap items-center gap-2">
+              <!-- Local Time (Client converted) -->
+              <span class="font-bold text-[var(--text-primary)] local-time-val" data-utc={evt.reset_at}>
+                {evt.reset_at.slice(0, 10)} {evt.reset_at.slice(11, 16)}
+              </span>
+
+              <!-- UTC reference -->
+              <span class="text-[var(--text-muted)] text-[11px]">
+                (UTC {evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')})
+              </span>
+
+              <!-- Scope Badge -->
+              <span class={`inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border ${scopeInfo.badgeClass}`}>
+                {isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
+              </span>
+            </div>
+
+            <!-- Direct Proof Link -->
+            <a 
+              href={evt.source_url} 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              class="inline-flex items-center gap-1 text-cyan-500 hover:text-cyan-400 font-mono text-xs font-medium min-h-[36px] flex items-center"
+            >
+              <span>{evt.source_author || '@_mohansolo'}</span>
+              <span>↗</span>
+            </a>
+          </div>
+
+          <!-- Summary Body -->
+          <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-sans leading-relaxed">
+            {summary}
+          </p>
+        </div>
+      );
+    })}
+  </div>
+</section>
+
+<!-- Pure Script (NO define:vars! NO is:inline!) -->
+<script>
+  import { fetchTelemetry, formatScope, type ResetItem } from '../lib/telemetry-client';
+
+  function escapeHtml(str: string): string {
+    return str
+      .replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#039;');
+  }
+
+  function formatLocalTime(utcStr: string): string {
+    try {
+      const d = new Date(utcStr);
+      return d.toLocaleString(undefined, {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false
+      });
+    } catch {
+      return utcStr.slice(0, 16).replace('T', ' ');
+    }
+  }
+
+  function renderTimelineItems(events: ResetItem[], isZh: boolean, activeFilter: string) {
+    const listEl = document.getElementById('timeline-list');
+    if (!listEl) return;
+
+    const sorted = [...events].sort((a, b) => new Date(b.reset_at).getTime() - new Date(a.reset_at).getTime());
+
+    // Update filter counts
+    const globalCount = sorted.filter(e => e.scope === 'global' || e.scope === 'all_tiers').length;
+    const proCount = sorted.filter(e => e.scope === 'pro_tier').length;
+
+    const countAll = document.getElementById('filter-count-all');
+    if (countAll) countAll.textContent = `(${sorted.length})`;
+    const countGlobal = document.getElementById('filter-count-global');
+    if (countGlobal) countGlobal.textContent = `(${globalCount})`;
+    const countPro = document.getElementById('filter-count-pro');
+    if (countPro) countPro.textContent = `(${proCount})`;
+
+    const html = sorted.map(evt => {
+      const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
+      const scopeInfo = formatScope(evt.scope, isZh);
+      const localTime = formatLocalTime(evt.reset_at);
+      const cleanUtc = evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '');
+      const author = evt.source_author || '@_mohansolo';
+      const safeUrl = evt.source_url.startsWith('https://') || evt.source_url.startsWith('http://') ? evt.source_url : '#';
+
+      let displayStyle = '';
+      if (activeFilter === 'global' && evt.scope !== 'global' && evt.scope !== 'all_tiers') {
+        displayStyle = 'display: none;';
+      } else if (activeFilter === 'pro_tier' && evt.scope !== 'pro_tier') {
+        displayStyle = 'display: none;';
+      }
+
+      return `
+        <div 
+          class="timeline-entry relative space-y-2 group" 
+          data-scope="${escapeHtml(evt.scope)}"
+          style="${displayStyle}"
+        >
+          <div class="absolute -left-6 sm:-left-8 top-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-4 ring-[var(--bg-canvas)]"></div>
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs font-mono">
+            <div class="flex flex-wrap items-center gap-2">
+              <span class="font-bold text-[var(--text-primary)] local-time-val" data-utc="${escapeHtml(evt.reset_at)}">
+                ${escapeHtml(localTime)}
+              </span>
+              <span class="text-[var(--text-muted)] text-[11px]">
+                (UTC ${escapeHtml(cleanUtc)})
+              </span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded text-[10px] font-medium border ${scopeInfo.badgeClass}">
+                ${isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
+              </span>
+            </div>
+            <a 
+              href="${escapeHtml(safeUrl)}" 
+              target="_blank" 
+              rel="noopener noreferrer" 
+              class="inline-flex items-center gap-1 text-cyan-500 hover:text-cyan-400 font-mono text-xs font-medium min-h-[36px] flex items-center"
+            >
+              <span>${escapeHtml(author)}</span>
+              <span>↗</span>
+            </a>
+          </div>
+          <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-sans leading-relaxed">
+            ${escapeHtml(summary)}
+          </p>
+        </div>
+      `;
+    }).join('');
+
+    listEl.innerHTML = html;
+  }
+
+  function initTimeline() {
+    const historySection = document.getElementById('history');
+    const locale = historySection?.getAttribute('data-locale') || 'en';
+    const isZh = locale === 'zh';
+    let currentFilter = 'all';
+
+    // 1. Immediately convert static SSR timestamps to client's local timezone
+    const timeCells = document.querySelectorAll('.local-time-val');
+    timeCells.forEach(cell => {
+      const utcStr = cell.getAttribute('data-utc');
+      if (utcStr) {
+        cell.textContent = formatLocalTime(utcStr);
+      }
+    });
+
+    // 2. Interactive Filter Buttons
+    const filterBtns = document.querySelectorAll('.timeline-filter-btn');
+    filterBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        filterBtns.forEach(b => {
+          b.className = 'timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center';
+        });
+        btn.className = 'timeline-filter-btn active px-3 py-1.5 rounded-md font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center';
+
+        currentFilter = btn.getAttribute('data-filter') || 'all';
+
+        const entries = document.querySelectorAll('.timeline-entry');
+        entries.forEach((entry) => {
+          const el = entry as HTMLElement;
+          const scope = el.getAttribute('data-scope');
+          if (currentFilter === 'all') {
+            el.style.display = '';
+          } else if (currentFilter === 'global') {
+            el.style.display = (scope === 'global' || scope === 'all_tiers') ? '' : 'none';
+          } else {
+            el.style.display = (scope === currentFilter) ? '' : 'none';
+          }
+        });
+      });
+    });
+
+    // 3. Client-side telemetry fetch to hydrate any newly published resets without full re-deploy
+    fetchTelemetry().then(telemetry => {
+      if (telemetry && telemetry.history && telemetry.history.length > 0) {
+        renderTimelineItems(telemetry.history, isZh, currentFilter);
+      }
+    }).catch(() => {
+      // Keep static SSR rendered list on error
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTimeline);
+  } else {
+    initTimeline();
+  }
+</script>

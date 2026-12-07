@@ -1,0 +1,87 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="隐私政策 (Privacy Policy)" locale="zh">
+  <div class="max-w-3xl mx-auto space-y-8 py-4">
+    <!-- Header -->
+    <div class="border-b border-slate-800 pb-6 space-y-2">
+      <div class="flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase tracking-wider">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <span>合规与最小必要数据采集原则</span>
+      </div>
+      <h1 class="text-3xl font-extrabold text-white tracking-tight">
+        隐私政策
+      </h1>
+      <p class="text-xs text-slate-400 font-mono">
+        生效日期：2026年11月28日 · 官方域名：reset-antigravity.com
+      </p>
+    </div>
+
+    <!-- Article Content -->
+    <article class="telemetry-card p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-6 text-sm text-slate-300 leading-relaxed font-sans">
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">01.</span> 核心宗旨与适用范围
+        </h2>
+        <p>
+          Antigravity Resets（<code class="text-cyan-300 font-mono">reset-antigravity.com</code>，以下简称“本站”）高度重视您的隐私权利。我们恪守“最小必要数据采集”原则，绝不利用用户数据进行任何商业牟利。
+        </p>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">02.</span> 我们收集的信息
+        </h2>
+        <ul class="list-disc pl-5 space-y-2 text-slate-300">
+          <li>
+            <strong>订阅邮箱地址</strong>：当且仅当您主动在“额度重置·秒级邮件预警”功能中输入邮箱并提交时，我们会收集并加密存储您的电子邮箱地址。
+          </li>
+          <li>
+            <strong>匿名防刷限流指标</strong>：为了防御恶意刷量与 DDoS 攻击，我们的网络基础设施（如 Cloudflare）会对访问请求进行匿名 IP 盐值哈希限流（单 IP 每分钟限流 20 次点击）。不保留明文 IP。
+          </li>
+          <li>
+            <strong>求重置木鱼点击数</strong>：木鱼计数器仅记录匿名的累计敲击整数，不绑定任何个人账号、设备序列号或身份标识。
+          </li>
+        </ul>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">03.</span> 绝不出售数据与零垃圾邮件承诺
+        </h2>
+        <div class="p-4 rounded-xl bg-cyan-500/10 border border-cyan-500/30 text-xs font-mono text-cyan-300">
+          我们郑重承诺：绝对不会向任何广告商、数据代理机构或商业第三方出售、出租、转让或披露您的电子邮箱及访问数据。您的邮箱仅且仅用于在发生确认重置事件时向您推送通知。
+        </div>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">04.</span> 双向确认与一键永久退订 (Double Opt-In)
+        </h2>
+        <p>
+          所有邮件订阅均需通过邮箱确认链接进行二次激活，防止未经授权的误填。我们发出的每一封提醒邮件正文底部均包含明确的退订链接。点击后，您的邮箱地址将在数据库中被永久删除或物理失效，不再收到后续任何通知。
+        </p>
+      </section>
+
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-cyan-400">05.</span> 数据删除请求与联系方式
+        </h2>
+        <p>
+          如需立即物理清除您的全部登记信息，请通过本站开源仓库 Issue 或官方联系渠道联系维护团队。
+        </p>
+      </section>
+    </article>
+
+    <!-- Navigation Back -->
+    <div class="flex items-center justify-between text-xs font-mono">
+      <a href="/zh/" class="text-cyan-400 hover:underline flex items-center gap-1">
+        <span>← 返回观测雷达</span>
+      </a>
+      <a href="/privacy" class="text-slate-400 hover:text-slate-200">
+        Read English Version →
+      </a>
+    </div>
+  </div>
+</BaseLayout>

@@ -1,0 +1,129 @@
+import type { RawCandidate, ClassifiedReset } from './types.ts';
+
+// High-confidence confirmation keywords (strong indicators)
+const STRONG_KEYWORDS = [
+  /quota\s+reset/i,
+  /antigravity\s+quota.*reset/i,
+  /resets?\s+(?:are|is)\s+(?:live|back|active|here)/i,
+  /quotas?\s+(?:have\s+been\s+)?restored/i,
+  /refilled\s+(?:our|the)?\s*quota/i,
+  /all\s+resets?\s+(?:triggered|occurred)/i,
+  /gemini\s+and\s+argon\s+quota/i,
+  /banked\s+reset/i,
+  /reset\s+everyone(?:'s)?\s+quota/i,
+  /resetting\s+[\w\s]{0,30}quota/i,
+  /\bAGY\b.*reset/i,
+  /reset.*\bAGY\b/i
+];
+
+// Target Antigravity official team authors whose affirmative reset statements are verified
+const OFFICIAL_AUTHORS = new Set(['_mohansolo', 'kevinhou22', 'anshulr', '@_mohansolo', '@kevinhou22', '@anshulr', '@antigravity_ops']);
+
+// Negative filters (false positives, inquiries, complaints without reset)
+const NEGATIVE_PATTERNS = [
+  /when\s+will.*reset/i,
+  /did\s+it\s+reset\??/i,
+  /waiting\s+for.*reset/i,
+  /still\s+no\s+reset/i,
+  /out\s+of\s+quota/i,
+  /\bgit\s+reset\b/i,
+  /\bpassword\s+reset\b/i,
+  /\breset\s+(?:my\s+)?password\b/i,
+  /\breset\s+zoom\b/i,
+  /\bzoom\s+reset\b/i
+];
+
+/**
+ * Check if the raw candidate is a duplicate in D1 database
+ */
+export async function isDuplicateEvent(
+  db: D1Database,
+  eventUid: string,
+  resetAt: string,
+  sourceUrl?: string
+): Promise<boolean> {
+  // 1. Direct UID match
+  const exact = await db
+    .prepare('SELECT id FROM resets WHERE event_uid = ? LIMIT 1')
+    .bind(eventUid)
+    .first();
+  if (exact) return true;
+
+  // 2. Extracted Tweet Status ID match from source_url
+  if (sourceUrl) {
+    const statusMatch = sourceUrl.match(/status\/(\d+)/);
+    if (statusMatch) {
+      const tweetId = statusMatch[1];
+      const matchStatus = await db
+        .prepare("SELECT id FROM resets WHERE source_url LIKE ? LIMIT 1")
+        .bind(`%status/${tweetId}%`)
+        .first();
+      if (matchStatus) return true;
+    }
+  }
+
+  // 3. Proximity check: ignore if an event already exists within 2 hours (7200 seconds)
+  const targetEpoch = Math.floor(new Date(resetAt).getTime() / 1000);
+  const minEpoch = new Date((targetEpoch - 7200) * 1000).toISOString();
+  const maxEpoch = new Date((targetEpoch + 7200) * 1000).toISOString();
+
+  const nearby = await db
+    .prepare('SELECT id FROM resets WHERE reset_at BETWEEN ? AND ? AND status != "rejected" LIMIT 1')
+    .bind(minEpoch, maxEpoch)
+    .first();
+
+  return Boolean(nearby);
+}
+
+/**
+ * Classify raw text and metadata into high confidence (published) or low confidence (pending)
+ */
+export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | null {
+  const text = candidate.raw_text;
+
+  // Filter out pure inquiries / complaints
+  for (const neg of NEGATIVE_PATTERNS) {
+    if (neg.test(text)) {
+      return null;
+    }
+  }
+
+  const isStrong = STRONG_KEYWORDS.some((re) => re.test(text));
+  const isPrimary = candidate.source_type === 'primary_tracker';
+  const isOfficialAuthor = candidate.source_author ? OFFICIAL_AUTHORS.has(candidate.source_author) : false;
+
+  if (isPrimary || isStrong || (isOfficialAuthor && /reset|quota/i.test(text))) {
+    // High confidence
+    const authorStr = candidate.source_author || 'Tracker Signal';
+    return {
+      event_uid: candidate.event_uid,
+      reset_at: candidate.reset_at,
+      status: 'published',
+      confidence: 'high',
+      scope: /pro|banked/i.test(text) ? 'pro_tier' : 'global',
+      source_type: candidate.source_type,
+      source_url: candidate.source_url,
+      source_author: candidate.source_author,
+      summary_en: `Google Antigravity global quota reset confirmed via ${authorStr}.`,
+      summary_zh: `通过 ${authorStr} 确认 Google Antigravity 全球配额已重置。`
+    };
+  }
+
+  // Moderate mention - flag as low confidence pending draft
+  if (/quota|reset|antigravity/i.test(text)) {
+    return {
+      event_uid: candidate.event_uid,
+      reset_at: candidate.reset_at,
+      status: 'pending',
+      confidence: 'low',
+      scope: 'global',
+      source_type: candidate.source_type,
+      source_url: candidate.source_url,
+      source_author: candidate.source_author,
+      summary_en: `Potential Antigravity quota reset signal detected from ${candidate.source_author || 'source'}. Awaiting confirmation.`,
+      summary_zh: `检测到疑似 Antigravity 额度重置信号（来源：${candidate.source_author || '外部监测'}），待管理员审核。`
+    };
+  }
+
+  return null;
+}

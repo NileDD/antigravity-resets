@@ -1,0 +1,110 @@
+import { Env, ResetItem, jsonResponse } from './types';
+
+export async function handleGetResets(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const limitParam = parseInt(url.searchParams.get('limit') || '50', 10);
+  const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10);
+
+  const limit = Math.min(Math.max(limitParam, 1), 100);
+  const offset = Math.max(offsetParam, 0);
+
+  // 1. Fetch paginated published resets
+  const { results: items } = await env.DB.prepare(
+    `SELECT * FROM resets 
+     WHERE status = 'published' 
+     ORDER BY reset_at DESC 
+     LIMIT ? OFFSET ?`
+  )
+    .bind(limit, offset)
+    .all<ResetItem>();
+
+  // 2. Fetch all published reset timestamps for interval & median calculations
+  const { results: allTimestamps } = await env.DB.prepare(
+    `SELECT reset_at FROM resets 
+     WHERE status = 'published' 
+     ORDER BY reset_at ASC`
+  ).all<{ reset_at: string }>();
+
+  let averageIntervalSeconds = 0;
+  let medianIntervalSeconds = 0;
+  let predictedNextWindow: { minResetAt: string; maxResetAt: string } | null = null;
+
+  if (allTimestamps && allTimestamps.length >= 2) {
+    const intervals: number[] = [];
+    for (let i = 1; i < allTimestamps.length; i++) {
+      const prev = new Date(allTimestamps[i - 1].reset_at).getTime();
+      const curr = new Date(allTimestamps[i].reset_at).getTime();
+      const diffSec = Math.floor((curr - prev) / 1000);
+      if (diffSec > 0) {
+        intervals.push(diffSec);
+      }
+    }
+
+    if (intervals.length > 0) {
+      const sum = intervals.reduce((acc, val) => acc + val, 0);
+      averageIntervalSeconds = Math.round(sum / intervals.length);
+
+      intervals.sort((a, b) => a - b);
+      const mid = Math.floor(intervals.length / 2);
+      medianIntervalSeconds = intervals.length % 2 !== 0
+        ? intervals[mid]
+        : Math.round((intervals[mid - 1] + intervals[mid]) / 2);
+
+      // Latest reset time
+      const latestReset = allTimestamps[allTimestamps.length - 1].reset_at;
+      const latestMs = new Date(latestReset).getTime();
+
+      // Estimate next window using median interval with +/- 15% tolerance window
+      const baseSec = medianIntervalSeconds || averageIntervalSeconds;
+      const minNext = new Date(latestMs + (baseSec * 0.85) * 1000).toISOString();
+      const maxNext = new Date(latestMs + (baseSec * 1.15) * 1000).toISOString();
+
+      predictedNextWindow = { minResetAt: minNext, maxResetAt: maxNext };
+    }
+  }
+
+  // 3. Generate 26-week heatmap (past 182 days)
+  const now = new Date();
+  const pastDate = new Date(now.getTime() - 182 * 24 * 60 * 60 * 1000);
+  const startDateStr = pastDate.toISOString().slice(0, 10);
+
+  const { results: dailyCounts } = await env.DB.prepare(
+    `SELECT substr(reset_at, 1, 10) as day, COUNT(*) as cnt 
+     FROM resets 
+     WHERE status = 'published' AND reset_at >= ?
+     GROUP BY day`
+  )
+    .bind(startDateStr)
+    .all<{ day: string; cnt: number }>();
+
+  const dayMap = new Map<string, number>();
+  if (dailyCounts) {
+    for (const row of dailyCounts) {
+      dayMap.set(row.day, row.cnt);
+    }
+  }
+
+  const heatmap: Array<{ date: string; count: number }> = [];
+  for (let d = 0; d < 182; d++) {
+    const curDate = new Date(pastDate.getTime() + d * 24 * 60 * 60 * 1000);
+    const dateKey = curDate.toISOString().slice(0, 10);
+    heatmap.push({
+      date: dateKey,
+      count: dayMap.get(dateKey) || 0
+    });
+  }
+
+  const latestItem = items && items.length > 0 ? items[0] : null;
+
+  return jsonResponse({
+    items: items || [],
+    latest: latestItem,
+    stats: {
+      totalCount: allTimestamps ? allTimestamps.length : 0,
+      averageIntervalSeconds,
+      medianIntervalSeconds,
+      predictedNextWindow
+    },
+    heatmap
+  });
+}

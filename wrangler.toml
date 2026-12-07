@@ -1,0 +1,36 @@
+name = "antigravity-resets-web"
+main = "src/api/index.ts"
+compatibility_date = "2024-11-20"
+compatibility_flags = ["nodejs_compat"]
+account_id = "a2ea209d113d606c7c8533c4de01d525"
+workers_dev = true
+
+routes = [
+  { pattern = "reset-antigravity.com", custom_domain = true },
+  { pattern = "www.reset-antigravity.com", custom_domain = true }
+]
+
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+html_handling = "auto-trailing-slash"
+not_found_handling = "404-page"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "antigravity-resets-db"
+database_id = "43d92cc2-ffaa-45f7-93f4-851c7e9a69b7"
+migrations_dir = "migrations"
+
+[vars]
+APP_URL = "https://reset-antigravity.com"
+ENVIRONMENT = "production"
+
+# Runtime Secrets to inject via `wrangler secret put`:
+# ADMIN_TOKEN
+# IP_HASH_SALT
+# RESEND_API_KEY
+# TG_BOT_TOKEN
+# TG_WEBHOOK_SECRET
+# TG_ADMIN_CHAT_ID
+# TG_CHANNEL_ID

@@ -1,0 +1,132 @@
+import { Env, jsonResponse } from './types';
+import { handleGetResets } from './resets';
+import { handleGetTap, handlePostTap } from './tap';
+import { handleSubscribe, handleVerify, handleUnsubscribe } from './subscribe';
+import { handleTelegramWebhook } from './telegram';
+import { handleGetBadgeSvg } from './badge';
+import { handleGetRssFeed } from './feed';
+import {
+  handleAdminGetResets,
+  handleAdminCreateReset,
+  handleAdminPatchReset,
+  handleAdminGetSubscribers,
+  handleAdminGetLogs,
+  handleAdminOverview
+} from './admin';
+
+export default {
+  async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    const url = new URL(request.url);
+    const { pathname, hostname } = url;
+
+    // 0. Redirect www to apex domain (SEO best practice: 301 to reset-antigravity.com)
+    if (hostname === 'www.reset-antigravity.com') {
+      url.hostname = 'reset-antigravity.com';
+      return Response.redirect(url.toString(), 301);
+    }
+
+    // Handle global CORS preflight
+    if (request.method === 'OPTIONS') {
+      return new Response(null, {
+        status: 204,
+        headers: {
+          'Access-Control-Allow-Origin': '*',
+          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token',
+          'Access-Control-Max-Age': '86400'
+        }
+      });
+    }
+
+    // 0.5 Public RSS Feed routes
+    if ((pathname === '/feed.xml' || pathname === '/zh/feed.xml') && request.method === 'GET') {
+      try {
+        return await handleGetRssFeed(request, env, pathname.startsWith('/zh/') ? 'zh' : undefined);
+      } catch (err: any) {
+        return new Response(`RSS Feed Error: ${err.message || String(err)}`, { status: 500 });
+      }
+    }
+
+    // 1. API Route Dispatcher
+    if (pathname.startsWith('/api/')) {
+      try {
+        // Dynamic SVG Badge
+        if (pathname === '/api/badge.svg' && request.method === 'GET') {
+          return await handleGetBadgeSvg(request, env);
+        }
+
+        // Resets public endpoint
+        if (pathname === '/api/resets' && request.method === 'GET') {
+          return await handleGetResets(request, env);
+        }
+
+        // Tap endpoints
+        if (pathname === '/api/tap') {
+          if (request.method === 'GET') {
+            return await handleGetTap(request, env);
+          }
+          if (request.method === 'POST') {
+            return await handlePostTap(request, env);
+          }
+        }
+
+        // Subscription endpoints
+        if (pathname === '/api/subscribe' && request.method === 'POST') {
+          return await handleSubscribe(request, env);
+        }
+        if (pathname === '/api/verify' && request.method === 'GET') {
+          return await handleVerify(request, env);
+        }
+        if (pathname === '/api/unsubscribe' && request.method === 'GET') {
+          return await handleUnsubscribe(request, env);
+        }
+
+        // Telegram webhook
+        if (pathname === '/api/telegram/webhook' && request.method === 'POST') {
+          return await handleTelegramWebhook(request, env);
+        }
+
+        // Admin endpoints
+        if (pathname === '/api/admin/resets') {
+          if (request.method === 'GET') {
+            return await handleAdminGetResets(request, env);
+          }
+          if (request.method === 'POST') {
+            return await handleAdminCreateReset(request, env);
+          }
+        }
+
+        if (pathname.startsWith('/api/admin/resets/') && request.method === 'PATCH') {
+          const idStr = pathname.replace('/api/admin/resets/', '');
+          return await handleAdminPatchReset(request, env, idStr);
+        }
+
+        if (pathname === '/api/admin/subscribers' && request.method === 'GET') {
+          return await handleAdminGetSubscribers(request, env);
+        }
+
+        if (pathname === '/api/admin/logs' && request.method === 'GET') {
+          return await handleAdminGetLogs(request, env);
+        }
+
+        if (pathname === '/api/admin/overview' && request.method === 'GET') {
+          return await handleAdminOverview(request, env);
+        }
+
+        return jsonResponse({ error: 'Endpoint Not Found' }, 404);
+      } catch (err: any) {
+        return jsonResponse({ error: 'Internal Server Error', message: err.message || String(err) }, 500);
+      }
+    }
+
+    // 2. Non-/api/* requests fallback to Cloudflare Pages/Worker static assets
+    if (env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
+
+    return new Response('Antigravity Resets Telemetry API is running.', {
+      status: 200,
+      headers: { 'Content-Type': 'text/plain; charset=utf-8' }
+    });
+  }
+};

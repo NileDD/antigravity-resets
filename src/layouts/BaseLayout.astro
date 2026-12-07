@@ -1,0 +1,278 @@
+---
+import '../styles/global.css';
+import { translations, type Locale } from '../i18n/translations';
+
+interface Props {
+  title?: string;
+  description?: string;
+  locale?: Locale;
+  ogImage?: string;
+  noindex?: boolean;
+}
+
+const { 
+  locale = 'en',
+  title,
+  description,
+  ogImage,
+  noindex = false
+} = Astro.props;
+
+const t = translations[locale];
+const isZh = locale === 'zh';
+
+const pageTitle = title ? `${title} | ${t.siteTitle}` : `${t.siteTitle} · ${t.siteSubtitle}`;
+const pageDesc = description || t.siteSubtitle;
+const canonicalUrl = new URL(Astro.url.pathname, 'https://reset-antigravity.com').toString();
+
+const currentPath = Astro.url.pathname;
+const enPath = isZh 
+  ? (currentPath.startsWith('/zh') ? currentPath.replace(/^\/zh/, '') || '/' : currentPath) 
+  : currentPath;
+const zhPath = isZh 
+  ? currentPath 
+  : (currentPath === '/' ? '/zh/' : `/zh${currentPath}`);
+
+const socialImage = ogImage || (isZh ? '/og-zh.png' : '/og-en.png');
+const fullOgImageUrl = new URL(socialImage, 'https://reset-antigravity.com').toString();
+const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN;
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'WebSite',
+    name: 'Antigravity Resets',
+    alternateName: ['反重力额度重置', 'Antigravity Quota Reset Observatory'],
+    url: 'https://reset-antigravity.com',
+    inLanguage: ['en', 'zh-CN'],
+    description: pageDesc,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Dataset',
+    name: isZh ? 'Google Antigravity 全球配额重置历史实锤数据集' : 'Google Antigravity Global Quota Reset Empirical Dataset',
+    description: isZh
+      ? '收录并核验 Google Antigravity 全球配额重置时间戳、影响范围与官方团队原始推文证据链。'
+      : 'Verified historical timestamps, scope, and official source evidence for Google Antigravity global quota resets.',
+    url: canonicalUrl,
+    license: 'https://creativecommons.org/licenses/by/4.0/',
+    isAccessibleForFree: true,
+    creator: {
+      '@type': 'Organization',
+      name: 'Antigravity Resets Community',
+      url: 'https://reset-antigravity.com',
+    },
+  },
+];
+---
+
+<!doctype html>
+<html lang={locale} class="dark scroll-smooth">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>{pageTitle}</title>
+    <meta name="description" content={pageDesc} />
+    {noindex && <meta name="robots" content="noindex, nofollow" />}
+    <link rel="canonical" href={canonicalUrl} />
+
+    <!-- Anti-FOUC Theme Init Script -->
+    <script is:inline>
+      (function() {
+        try {
+          var saved = localStorage.getItem('agy-theme');
+          var isDark = saved ? saved === 'dark' : true;
+          if (isDark) {
+            document.documentElement.classList.add('dark');
+            document.documentElement.classList.remove('light');
+          } else {
+            document.documentElement.classList.add('light');
+            document.documentElement.classList.remove('dark');
+          }
+        } catch (e) {}
+      })();
+    </script>
+
+    <!-- Favicon & Icons -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="alternate icon" href="/favicon.ico" />
+    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <meta name="theme-color" content="#09090b" />
+    <meta name="color-scheme" content="dark light" />
+
+    <!-- OpenGraph / Facebook -->
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content={canonicalUrl} />
+    <meta property="og:title" content={pageTitle} />
+    <meta property="og:description" content={pageDesc} />
+    <meta property="og:image" content={fullOgImageUrl} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:locale" content={isZh ? 'zh_CN' : 'en_US'} />
+    <meta property="og:site_name" content={t.siteTitle} />
+
+    <!-- Twitter / X -->
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:url" content={canonicalUrl} />
+    <meta name="twitter:title" content={pageTitle} />
+    <meta name="twitter:description" content={pageDesc} />
+    <meta name="twitter:image" content={fullOgImageUrl} />
+
+    <!-- Hreflang alternates -->
+    <link rel="alternate" hreflang="en" href={`https://reset-antigravity.com${enPath}`} />
+    <link rel="alternate" hreflang="zh" href={`https://reset-antigravity.com${zhPath}`} />
+    <link rel="alternate" hreflang="x-default" href={`https://reset-antigravity.com${enPath}`} />
+    <link rel="alternate" type="application/rss+xml" title="Antigravity Resets RSS" href={isZh ? 'https://reset-antigravity.com/zh/feed.xml' : 'https://reset-antigravity.com/feed.xml'} />
+
+    {!noindex && (
+      <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+    )}
+  </head>
+
+  <body class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400">
+    <!-- Header (Strictly max-w-[920px] aligned) -->
+    <header class="sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
+      <div class="max-w-[920px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+        <!-- Left: Logo + Title + Capsule -->
+        <a href={isZh ? '/zh/' : '/'} class="flex items-center gap-2.5 group focus:outline-none focus:ring-1 focus:ring-zinc-400 rounded-lg py-1 min-h-[44px]">
+          <div class="relative w-6 h-6 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 flex items-center justify-center">
+            <img src="/logo.svg" alt="Antigravity Resets" class="w-full h-full object-contain" />
+          </div>
+          <span class="font-bold text-sm tracking-tight text-[var(--text-primary)]">
+            Antigravity Resets
+          </span>
+          <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+            {isZh ? '非官方社区追踪' : 'Unofficial'}
+          </span>
+        </a>
+
+        <!-- Right Navigation & Tools -->
+        <div class="flex items-center gap-1.5 sm:gap-4 text-xs font-mono">
+          <nav class="hidden md:flex items-center gap-4 text-xs text-[var(--text-secondary)]" aria-label="Quick Nav">
+            <a href="#heatmap" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+              {isZh ? '周期脉搏' : 'Pulse'}
+            </a>
+            <a href="#history" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+              {isZh ? '实锤时间线' : 'Timeline'}
+            </a>
+            <a href="#subscribe" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center text-emerald-500 font-medium">
+              {isZh ? '订阅提醒' : 'Alerts'}
+            </a>
+          </nav>
+
+          <!-- Theme Toggle Button (min 44x44px touch) -->
+          <button 
+            id="theme-toggle-btn"
+            type="button" 
+            class="w-10 h-10 min-w-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors cursor-pointer"
+            aria-label="Toggle dark/light theme"
+            title="Toggle theme"
+          >
+            <!-- Sun icon (shown in dark mode) -->
+            <svg id="theme-icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
+            </svg>
+            <!-- Moon icon (shown in light mode) -->
+            <svg id="theme-icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+          </button>
+
+          <!-- Language Switcher -->
+          <div class="flex items-center bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg p-0.5 text-xs font-mono">
+            <a 
+              href={enPath} 
+              class={`px-2.5 py-1 rounded min-h-[36px] flex items-center justify-center transition-all ${!isZh ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
+              title="English"
+            >
+              EN
+            </a>
+            <a 
+              href={zhPath} 
+              class={`px-2.5 py-1 rounded min-h-[36px] flex items-center justify-center transition-all ${isZh ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
+              title="简体中文"
+            >
+              中文
+            </a>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Content Slot (Strictly max-w-[920px] aligned) -->
+    <main class="flex-grow w-full max-w-[920px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-12">
+      <slot />
+    </main>
+
+    <!-- Footer (Strictly max-w-[920px] aligned, zero /admin links) -->
+    <footer class="mt-auto w-full border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] py-8">
+      <div class="max-w-[920px] mx-auto px-4 sm:px-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-mono text-[11px]">
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>{isZh ? '非 Google 官方项目 · CC BY 4.0 署名共享' : 'Unofficial community telemetry · CC BY 4.0'}</span>
+          </div>
+
+          <div class="flex items-center gap-4 text-[var(--text-muted)]">
+            <a href={isZh ? '/zh/feed.xml' : '/feed.xml'} class="hover:text-[var(--text-primary)] transition-colors">
+              RSS
+            </a>
+            <span>·</span>
+            <a href="/api/badge.svg" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text-primary)] transition-colors">
+              {isZh ? '状态徽章' : 'Badge'}
+            </a>
+            <span>·</span>
+            <a href={isZh ? '/zh/privacy' : '/privacy'} class="hover:text-[var(--text-primary)] transition-colors">
+              {t.legal.privacyTab}
+            </a>
+            <span>·</span>
+            <a href={isZh ? '/zh/terms' : '/terms'} class="hover:text-[var(--text-primary)] transition-colors">
+              {t.legal.disclaimerTab}
+            </a>
+          </div>
+        </div>
+
+        <div class="text-[11px] text-[var(--text-muted)] font-mono flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+          <span>HOST: reset-antigravity.com</span>
+          <span>© 2026 Antigravity Resets</span>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Theme Toggle Handler (Pure Script, No define:vars!) -->
+    <script>
+      function initThemeToggle() {
+        const btn = document.getElementById('theme-toggle-btn');
+        if (!btn) return;
+
+        btn.addEventListener('click', () => {
+          const isDark = document.documentElement.classList.contains('dark');
+          if (isDark) {
+            document.documentElement.classList.remove('dark');
+            document.documentElement.classList.add('light');
+            try { localStorage.setItem('agy-theme', 'light'); } catch (e) {}
+          } else {
+            document.documentElement.classList.remove('light');
+            document.documentElement.classList.add('dark');
+            try { localStorage.setItem('agy-theme', 'dark'); } catch (e) {}
+          }
+        });
+      }
+
+      if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', initThemeToggle);
+      } else {
+        initThemeToggle();
+      }
+    </script>
+
+    {cfAnalyticsToken && (
+      <script
+        defer
+        src="https://static.cloudflareinsights.com/beacon.min.js"
+        data-cf-beacon={JSON.stringify({ token: cfAnalyticsToken })}
+      />
+    )}
+  </body>
+</html>

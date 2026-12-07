@@ -1,0 +1,119 @@
+/**
+ * Unified Telemetry Client Layer
+ * Coordinates real-time D1 API queries across the site.
+ * Ensures exactly 1 request to /api/resets and 1 request to /api/tap on page load.
+ */
+
+export interface ResetItem {
+  id: number;
+  event_uid: string;
+  reset_at: string;
+  status: string;
+  confidence: string;
+  scope: string;
+  source_type: string;
+  source_url: string;
+  source_author?: string;
+  summary_en: string;
+  summary_zh: string;
+  notified_at?: string | null;
+  created_at?: string;
+}
+
+export interface TelemetryResponse {
+  items: ResetItem[];
+  latest?: ResetItem;
+  stats?: {
+    totalCount: number;
+    averageIntervalSeconds: number;
+    medianIntervalSeconds: number;
+    predictedNextWindow?: {
+      minResetAt: string;
+      maxResetAt: string;
+    } | null;
+  };
+  heatmap?: Array<{ date: string; count: number }>;
+}
+
+export interface ScopePresentation {
+  labelEn: string;
+  labelZh: string;
+  badgeClass: string;
+}
+
+export function formatScope(scope: string, isZh = true): ScopePresentation {
+  const s = (scope || '').toLowerCase();
+  if (s === 'all_tiers' || s === 'all') {
+    return {
+      labelEn: 'ALL TIERS FULL RESET',
+      labelZh: '全层级全量重置',
+      badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+    };
+  }
+  if (s === 'pro_tier' || s === 'pro') {
+    return {
+      labelEn: 'PRO TIER BANKED',
+      labelZh: 'Pro 专属存量配额',
+      badgeClass: 'bg-purple-500/10 text-purple-400 border-purple-500/30'
+    };
+  }
+  return {
+    labelEn: 'GLOBAL QUOTA RESET',
+    labelZh: '全球通用配额重置',
+    badgeClass: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
+  };
+}
+
+export function formatConfidence(confidence: string, isZh = true): string {
+  const c = (confidence || '').toLowerCase();
+  if (c === 'high') {
+    return isZh ? '官方实锤认证' : 'VERIFIED OFFICIAL';
+  }
+  if (c === 'manual') {
+    return isZh ? '人工实测确认' : 'MANUAL VERIFIED';
+  }
+  return isZh ? '社区待核实' : 'UNCONFIRMED SIGNAL';
+}
+
+export function formatSourceType(sourceType: string, isZh = true): string {
+  const s = (sourceType || '').toLowerCase();
+  if (s === 'x_rss' || s === 'x' || s === 'twitter') {
+    return isZh ? 'X 官方推文' : 'OFFICIAL X POST';
+  }
+  if (s === 'primary_tracker') {
+    return isZh ? '全网监控遥测' : 'PRIMARY TELEMETRY';
+  }
+  return isZh ? '官方运维日志' : 'OPS TELEMETRY';
+}
+
+// Global cached telemetry promise to prevent duplicated network calls
+let telemetryPromise: Promise<TelemetryResponse | null> | null = null;
+
+export function fetchTelemetry(): Promise<TelemetryResponse | null> {
+  if (telemetryPromise) return telemetryPromise;
+
+  telemetryPromise = fetch('/api/resets?limit=100')
+    .then((res) => (res.ok ? res.json() : null))
+    .catch((err) => {
+      console.warn('[Telemetry] API request failed:', err);
+      return null;
+    });
+
+  return telemetryPromise;
+}
+
+// Global cached tap stats promise
+let tapPromise: Promise<{ total: number; lastHour: number } | null> | null = null;
+
+export function fetchTapStats(): Promise<{ total: number; lastHour: number } | null> {
+  if (tapPromise) return tapPromise;
+
+  tapPromise = fetch('/api/tap')
+    .then((res) => (res.ok ? res.json() : null))
+    .catch((err) => {
+      console.warn('[Tap] API request failed:', err);
+      return null;
+    });
+
+  return tapPromise;
+}

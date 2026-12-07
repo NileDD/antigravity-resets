@@ -1,0 +1,29 @@
+{
+  "name": "antigravity-resets",
+  "version": "1.0.0",
+  "description": "Antigravity global quota reset tracker & telemetry",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev",
+    "dev:ingest": "wrangler dev --config workers/ingest/wrangler.toml",
+    "build": "astro build",
+    "preview": "astro preview",
+    "dev:astro": "astro dev",
+    "typecheck": "tsc --noEmit",
+    "d1:local:migrate": "wrangler d1 migrations apply DB --local",
+    "d1:remote:migrate": "wrangler d1 migrations apply DB --remote"
+  },
+  "dependencies": {
+    "itty-router": "^5.0.18"
+  },
+  "devDependencies": {
+    "@astrojs/sitemap": "^3.7.7",
+    "@cloudflare/workers-types": "^4.20241127.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "astro": "^7.4.13",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^5.7.2",
+    "wrangler": "^3.91.0"
+  }
+}

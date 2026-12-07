@@ -1,0 +1,36 @@
+name = "antigravity-resets-ingest"
+main = "src/index.ts"
+compatibility_date = "2024-11-20"
+compatibility_flags = ["nodejs_compat"]
+account_id = "a2ea209d113d606c7c8533c4de01d525"
+
+[triggers]
+crons = ["*/2 * * * *"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "antigravity-resets-db"
+database_id = "43d92cc2-ffaa-45f7-93f4-851c7e9a69b7"
+migrations_dir = "../../migrations"
+
+[ai]
+binding = "AI"
+
+[vars]
+APP_URL = "https://reset-antigravity.com"
+ENVIRONMENT = "production"
+
+# Runtime Secrets to inject via `wrangler secret put --config workers/ingest/wrangler.toml`:
+# SOCIALDATA_API_KEY
+# ADMIN_ALERT_EMAIL
+# ADMIN_TOKEN
+# RESEND_API_KEY
+# RSS_FEED_URLS
+# GEMINI_API_KEY
+# TG_BOT_TOKEN
+# TG_ADMIN_CHAT_ID
+# TG_CHANNEL_ID
+# X_API_KEY
+# X_API_SECRET
+# X_ACCESS_TOKEN
+# X_ACCESS_SECRET

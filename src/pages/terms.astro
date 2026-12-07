@@ -1,0 +1,88 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+---
+
+<BaseLayout title="Terms & Disclaimer" locale="en">
+  <div class="max-w-3xl mx-auto space-y-8 py-4">
+    <!-- Header -->
+    <div class="border-b border-slate-800 pb-6 space-y-2">
+      <div class="flex items-center gap-2 text-xs font-mono text-cyan-400 uppercase tracking-wider">
+        <span class="w-2 h-2 rounded-full bg-cyan-400"></span>
+        <span>LEGAL GOVERNANCE & OPEN DATA LICENSING</span>
+      </div>
+      <h1 class="text-3xl font-extrabold text-white tracking-tight">
+        Terms, Disclaimer & CC BY 4.0
+      </h1>
+      <p class="text-xs text-slate-400 font-mono">
+        Effective Date: November 28, 2026 · Domain: reset-antigravity.com
+      </p>
+    </div>
+
+    <!-- Article Content -->
+    <article class="telemetry-card p-6 sm:p-8 rounded-2xl border border-slate-800 space-y-6 text-sm text-slate-300 leading-relaxed font-sans">
+      <!-- Section 1: Disclaimer -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-amber-400">01.</span> Unofficial Status & Non-Affiliation
+        </h2>
+        <div class="p-4 rounded-xl bg-amber-500/10 border border-amber-500/30 text-xs font-mono text-amber-300">
+          Antigravity Resets is strictly an independent, community-driven telemetry observatory. <strong>The Observatory is NOT affiliated with, sponsored by, authorized by, endorsed by, or in any way officially connected with Google LLC, Alphabet Inc., or any of their subsidiaries or affiliates.</strong>
+        </div>
+        <p>
+          All product names, logos, brands, trademarks, and registered trademarks referenced on this website belong to their respective owners. Any reference to "Google", "Antigravity", or "Alphabet" is purely for descriptive, empirical, and academic identification purposes.
+        </p>
+      </section>
+
+      <!-- Section 2: Projections & No Guarantee -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-amber-400">02.</span> Telemetry Nature & Limitation of Liability
+        </h2>
+        <p>
+          All telemetry figures, estimated target countdown windows, and cycle heatmaps are generated via algorithmic models derived from historical empirical observations, multi-node probing, and public community reports.
+        </p>
+        <ul class="list-disc pl-5 space-y-2 text-slate-300">
+          <li>
+            <strong>No SLA or Official Guarantee</strong>: Projections are provided strictly "AS IS" for community reference. They do NOT constitute an SLA, service commitment, or guaranteed timeframe.
+          </li>
+          <li>
+            <strong>Dynamic Infrastructure Variance</strong>: Cloud quota replenishment cadence is dynamically governed by third-party upstream systems and may vary without notice.
+          </li>
+          <li>
+            <strong>Limitation of Liability</strong>: In no event shall the operators of this website be liable for any direct or indirect loss resulting from reliance on the countdowns, telemetry, or notification alerts.
+          </li>
+        </ul>
+      </section>
+
+      <!-- Section 3: CC BY 4.0 License -->
+      <section class="space-y-3">
+        <h2 class="text-lg font-bold text-white font-mono flex items-center gap-2">
+          <span class="text-emerald-400">03.</span> Open Data Licensing (Creative Commons CC BY 4.0)
+        </h2>
+        <p>
+          The historical reset event time series, 26-week calendar heatmap datasets, and statistical intervals compiled by the Observatory are released under the 
+          <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener noreferrer" class="text-cyan-400 underline font-semibold">
+            Creative Commons Attribution 4.0 International License (CC BY 4.0)
+          </a>.
+        </p>
+        <p>
+          You are free to share, copy, redistribute, and adapt the data for any purpose, including commercial projects, under the condition of proper attribution:
+        </p>
+        <div class="p-3.5 rounded-lg bg-[#080c14] border border-slate-700 text-xs font-mono text-cyan-300">
+          Data Source: Antigravity Resets Observatory (https://reset-antigravity.com)<br/>
+          Licensed under Creative Commons Attribution 4.0 International (CC BY 4.0)
+        </div>
+      </section>
+    </article>
+
+    <!-- Navigation Back -->
+    <div class="flex items-center justify-between text-xs font-mono">
+      <a href="/" class="text-cyan-400 hover:underline flex items-center gap-1">
+        <span>← Back to Radar</span>
+      </a>
+      <a href="/zh/terms" class="text-slate-400 hover:text-slate-200">
+        阅读中文版免责声明与知识共享协议 →
+      </a>
+    </div>
+  </div>
+</BaseLayout>

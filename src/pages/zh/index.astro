@@ -1,0 +1,68 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import HeroStatus, { type ResetEvent } from '../../components/HeroStatus.astro';
+import CountdownModule from '../../components/CountdownModule.astro';
+import Heatmap26Weeks from '../../components/Heatmap26Weeks.astro';
+import TapButton from '../../components/TapButton.astro';
+import SubscribeBox from '../../components/SubscribeBox.astro';
+import EventHistoryTable from '../../components/EventHistoryTable.astro';
+import FaqSection from '../../components/FaqSection.astro';
+import rawEvents from '../../../data/historical-resets.json';
+
+const events: ResetEvent[] = (rawEvents as ResetEvent[]) || [];
+const latestEvent = events.length > 0 ? events[events.length - 1] : undefined;
+
+let intervals: number[] = [];
+for (let i = 1; i < events.length; i++) {
+  const prev = new Date(events[i - 1].reset_at).getTime();
+  const curr = new Date(events[i].reset_at).getTime();
+  const diffSec = Math.floor((curr - prev) / 1000);
+  if (diffSec > 0) {
+    intervals.push(diffSec);
+  }
+}
+intervals.sort((a, b) => a - b);
+const mid = Math.floor(intervals.length / 2);
+const medianInterval = intervals.length === 0 
+  ? 333420 
+  : (intervals.length % 2 !== 0 
+      ? intervals[mid] 
+      : Math.round((intervals[mid - 1] + intervals[mid]) / 2));
+---
+
+<BaseLayout locale="zh" title="Google Antigravity 全球配额重置监测">
+  <!-- 第 1 段：开放式大字 Hero（无外框，唯一醒目 H1 与正向秒表） -->
+  <section>
+    <HeroStatus locale="zh" latestEvent={latestEvent} />
+  </section>
+
+  <!-- 第 2 段：严格等高 2 列精密功能卡（左预测窗口 + 右求重置祈愿，物理杜绝黑洞） -->
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+    <div class="h-full">
+      <CountdownModule locale="zh" latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
+    </div>
+    <div class="h-full">
+      <TapButton locale="zh" />
+    </div>
+  </section>
+
+  <!-- 第 3 段：90 天竖向状态脉搏条 + 可切换 26 周精致日历热图 -->
+  <section>
+    <Heatmap26Weeks locale="zh" events={events} />
+  </section>
+
+  <!-- 第 4 段：双渠道重置预警（邮件双确认 + X 官方团队推文卡片） -->
+  <section>
+    <SubscribeBox locale="zh" />
+  </section>
+
+  <!-- 第 5 段：纵向实锤时间线（本地时区自动转换，带真实推文链接） -->
+  <section>
+    <EventHistoryTable locale="zh" events={events} />
+  </section>
+
+  <!-- 第 6 段：极简折叠双语 FAQ 专区 -->
+  <section>
+    <FaqSection locale="zh" />
+  </section>
+</BaseLayout>

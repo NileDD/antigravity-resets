@@ -1,0 +1,236 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+import { formatScope, formatConfidence, type ResetItem } from '../lib/telemetry-client';
+
+export type ResetEvent = ResetItem;
+
+interface Props {
+  locale?: Locale;
+  latestEvent?: ResetEvent;
+}
+
+const { locale = 'en', latestEvent } = Astro.props;
+const t = translations[locale];
+const isZh = locale === 'zh';
+
+const fallbackEvent: ResetEvent = {
+  id: 0,
+  event_uid: 'evt-latest',
+  reset_at: '2026-11-26T18:30:00Z',
+  status: 'published',
+  confidence: 'high',
+  scope: 'all_tiers',
+  source_type: 'x_rss',
+  source_url: 'https://x.com/_mohansolo/status/2125851902009311306',
+  source_author: '@_mohansolo',
+  summary_en: 'Thanksgiving celebration: resetting Gemini quota for all Antigravity users worldwide.',
+  summary_zh: '感恩节全员特别重置：全球所有 Antigravity 用户的 Gemini 配额已完全重置并恢复上限。'
+};
+
+const event = latestEvent || fallbackEvent;
+const summary = isZh ? (event.summary_zh || event.summary_en) : (event.summary_en || event.summary_zh);
+const scopeInfo = formatScope(event.scope, isZh);
+---
+
+<div id="telemetry" class="space-y-6 pt-2 pb-4" data-locale={locale} data-reset-at={event.reset_at}>
+  <!-- Top line: Status capsule + Scope -->
+  <div class="flex flex-wrap items-center gap-2.5 text-xs font-mono">
+    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+      <span class="relative flex h-2 w-2">
+        <span class="animate-beacon-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+        <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+      </span>
+      <span class="text-emerald-500 font-medium">
+        {isZh ? '实时追踪在线' : 'Real-time Telemetry Live'}
+      </span>
+    </div>
+
+    <span class="text-[var(--text-muted)]">·</span>
+
+    <span id="hero-scope-badge" class={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${scopeInfo.badgeClass}`}>
+      <span id="hero-scope-text">{isZh ? scopeInfo.labelZh : scopeInfo.labelEn}</span>
+    </span>
+
+    <span id="hero-event-id" class="text-[11px] text-[var(--text-muted)] font-mono hidden sm:inline">
+      {event.event_uid}
+    </span>
+  </div>
+
+  <!-- Primary Page H1 & Subtitle -->
+  <div class="space-y-1.5">
+    <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
+      {isZh ? 'Google Antigravity 全球配额重置监测' : 'Google Antigravity Global Quota Resets'}
+    </h1>
+    <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-mono">
+      {isZh 
+        ? '追踪每一次经官方确认的 Google Antigravity 全球配额重置与算力恢复' 
+        : 'Tracking every officially confirmed quota replenishment across Google Antigravity.'}
+    </p>
+  </div>
+
+  <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
+  <div class="space-y-2">
+    <div class="text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
+      {isZh ? '距最近一次确认重置已过去' : 'Time Elapsed Since Confirmed Reset'}
+    </div>
+
+    <!-- Ticker Numbers -->
+    <div 
+      id="hero-time-counter" 
+      class="font-mono-telemetry text-5xl sm:text-7xl font-extrabold tracking-tight text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-2 sm:gap-x-3"
+      data-reset-at={event.reset_at}
+    >
+      <div class="flex items-baseline">
+        <span id="hero-hours">--</span>
+        <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '小时' : 'h'}</span>
+      </div>
+      <div class="flex items-baseline">
+        <span id="hero-minutes">--</span>
+        <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '分' : 'm'}</span>
+      </div>
+      <div class="flex items-baseline">
+        <span id="hero-seconds" class="text-[var(--text-secondary)] text-3xl sm:text-5xl">--</span>
+        <span class="text-base sm:text-lg text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '秒' : 's'}</span>
+      </div>
+    </div>
+
+    <!-- Dual Time Single-Line Comparison -->
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-[var(--text-secondary)] pt-1">
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--text-muted)]">{isZh ? '本地时间:' : 'Local Time:'}</span>
+        <span id="hero-local-time" class="text-emerald-500 font-semibold" data-utc={event.reset_at}>--:--</span>
+      </div>
+      <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
+      <div class="flex items-center gap-1.5">
+        <span class="text-[var(--text-muted)]">UTC:</span>
+        <span id="hero-utc-time" class="text-[var(--text-primary)] font-mono">{event.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')}</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Latest Evidence Strip (Single-layer card) -->
+  <div class="openstatus-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+    <div class="flex items-start sm:items-center gap-3 flex-1 min-w-0">
+      <span id="hero-author-tag" class="shrink-0 font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
+        {event.source_author || '@antigravity_ops'}
+      </span>
+      <p id="hero-summary-text" class="text-[var(--text-secondary)] truncate text-xs font-sans">
+        "{summary}"
+      </p>
+    </div>
+
+    <a 
+      id="hero-evidence-link"
+      href={event.source_url} 
+      target="_blank" 
+      rel="noopener noreferrer" 
+      class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-medium transition-colors min-h-[44px] sm:min-h-[36px]"
+    >
+      <span>{isZh ? '查看原推 ↗' : 'View Tweet ↗'}</span>
+    </a>
+  </div>
+</div>
+
+<!-- Pure Script for Hero Ticker (NO define:vars!) -->
+<script>
+  import { fetchTelemetry, formatScope } from '../lib/telemetry-client';
+
+  function initHeroTicker() {
+    const rootEl = document.getElementById('telemetry');
+    const counterEl = document.getElementById('hero-time-counter');
+    const hoursEl = document.getElementById('hero-hours');
+    const minutesEl = document.getElementById('hero-minutes');
+    const secondsEl = document.getElementById('hero-seconds');
+    const localTimeEl = document.getElementById('hero-local-time');
+
+    if (!rootEl || !counterEl || !hoursEl || !minutesEl || !secondsEl) return;
+
+    const isZh = (rootEl.getAttribute('data-locale') || 'en') === 'zh';
+    const resetAtIso = rootEl.getAttribute('data-reset-at') || '';
+    let resetTimestamp = new Date(resetAtIso).getTime();
+
+    function formatLocal(ts: number) {
+      if (localTimeEl) {
+        try {
+          const d = new Date(ts);
+          localTimeEl.textContent = d.toLocaleString(undefined, {
+            month: '2-digit',
+            day: '2-digit',
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false
+          });
+        } catch {
+          localTimeEl.textContent = resetAtIso;
+        }
+      }
+    }
+    formatLocal(resetTimestamp);
+
+    function updateTicker() {
+      const now = Date.now();
+      const diffMs = Math.max(0, now - resetTimestamp);
+      const totalSeconds = Math.floor(diffMs / 1000);
+
+      const hours = Math.floor(totalSeconds / 3600);
+      const minutes = Math.floor((totalSeconds % 3600) / 60);
+      const seconds = totalSeconds % 60;
+
+      hoursEl.textContent = String(hours);
+      minutesEl.textContent = String(minutes).padStart(2, '0');
+      secondsEl.textContent = String(seconds).padStart(2, '0');
+    }
+
+    updateTicker();
+    setInterval(updateTicker, 1000);
+
+    // Live Hydration from shared telemetry client
+    fetchTelemetry().then((data) => {
+      if (!data || !data.items || data.items.length === 0) return;
+      const live = data.latest || data.items[0];
+      if (!live || !live.reset_at) return;
+
+      const liveTs = new Date(live.reset_at).getTime();
+      if (liveTs > 0) {
+        resetTimestamp = liveTs;
+        formatLocal(resetTimestamp);
+        updateTicker();
+
+        const idEl = document.getElementById('hero-event-id');
+        if (idEl) idEl.textContent = live.event_uid;
+
+        const utcEl = document.getElementById('hero-utc-time');
+        if (utcEl) utcEl.textContent = live.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '');
+
+        const authorEl = document.getElementById('hero-author-tag');
+        if (authorEl && live.source_author) authorEl.textContent = live.source_author;
+
+        const summaryEl = document.getElementById('hero-summary-text');
+        if (summaryEl) {
+          summaryEl.textContent = `"${isZh ? (live.summary_zh || live.summary_en) : (live.summary_en || live.summary_zh)}"`;
+        }
+
+        const linkEl = document.getElementById('hero-evidence-link') as HTMLAnchorElement;
+        if (linkEl && live.source_url) {
+          linkEl.href = live.source_url;
+        }
+
+        const scopeInfo = formatScope(live.scope, isZh);
+        const scopeTextEl = document.getElementById('hero-scope-text');
+        if (scopeTextEl) {
+          scopeTextEl.textContent = isZh ? scopeInfo.labelZh : scopeInfo.labelEn;
+        }
+        const scopeBadgeEl = document.getElementById('hero-scope-badge');
+        if (scopeBadgeEl) {
+          scopeBadgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${scopeInfo.badgeClass}`;
+        }
+      }
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initHeroTicker);
+  } else {
+    initHeroTicker();
+  }
+</script>

@@ -1,0 +1,50 @@
+[
+  {
+    "sample_id": "fp-001",
+    "raw_text": "I had to reset my local VS Code settings and re-authenticate my Antigravity extension because of an SSL error.",
+    "category": "client_configuration_reset",
+    "expected_verdict": "rejected",
+    "reason": "Refers to local client/extension configuration reset by an individual developer, not an infrastructure-wide quota replenishment.",
+    "source_url": "https://x.com/dev_user1/status/1850123456789012345"
+  },
+  {
+    "sample_id": "fp-002",
+    "raw_text": "Just pushed a hard reset to my repository main branch after breaking the Antigravity pipeline config: git reset --hard HEAD~2",
+    "category": "git_repo_reset",
+    "expected_verdict": "rejected",
+    "reason": "Refers to a git version control command ('git reset') on an individual code repository, completely unrelated to platform API limits.",
+    "source_url": "https://github.com/example/repo/issues/42"
+  },
+  {
+    "sample_id": "fp-003",
+    "raw_text": "Support told me to reset password on my Google workspace admin console to regain access to Antigravity billing.",
+    "category": "account_credential_reset",
+    "expected_verdict": "rejected",
+    "reason": "Refers to individual account security/credential reset (password reset) rather than a platform capacity event.",
+    "source_url": "https://support.google.com/thread/12345678"
+  },
+  {
+    "sample_id": "fp-004",
+    "raw_text": "Does anyone know when Antigravity will reset? Still waiting for my personal monthly billing cycle to roll over tomorrow.",
+    "category": "speculative_query_or_billing_cycle",
+    "expected_verdict": "rejected",
+    "reason": "An inquiry question asking about future resets combined with a single user's personal monthly subscription invoice date.",
+    "source_url": "https://x.com/random_coder/status/1852345678901234567"
+  },
+  {
+    "sample_id": "fp-005",
+    "raw_text": "Restarted the local Docker container to reset the connection pool to Antigravity proxy endpoints.",
+    "category": "local_daemon_restart",
+    "expected_verdict": "rejected",
+    "reason": "Refers to local container or network socket pool recycling on self-hosted infrastructure.",
+    "source_url": "https://discord.com/channels/123456/789012/messages/345678"
+  },
+  {
+    "sample_id": "fp-006",
+    "raw_text": "Antigravity UI bug: clicking the 'Reset zoom' button on the telemetry chart causes the viewport to flicker.",
+    "category": "frontend_ui_action",
+    "expected_verdict": "rejected",
+    "reason": "Refers to a web chart viewport zoom/pan reset button interaction in client-side telemetry UI.",
+    "source_url": "https://github.com/example/antigravity-ui/issues/108"
+  }
+]

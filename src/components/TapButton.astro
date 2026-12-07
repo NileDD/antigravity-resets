@@ -1,0 +1,236 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const t = translations[locale];
+const isZh = locale === 'zh';
+
+const praiseList = isZh ? [
+  '配额 +1 ⚡',
+  '算力充能 ✨',
+  '限流退散 🚀',
+  '速率提升 📈',
+  '一键回满 🔋',
+  '算力常青 🌿'
+] : [
+  'Quota +1 ⚡',
+  'Cooldown -1s ✨',
+  'Limit Lifted 🚀',
+  'Rate Boosted 📈',
+  'Full Refill 🔋',
+  'Keep Building 🌿'
+];
+---
+
+<div 
+  id="wooden-fish" 
+  class="openstatus-card p-5 sm:p-6 h-full flex flex-col justify-between space-y-4"
+  data-locale={locale}
+>
+  <!-- Card Header -->
+  <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+    <div class="flex items-center gap-2 text-xs font-mono text-cyan-500 font-medium uppercase tracking-wider">
+      <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
+      </svg>
+      <span>{isZh ? '全球求重置祈愿' : 'Community Quota Pulse'}</span>
+    </div>
+    
+    <div id="tap-sync-status" class="flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-muted)]">
+      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+      <span id="tap-sync-text">{isZh ? '已同步' : 'Synced'}</span>
+    </div>
+  </div>
+
+  <!-- Middle Interactive Section: Left 64px button + Right real counts -->
+  <div class="flex items-center gap-5 my-auto py-1 relative select-none">
+    <!-- Floating particle texts container -->
+    <div id="floating-praise-container" class="absolute inset-0 pointer-events-none overflow-visible"></div>
+
+    <!-- Minimalist Precision SVG Circular Button (64x64px) -->
+    <button 
+      id="btn-strike-fish"
+      type="button"
+      class="shrink-0 w-16 h-16 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] active:scale-90 border border-[var(--border-subtle)] flex flex-col items-center justify-center transition-all cursor-pointer shadow-sm focus:outline-none focus:ring-1 focus:ring-cyan-500"
+      aria-label={t.woodenFish.strikeButton}
+      title={isZh ? '敲击求重置' : 'Tap to strike'}
+    >
+      <svg class="w-7 h-7 text-cyan-400" viewBox="0 0 48 48" fill="none">
+        <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3" class="opacity-50" />
+        <path d="M18 24C18 20.6863 20.6863 18 24 18C27.3137 18 30 20.6863 30 24C30 27.3137 27.3137 30 24 30C20.6863 30 18 27.3137 18 24Z" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2" />
+        <circle cx="24" cy="24" r="2.5" fill="#10B981" />
+      </svg>
+    </button>
+
+    <!-- Real D1 Counts (Starts with '—', NEVER fake numbers!) -->
+    <div class="grid grid-cols-3 gap-2 flex-1 font-mono text-xs">
+      <div class="space-y-0.5">
+        <div class="text-[10px] text-[var(--text-muted)] truncate">{isZh ? '全球累计' : 'Global'}</div>
+        <div class="font-mono-telemetry text-base sm:text-lg font-bold text-[var(--text-primary)]">
+          <span id="tap-stat-total">—</span>
+        </div>
+      </div>
+
+      <div class="space-y-0.5">
+        <div class="text-[10px] text-[var(--text-muted)] truncate">{isZh ? '近1小时' : 'Past Hour'}</div>
+        <div class="font-mono-telemetry text-base sm:text-lg font-bold text-cyan-500">
+          <span id="tap-stat-hour">—</span>
+        </div>
+      </div>
+
+      <div class="space-y-0.5">
+        <div class="text-[10px] text-[var(--text-muted)] truncate">{isZh ? '今日个人' : 'Today'}</div>
+        <div class="font-mono-telemetry text-base sm:text-lg font-bold text-emerald-500">
+          <span id="tap-stat-today">0</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Bottom single line: Rate limit note & notice -->
+  <div class="pt-3 border-t border-[var(--border-subtle)] text-[11px] font-mono text-[var(--text-muted)] flex items-center justify-between">
+    <div id="tap-default-note" class="truncate">
+      {isZh ? '支持连续敲击 · 乐观实时同步 (上限20次/分)' : 'Rapid taps supported · Real-time sync (20/min cap)'}
+    </div>
+    <div id="tap-notice-box" class="hidden text-amber-500 font-medium">
+      {isZh ? '冷却中，请稍后再试' : 'Cooldown active'}
+    </div>
+  </div>
+</div>
+
+<!-- Pure Script (NO define:vars!) -->
+<script>
+  import { fetchTapStats } from '../lib/telemetry-client';
+
+  const praiseListZh = ['配额 +1 ⚡', '算力充能 ✨', '限流退散 🚀', '速率提升 📈', '一键回满 🔋', '算力常青 🌿'];
+  const praiseListEn = ['Quota +1 ⚡', 'Cooldown -1s ✨', 'Limit Lifted 🚀', 'Rate Boosted 📈', 'Full Refill 🔋', 'Keep Building 🌿'];
+
+  function initTapModule() {
+    const rootEl = document.getElementById('wooden-fish');
+    const btn = document.getElementById('btn-strike-fish');
+    const totalEl = document.getElementById('tap-stat-total');
+    const hourEl = document.getElementById('tap-stat-hour');
+    const todayEl = document.getElementById('tap-stat-today');
+    const noticeBox = document.getElementById('tap-notice-box');
+    const defaultNote = document.getElementById('tap-default-note');
+    const container = document.getElementById('floating-praise-container');
+
+    if (!rootEl || !btn || !totalEl || !hourEl || !todayEl) return;
+
+    const isZh = (rootEl.getAttribute('data-locale') || 'en') === 'zh';
+    const praiseList = isZh ? praiseListZh : praiseListEn;
+
+    let localTotal = 0;
+    let localHour = 0;
+    let localToday = 0;
+    let pendingTaps = 0;
+    let flushTimeout: any = null;
+
+    // Load today's count from localStorage
+    try {
+      const todayKey = `agy-taps-${new Date().toISOString().slice(0, 10)}`;
+      localToday = parseInt(localStorage.getItem(todayKey) || '0', 10);
+      todayEl.textContent = String(localToday);
+    } catch (e) {}
+
+    // Fetch real initial stats from D1 API via shared client
+    fetchTapStats().then((data) => {
+      if (data && typeof data.total === 'number') {
+        localTotal = data.total;
+        localHour = data.lastHour || 0;
+        totalEl.textContent = Number(localTotal).toLocaleString();
+        hourEl.textContent = Number(localHour).toLocaleString();
+      } else {
+        totalEl.textContent = '0';
+        hourEl.textContent = '0';
+      }
+    });
+
+    function showFloatingPraise(e: MouseEvent) {
+      if (!container) return;
+      const floatEl = document.createElement('div');
+      const text = praiseList[Math.floor(Math.random() * praiseList.length)];
+      floatEl.textContent = text;
+      floatEl.className = 'absolute font-mono text-xs font-bold text-cyan-400 pointer-events-none select-none animate-float-particle z-30 drop-shadow';
+
+      const rect = btn.getBoundingClientRect();
+      const parentRect = container.getBoundingClientRect();
+      const offsetX = e.clientX ? e.clientX - parentRect.left : rect.left - parentRect.left + 32;
+      const offsetY = e.clientY ? e.clientY - parentRect.top : rect.top - parentRect.top + 16;
+
+      floatEl.style.left = `${Math.max(10, Math.min(parentRect.width - 90, offsetX - 20))}px`;
+      floatEl.style.top = `${Math.max(0, offsetY - 25)}px`;
+
+      container.appendChild(floatEl);
+      setTimeout(() => {
+        floatEl.remove();
+      }, 650);
+    }
+
+    function flushPendingTaps() {
+      if (pendingTaps <= 0) return;
+      const count = Math.min(pendingTaps, 10);
+      pendingTaps -= count;
+
+      fetch('/api/tap', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ count })
+      })
+        .then((res) => {
+          if (res.status === 429) {
+            if (noticeBox && defaultNote) {
+              noticeBox.classList.remove('hidden');
+              defaultNote.classList.add('hidden');
+              setTimeout(() => {
+                noticeBox.classList.add('hidden');
+                defaultNote.classList.remove('hidden');
+              }, 3000);
+            }
+          } else if (res.ok) {
+            return res.json();
+          }
+        })
+        .then((data: any) => {
+          if (data && typeof data.total === 'number') {
+            localTotal = Math.max(localTotal, data.total);
+            localHour = Math.max(localHour, data.lastHour);
+            totalEl.textContent = Number(localTotal).toLocaleString();
+            hourEl.textContent = Number(localHour).toLocaleString();
+          }
+        })
+        .catch(() => {});
+    }
+
+    btn.addEventListener('click', (e) => {
+      localTotal++;
+      localHour++;
+      localToday++;
+      pendingTaps++;
+
+      totalEl.textContent = Number(localTotal).toLocaleString();
+      hourEl.textContent = Number(localHour).toLocaleString();
+      todayEl.textContent = String(localToday);
+
+      try {
+        const todayKey = `agy-taps-${new Date().toISOString().slice(0, 10)}`;
+        localStorage.setItem(todayKey, String(localToday));
+      } catch (err) {}
+
+      showFloatingPraise(e);
+
+      clearTimeout(flushTimeout);
+      flushTimeout = setTimeout(flushPendingTaps, 500);
+    });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initTapModule);
+  } else {
+    initTapModule();
+  }
+</script>

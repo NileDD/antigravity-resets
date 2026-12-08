@@ -71,8 +71,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <!-- Top KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="openstatus-card p-4 space-y-1">
-          <div class="text-xs text-[var(--text-muted)]">今日访客 (UV / PV)</div>
+          <div class="text-xs text-[var(--text-muted)]">今日外部访客 (UV / PV)</div>
           <div id="ov-visits" class="text-xl sm:text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400">—</div>
+          <div id="ov-admin-pv" class="text-[11px] font-mono text-[var(--text-muted)]">站长本人: — PV</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
           <div class="text-xs text-[var(--text-muted)]">活跃订阅用户</div>
@@ -640,7 +641,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           const elPend = document.getElementById('ov-pending-subs');
           const elTaps = document.getElementById('ov-taps');
           const elResets = document.getElementById('ov-resets');
+          const elAdminPv = document.getElementById('ov-admin-pv');
           if (elVisits) elVisits.textContent = `${ov.todayUv ?? 0} / ${ov.todayPv ?? 0}`;
+          if (elAdminPv) elAdminPv.textContent = `站长本人: ${ov.todayAdminPv ?? 0} PV`;
           if (elSub) elSub.textContent = String(ov.activeSubscribers ?? 0);
           if (elPend) elPend.textContent = String(ov.pendingSubscribers ?? 0);
           if (elTaps) elTaps.textContent = `${ov.totalTaps ?? 0} (${ov.lastHourTaps ?? 0})`;
@@ -653,7 +656,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             strip.classList.remove('hidden');
             daysEl.innerHTML = recent.map((d: any) => `
               <span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
-                ${escapeHtml(d.day.slice(5))}: <strong>${d.uv}</strong>/${d.pv}
+                ${escapeHtml(d.day.slice(5))}: <strong>${d.uv}</strong>/${d.pv}${Number(d.admin_pv || 0) > 0 ? ` <span class="text-[var(--text-muted)]">(站长 ${d.admin_pv})</span>` : ''}
               </span>
             `).join('');
           }
@@ -667,9 +670,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               ? '<tr><td colspan="7" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无访客明细记录</td></tr>'
               : visitors.map((v: any) => {
                   const loc = [v.country, v.city].filter(Boolean).join(' · ') || '—';
+                  const adminBadge = Number(v.is_admin || 0) === 1
+                    ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">👑 站长本人</span>'
+                    : '';
                   return `
                     <tr>
-                      <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">#${escapeHtml(v.visitor_id)}</td>
+                      <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">#${escapeHtml(v.visitor_id)}${adminBadge}</td>
                       <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.day)}</td>
                       <td class="px-4 py-3 font-extrabold text-[var(--text-primary)]">${Number(v.hits || 1)} 次</td>
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(loc)}</td>

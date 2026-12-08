@@ -95,6 +95,7 @@ export function fetchTelemetry(): Promise<TelemetryResponse | null> {
   if (telemetryPromise) return telemetryPromise;
 
   let sid = '';
+  let adminToken = '';
   try {
     const params = new URLSearchParams(window.location.search);
     const urlSid = (params.get('sid') || '').trim().toLowerCase();
@@ -105,10 +106,15 @@ export function fetchTelemetry(): Promise<TelemetryResponse | null> {
       const saved = (localStorage.getItem('agy_sid') || '').trim().toLowerCase();
       if (/^[a-f0-9]{12,24}$/.test(saved)) sid = saved;
     }
+    adminToken = (localStorage.getItem('agy_admin_token') || '').trim();
   } catch {}
 
+  const headers: Record<string, string> = {};
+  if (sid) headers['X-Agy-Sid'] = sid;
+  if (adminToken) headers['X-Agy-Admin'] = adminToken;
+
   telemetryPromise = fetch('/api/resets?limit=100', {
-    headers: sid ? { 'X-Agy-Sid': sid } : undefined
+    headers: Object.keys(headers).length > 0 ? headers : undefined
   })
     .then((res) => (res.ok ? res.json() : null))
     .catch((err) => {

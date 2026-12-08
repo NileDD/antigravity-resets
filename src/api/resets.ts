@@ -185,8 +185,12 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
       return;
     }
 
-    const day = new Date().toISOString().slice(0, 10);
+    const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
     const ipHash = await computeClientIpHash(request, env);
+    const isAdmin = Boolean(
+      env.ADMIN_TOKEN && request.headers.get('x-agy-admin') === env.ADMIN_TOKEN
+    );
+    const isAdminInt = isAdmin ? 1 : 0;
 
     const cf = (request as any).cf || {};
     const country = String(cf.country || '').slice(0, 8);
@@ -212,28 +216,39 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
       .bind(day, ipHash)
       .first();
 
-    const isNewVisitor = existing ? 0 : 1;
+    const isNewExternalVisitor = !isAdmin && !existing ? 1 : 0;
 
     await env.DB.prepare(
-      `INSERT INTO daily_visit_uniques (day, ip_hash, hits, country, city, referer, device, last_seen_at)
-       VALUES (?, ?, 1, ?, ?, ?, ?, datetime('now'))
+      `INSERT INTO daily_visit_uniques (day, ip_hash, hits, country, city, referer, device, is_admin, last_seen_at)
+       VALUES (?, ?, 1, ?, ?, ?, ?, ?, datetime('now'))
        ON CONFLICT(day, ip_hash) DO UPDATE SET
          hits = daily_visit_uniques.hits + 1,
+         is_admin = CASE WHEN excluded.is_admin = 1 THEN 1 ELSE daily_visit_uniques.is_admin END,
          country = CASE WHEN daily_visit_uniques.country = '' THEN excluded.country ELSE daily_visit_uniques.country END,
          city = CASE WHEN daily_visit_uniques.city = '' THEN excluded.city ELSE daily_visit_uniques.city END,
          last_seen_at = datetime('now')`
     )
-      .bind(day, ipHash, country, city, refererHost, device)
+      .bind(day, ipHash, country, city, refererHost, device, isAdminInt)
       .run();
 
-    await env.DB.prepare(
-      `INSERT INTO daily_visits (day, pv, uv) VALUES (?, 1, ?)
-       ON CONFLICT(day) DO UPDATE SET
-         pv = daily_visits.pv + 1,
-         uv = daily_visits.uv + excluded.uv`
-    )
-      .bind(day, isNewVisitor)
-      .run();
+    if (isAdmin) {
+      await env.DB.prepare(
+        `INSERT INTO daily_visits (day, pv, uv, admin_pv) VALUES (?, 0, 0, 1)
+         ON CONFLICT(day) DO UPDATE SET
+           admin_pv = daily_visits.admin_pv + 1`
+      )
+        .bind(day)
+        .run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO daily_visits (day, pv, uv, admin_pv) VALUES (?, 1, ?, 0)
+         ON CONFLICT(day) DO UPDATE SET
+           pv = daily_visits.pv + 1,
+           uv = daily_visits.uv + excluded.uv`
+      )
+        .bind(day, isNewExternalVisitor)
+        .run();
+    }
 
     // Associate visit with subscriber via sid (localStorage / email link) or bound IP hash
     const url = new URL(request.url);

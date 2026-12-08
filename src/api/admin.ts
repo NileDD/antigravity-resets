@@ -224,7 +224,8 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
   ).first<{ count: number }>();
 
   const now = new Date();
-  const todayStr = now.toISOString().slice(0, 10);
+  const hktNow = new Date(now.getTime() + 8 * 3600 * 1000);
+  const todayStr = hktNow.toISOString().slice(0, 10);
   const hourBucket = `hour:${now.toISOString().slice(0, 13)}`;
   const tapHourRow = await env.DB.prepare(
     `SELECT count FROM tap_stats WHERE bucket = ?`
@@ -232,8 +233,9 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
 
   let todayPv = 0;
   let todayUv = 0;
+  let todayAdminPv = 0;
   let totalPv = 0;
-  let recentVisits: Array<{ day: string; pv: number; uv: number }> = [];
+  let recentVisits: Array<{ day: string; pv: number; uv: number; admin_pv: number }> = [];
   let recentVisitors: Array<{
     day: string;
     visitor_id: string;
@@ -242,15 +244,17 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     city: string;
     referer: string;
     device: string;
+    is_admin: number;
     last_seen_at: string;
   }> = [];
 
   try {
     const todayVisitRow = await env.DB.prepare(
-      `SELECT pv, uv FROM daily_visits WHERE day = ?`
-    ).bind(todayStr).first<{ pv: number; uv: number }>();
+      `SELECT pv, uv, admin_pv FROM daily_visits WHERE day = ?`
+    ).bind(todayStr).first<{ pv: number; uv: number; admin_pv: number }>();
     todayPv = Number(todayVisitRow?.pv || 0);
     todayUv = Number(todayVisitRow?.uv || 0);
+    todayAdminPv = Number(todayVisitRow?.admin_pv || 0);
 
     const totalVisitRow = await env.DB.prepare(
       `SELECT SUM(pv) as total_pv FROM daily_visits`
@@ -258,12 +262,12 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     totalPv = Number(totalVisitRow?.total_pv || 0);
 
     const { results: visitRows } = await env.DB.prepare(
-      `SELECT day, pv, uv FROM daily_visits ORDER BY day DESC LIMIT 7`
-    ).all<{ day: string; pv: number; uv: number }>();
+      `SELECT day, pv, uv, admin_pv FROM daily_visits ORDER BY day DESC LIMIT 7`
+    ).all<{ day: string; pv: number; uv: number; admin_pv: number }>();
     recentVisits = visitRows || [];
 
     const { results: visitorRows } = await env.DB.prepare(
-      `SELECT day, substr(ip_hash, 1, 8) as visitor_id, hits, country, city, referer, device, last_seen_at
+      `SELECT day, substr(ip_hash, 1, 8) as visitor_id, hits, country, city, referer, device, is_admin, last_seen_at
        FROM daily_visit_uniques
        ORDER BY day DESC, hits DESC, last_seen_at DESC
        LIMIT 100`
@@ -275,6 +279,7 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
       city: string;
       referer: string;
       device: string;
+      is_admin: number;
       last_seen_at: string;
     }>();
     recentVisitors = visitorRows || [];
@@ -290,6 +295,7 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     lastHourTaps: Number(tapHourRow?.count || 0),
     todayPv,
     todayUv,
+    todayAdminPv,
     totalPv,
     recentVisits,
     recentVisitors

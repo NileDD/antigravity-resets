@@ -34,13 +34,13 @@ const scopeInfo = formatScope(event.scope, isZh);
 
 <div id="telemetry" class="space-y-6 pt-2 pb-4" data-locale={locale} data-reset-at={event.reset_at}>
   <!-- Top line: Status capsule + Scope -->
-  <div class="flex flex-wrap items-center gap-2.5 text-xs font-mono">
-    <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
+  <div class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+    <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
       <span class="relative flex h-2 w-2">
         <span class="animate-beacon-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
         <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
       </span>
-      <span class="text-emerald-500 font-medium">
+      <span class="text-emerald-600 dark:text-emerald-400 font-medium">
         {isZh ? '实时追踪在线' : 'Real-time Telemetry Live'}
       </span>
     </div>
@@ -51,17 +51,17 @@ const scopeInfo = formatScope(event.scope, isZh);
       <span id="hero-scope-text">{isZh ? scopeInfo.labelZh : scopeInfo.labelEn}</span>
     </span>
 
-    <span id="hero-event-id" class="text-[11px] text-[var(--text-muted)] font-mono hidden sm:inline">
+    <span id="hero-event-id" class="text-xs text-[var(--text-muted)] font-mono hidden sm:inline">
       {event.event_uid}
     </span>
   </div>
 
   <!-- Primary Page H1 & Subtitle -->
-  <div class="space-y-1.5">
-    <h1 class="text-2xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
+  <div class="space-y-2">
+    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
       {isZh ? 'Google Antigravity 全球配额重置监测' : 'Google Antigravity Global Quota Resets'}
     </h1>
-    <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-mono">
+    <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
       {isZh 
         ? '追踪每一次经官方确认的 Google Antigravity 全球配额重置与算力恢复' 
         : 'Tracking every officially confirmed quota replenishment across Google Antigravity.'}
@@ -70,7 +70,7 @@ const scopeInfo = formatScope(event.scope, isZh);
 
   <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
   <div class="space-y-2">
-    <div class="text-xs font-mono text-[var(--text-muted)] uppercase tracking-wider">
+    <div class="text-xs sm:text-sm font-medium text-[var(--text-muted)] tracking-wide">
       {isZh ? '距最近一次确认重置已过去' : 'Time Elapsed Since Confirmed Reset'}
     </div>
 
@@ -95,10 +95,10 @@ const scopeInfo = formatScope(event.scope, isZh);
     </div>
 
     <!-- Dual Time Single-Line Comparison -->
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs font-mono text-[var(--text-secondary)] pt-1">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] pt-1">
       <div class="flex items-center gap-1.5">
         <span class="text-[var(--text-muted)]">{isZh ? '本地时间:' : 'Local Time:'}</span>
-        <span id="hero-local-time" class="text-emerald-500 font-semibold" data-utc={event.reset_at}>--:--</span>
+        <span id="hero-local-time" class="text-emerald-600 dark:text-emerald-400 font-mono font-semibold" data-utc={event.reset_at}>--:--</span>
       </div>
       <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
       <div class="flex items-center gap-1.5">
@@ -108,13 +108,13 @@ const scopeInfo = formatScope(event.scope, isZh);
     </div>
   </div>
 
-  <!-- Latest Evidence Strip (Single-layer card) -->
-  <div class="openstatus-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
-    <div class="flex items-start sm:items-center gap-3 flex-1 min-w-0">
-      <span id="hero-author-tag" class="shrink-0 font-mono text-xs font-semibold px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
+  <!-- Latest Evidence Strip (Single-layer card, no truncation) -->
+  <div class="openstatus-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
+      <span id="hero-author-tag" class="self-start sm:self-auto shrink-0 font-mono text-xs sm:text-sm font-semibold px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
         {event.source_author || '@antigravity_ops'}
       </span>
-      <p id="hero-summary-text" class="text-[var(--text-secondary)] truncate text-xs font-sans">
+      <p id="hero-summary-text" class="text-[var(--text-primary)] text-sm sm:text-base font-sans leading-relaxed">
         "{summary}"
       </p>
     </div>
@@ -124,7 +124,7 @@ const scopeInfo = formatScope(event.scope, isZh);
       href={event.source_url} 
       target="_blank" 
       rel="noopener noreferrer" 
-      class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-medium transition-colors min-h-[44px] sm:min-h-[36px]"
+      class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs sm:text-sm font-medium transition-colors min-h-[44px] sm:min-h-[38px]"
     >
       <span>{isZh ? '查看原推 ↗' : 'View Tweet ↗'}</span>
     </a>

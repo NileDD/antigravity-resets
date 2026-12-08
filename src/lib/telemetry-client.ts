@@ -49,20 +49,20 @@ export function formatScope(scope: string, isZh = true): ScopePresentation {
     return {
       labelEn: 'ALL TIERS FULL RESET',
       labelZh: '全层级全量重置',
-      badgeClass: 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'
+      badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
     };
   }
   if (s === 'pro_tier' || s === 'pro') {
     return {
       labelEn: 'PRO TIER BANKED',
       labelZh: 'Pro 专属存量配额',
-      badgeClass: 'bg-purple-500/10 text-purple-400 border-purple-500/30'
+      badgeClass: 'bg-purple-500/12 text-purple-700 dark:text-purple-400 border-purple-500/30'
     };
   }
   return {
     labelEn: 'GLOBAL QUOTA RESET',
     labelZh: '全球通用配额重置',
-    badgeClass: 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30'
+    badgeClass: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
   };
 }
 

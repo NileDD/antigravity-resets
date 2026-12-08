@@ -30,18 +30,18 @@
 }
 
 html.light {
-  /* OpenStatus Pure Paper Light Mode */
+  /* OpenStatus Pure Paper Light Mode - High Contrast */
   --bg-canvas: #ffffff;
-  --bg-surface: #fafafa;
-  --bg-surface-hover: #f4f4f5;
-  --bg-subtle: #e4e4e7;
+  --bg-surface: #f8fafc;
+  --bg-surface-hover: #f1f5f9;
+  --bg-subtle: #e2e8f0;
   
-  --border-subtle: rgba(9, 9, 11, 0.09);
-  --border-strong: rgba(9, 9, 11, 0.18);
+  --border-subtle: rgba(15, 23, 42, 0.12);
+  --border-strong: rgba(15, 23, 42, 0.24);
 
   --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
+  --text-secondary: #27272a;
+  --text-muted: #52525b;
   
   --accent-ok: #059669;
   --accent-warn: #d97706;

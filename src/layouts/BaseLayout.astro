@@ -149,7 +149,7 @@ const structuredData = [
 
         <!-- Right Navigation & Tools -->
         <div class="flex items-center gap-1.5 sm:gap-4 text-xs font-mono">
-          <nav class="hidden md:flex items-center gap-4 text-xs text-[var(--text-secondary)]" aria-label="Quick Nav">
+          <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-[var(--text-secondary)]" aria-label="Quick Nav">
             <a href="#heatmap" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
               {isZh ? '周期脉搏' : 'Pulse'}
             </a>
@@ -200,15 +200,15 @@ const structuredData = [
       </div>
     </header>
 
-    <!-- Main Content Slot (Strictly max-w-[920px] aligned) -->
-    <main class="flex-grow w-full max-w-[920px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-12">
+    <!-- Main Content Slot (Strictly max-w-[980px] aligned) -->
+    <main class="flex-grow w-full max-w-[980px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-12">
       <slot />
     </main>
 
-    <!-- Footer (Strictly max-w-[920px] aligned, zero /admin links) -->
-    <footer class="mt-auto w-full border-t border-[var(--border-subtle)] text-xs text-[var(--text-secondary)] py-8">
-      <div class="max-w-[920px] mx-auto px-4 sm:px-6 space-y-4">
-        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 font-mono text-[11px]">
+    <!-- Footer (Strictly max-w-[980px] aligned, zero /admin links) -->
+    <footer class="mt-auto w-full border-t border-[var(--border-subtle)] text-xs sm:text-sm text-[var(--text-secondary)] py-8">
+      <div class="max-w-[980px] mx-auto px-4 sm:px-6 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
             <span>{isZh ? '非 Google 官方项目 · CC BY 4.0 署名共享' : 'Unofficial community telemetry · CC BY 4.0'}</span>

@@ -90,13 +90,34 @@ const isZh = locale === 'zh';
     </div>
   </div>
 
-  <!-- Bottom single line: Rate limit note & notice -->
-  <div class="relative z-10 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex items-center justify-between">
+  <!-- Bottom bar: Rate limit note + Share / Copy viral loop -->
+  <div class="relative z-10 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
     <div id="tap-default-note" class="truncate">
-      {isZh ? '支持连点祈愿 · 实时同步全网数据 (上限20次/分)' : 'Rapid prayers supported · Real-time global sync (20/min cap)'}
+      {isZh ? '支持连点祈愿 · 实时同步全网数据 (20次/分)' : 'Rapid prayers supported · Real-time sync (20/min)'}
     </div>
     <div id="tap-notice-box" class="hidden text-amber-600 dark:text-amber-400 font-medium">
       {isZh ? '冷却中，请稍后再试' : 'Cooldown active'}
+    </div>
+
+    <div class="flex items-center gap-2 shrink-0">
+      <button
+        id="btn-copy-prayer"
+        type="button"
+        data-default-label={isZh ? '复制祈愿文案' : 'Copy'}
+        data-copied-label={isZh ? '已复制 ✓' : 'Copied ✓'}
+        class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-medium transition-colors cursor-pointer"
+      >
+        {isZh ? '复制祈愿文案' : 'Copy'}
+      </button>
+      <a
+        id="btn-share-prayer-x"
+        href="https://twitter.com/intent/tweet?text=Praying%20to%20Saint%20Varun%20for%20a%20Google%20Antigravity%20quota%20reset!%20%E2%9A%A1%F0%9F%99%8F&url=https%3A%2F%2Freset-antigravity.com"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium transition-colors inline-flex items-center gap-1"
+      >
+        <span>{isZh ? '发 X 攒人品 ↗' : 'Share on X ↗'}</span>
+      </a>
     </div>
   </div>
 </div>
@@ -130,6 +151,8 @@ const isZh = locale === 'zh';
     const container = document.getElementById('floating-praise-container');
     const cardAura = document.getElementById('tap-card-aura');
     const burstContainer = document.getElementById('tap-burst-container');
+    const copyPrayerBtn = document.getElementById('btn-copy-prayer');
+    const shareXLink = document.getElementById('btn-share-prayer-x') as HTMLAnchorElement | null;
 
     if (!rootEl || !btn || !totalEl || !hourEl) return;
 
@@ -142,6 +165,36 @@ const isZh = locale === 'zh';
     let flushTimeout: any = null;
     let auraTimer: any = null;
 
+    function buildShareText() {
+      const countStr = localTotal > 0 ? Number(localTotal).toLocaleString() : '350+';
+      return isZh
+        ? `我正在「拜 Saint Varun 求重置」攒人品 ⚡🙏 全网已累计祈愿 ${countStr} 次！实时查看 Google Antigravity 配额重置：`
+        : `Just prayed to Saint Varun (Giver of Quota, Resetter of Limits) 🙏⚡ ${countStr} global prayers so far! Track Google Antigravity quota resets live:`;
+    }
+
+    function updateShareHref() {
+      if (!shareXLink) return;
+      const text = encodeURIComponent(buildShareText());
+      const url = encodeURIComponent(isZh ? 'https://reset-antigravity.com/zh/' : 'https://reset-antigravity.com');
+      shareXLink.href = `https://twitter.com/intent/tweet?text=${text}&url=${url}`;
+    }
+
+    if (copyPrayerBtn) {
+      copyPrayerBtn.addEventListener('click', async () => {
+        const shareUrl = isZh ? 'https://reset-antigravity.com/zh/' : 'https://reset-antigravity.com';
+        const fullText = `${buildShareText()} ${shareUrl}`;
+        const copiedLabel = copyPrayerBtn.getAttribute('data-copied-label') || 'Copied ✓';
+        const defaultLabel = copyPrayerBtn.getAttribute('data-default-label') || 'Copy';
+        try {
+          await navigator.clipboard.writeText(fullText);
+          copyPrayerBtn.textContent = copiedLabel;
+          setTimeout(() => {
+            copyPrayerBtn.textContent = defaultLabel;
+          }, 2000);
+        } catch {}
+      });
+    }
+
     // Fetch real initial stats from D1 API via shared client
     fetchTapStats().then((data) => {
       if (data && typeof data.total === 'number') {
@@ -153,6 +206,7 @@ const isZh = locale === 'zh';
         totalEl.textContent = '0';
         hourEl.textContent = '0';
       }
+      updateShareHref();
     });
 
     function triggerBuddhaLight(e: MouseEvent) {
@@ -235,6 +289,7 @@ const isZh = locale === 'zh';
 
       totalEl.textContent = Number(localTotal).toLocaleString();
       hourEl.textContent = Number(localHour).toLocaleString();
+      updateShareHref();
 
       triggerBuddhaLight(e);
 

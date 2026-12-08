@@ -107,6 +107,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <button type="button" data-tab="subscribers" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer">
           订阅用户 (<span id="tab-count-subs">0</span>)
         </button>
+        <button type="button" data-tab="visitors" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
+          访客明细 (<span id="tab-count-visitors">0</span>)
+        </button>
         <button type="button" data-tab="growth" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
           外链 PR & 发帖 (<span id="tab-count-growth">0</span>)
         </button>
@@ -152,6 +155,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               </tr>
             </thead>
             <tbody id="subs-table-body" class="divide-y divide-[var(--border-subtle)]"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Tab 1b: Visitors (Per-IP-Hash PV & Region) -->
+      <div id="panel-visitors" class="hidden space-y-4">
+        <div class="text-xs sm:text-sm text-[var(--text-secondary)]">
+          按匿名 IP 编号（加盐 SHA-256 前 8 位，同 IP 跨天保持同编号）统计每位访客的访问次数、地区、设备与来源（仅统计真实浏览器访问）。
+        </div>
+        <div class="openstatus-card overflow-x-auto">
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono">
+              <tr>
+                <th class="px-4 py-3">访客编号</th>
+                <th class="px-4 py-3">日期</th>
+                <th class="px-4 py-3">访问次数 (PV)</th>
+                <th class="px-4 py-3">地区</th>
+                <th class="px-4 py-3">设备</th>
+                <th class="px-4 py-3">来源</th>
+                <th class="px-4 py-3">最近访问 (UTC)</th>
+              </tr>
+            </thead>
+            <tbody id="visitors-table-body" class="divide-y divide-[var(--border-subtle)] font-mono"></tbody>
           </table>
         </div>
       </div>
@@ -586,6 +612,29 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               </span>
             `).join('');
           }
+
+          const visitors = ov.recentVisitors || [];
+          const tabVisitors = document.getElementById('tab-count-visitors');
+          if (tabVisitors) tabVisitors.textContent = String(visitors.length);
+          const vBody = document.getElementById('visitors-table-body');
+          if (vBody) {
+            vBody.innerHTML = visitors.length === 0
+              ? '<tr><td colspan="7" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无访客明细记录</td></tr>'
+              : visitors.map((v: any) => {
+                  const loc = [v.country, v.city].filter(Boolean).join(' · ') || '—';
+                  return `
+                    <tr>
+                      <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">#${escapeHtml(v.visitor_id)}</td>
+                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.day)}</td>
+                      <td class="px-4 py-3 font-extrabold text-[var(--text-primary)]">${Number(v.hits || 1)} 次</td>
+                      <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(loc)}</td>
+                      <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(v.device || '—')}</td>
+                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.referer || 'direct')}</td>
+                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.last_seen_at || v.day)}</td>
+                    </tr>
+                  `;
+                }).join('');
+          }
         });
 
         // Subscribers
@@ -754,7 +803,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           b.className = 'admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer';
         });
         btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer';
-        ['subscribers', 'growth', 'events', 'manual', 'logs', 'arch'].forEach(p => {
+        ['subscribers', 'visitors', 'growth', 'events', 'manual', 'logs', 'arch'].forEach(p => {
           document.getElementById(`panel-${p}`)?.classList.toggle('hidden', p !== target);
         });
       });

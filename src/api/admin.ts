@@ -225,6 +225,16 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
   let todayUv = 0;
   let totalPv = 0;
   let recentVisits: Array<{ day: string; pv: number; uv: number }> = [];
+  let recentVisitors: Array<{
+    day: string;
+    visitor_id: string;
+    hits: number;
+    country: string;
+    city: string;
+    referer: string;
+    device: string;
+    last_seen_at: string;
+  }> = [];
 
   try {
     const todayVisitRow = await env.DB.prepare(
@@ -242,6 +252,23 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
       `SELECT day, pv, uv FROM daily_visits ORDER BY day DESC LIMIT 7`
     ).all<{ day: string; pv: number; uv: number }>();
     recentVisits = visitRows || [];
+
+    const { results: visitorRows } = await env.DB.prepare(
+      `SELECT day, substr(ip_hash, 1, 8) as visitor_id, hits, country, city, referer, device, last_seen_at
+       FROM daily_visit_uniques
+       ORDER BY day DESC, hits DESC, last_seen_at DESC
+       LIMIT 100`
+    ).all<{
+      day: string;
+      visitor_id: string;
+      hits: number;
+      country: string;
+      city: string;
+      referer: string;
+      device: string;
+      last_seen_at: string;
+    }>();
+    recentVisitors = visitorRows || [];
   } catch {
     // Graceful fallback if table is not yet populated
   }
@@ -255,7 +282,8 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     todayPv,
     todayUv,
     totalPv,
-    recentVisits
+    recentVisits,
+    recentVisitors
   });
 }
 

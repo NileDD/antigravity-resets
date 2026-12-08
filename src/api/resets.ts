@@ -130,11 +130,40 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
 }
 
 /**
- * Privacy-safe daily PV/UV tracker (salted SHA-256 IP hash, zero plaintext IP storage)
+ * Parse compact OS / Browser label from User-Agent
+ */
+function parseCompactDevice(uaRaw: string): string {
+  const ua = uaRaw.toLowerCase();
+  const os = /iphone|ipad/.test(ua)
+    ? 'iOS'
+    : /android/.test(ua)
+    ? 'Android'
+    : /mac os|macintosh/.test(ua)
+    ? 'macOS'
+    : /windows/.test(ua)
+    ? 'Windows'
+    : /linux/.test(ua)
+    ? 'Linux'
+    : 'Other';
+  const browser = /edg\//.test(ua)
+    ? 'Edge'
+    : /chrome\//.test(ua) && !/edg\//.test(ua)
+    ? 'Chrome'
+    : /safari\//.test(ua) && !/chrome\//.test(ua)
+    ? 'Safari'
+    : /firefox\//.test(ua)
+    ? 'Firefox'
+    : 'Web';
+  return `${os} · ${browser}`;
+}
+
+/**
+ * Privacy-safe daily PV/UV & per-visitor-ID hit tracker (salted SHA-256 IP hash, zero plaintext IP storage)
  */
 export async function recordPageVisit(request: Request, env: Env): Promise<void> {
   try {
-    const ua = (request.headers.get('user-agent') || '').toLowerCase();
+    const rawUa = request.headers.get('user-agent') || '';
+    const ua = rawUa.toLowerCase();
     if (!ua || /bot|crawler|spider|curl|wget|headless|pingdom|uptime/i.test(ua)) {
       return;
     }
@@ -145,21 +174,52 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
       request.headers.get('x-forwarded-for') ||
       '0.0.0.0';
 
+    // Stable salted hash per IP so returning visitors keep the same anonymous ID across days
     const salt = env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : 'agy-visit-salt';
-    const data = new TextEncoder().encode(`${day}:${clientIp}:${salt}`);
+    const data = new TextEncoder().encode(`${clientIp}:${salt}`);
     const digest = await crypto.subtle.digest('SHA-256', data);
     const ipHash = Array.from(new Uint8Array(digest))
       .slice(0, 16)
       .map((b) => b.toString(16).padStart(2, '0'))
       .join('');
 
-    const uniqueRes = await env.DB.prepare(
-      `INSERT OR IGNORE INTO daily_visit_uniques (day, ip_hash) VALUES (?, ?)`
+    const cf = (request as any).cf || {};
+    const country = String(cf.country || '').slice(0, 8);
+    const city = String(cf.city || '').slice(0, 40);
+    const device = parseCompactDevice(rawUa);
+
+    let refererHost = 'direct';
+    const refRaw = request.headers.get('referer') || '';
+    if (refRaw) {
+      try {
+        const u = new URL(refRaw);
+        if (!u.hostname.includes('reset-antigravity.com')) {
+          refererHost = u.hostname.slice(0, 60);
+        }
+      } catch {
+        refererHost = 'direct';
+      }
+    }
+
+    const existing = await env.DB.prepare(
+      `SELECT 1 FROM daily_visit_uniques WHERE day = ? AND ip_hash = ? LIMIT 1`
     )
       .bind(day, ipHash)
-      .run();
+      .first();
 
-    const isNewVisitor = (uniqueRes.meta?.changes || 0) > 0 ? 1 : 0;
+    const isNewVisitor = existing ? 0 : 1;
+
+    await env.DB.prepare(
+      `INSERT INTO daily_visit_uniques (day, ip_hash, hits, country, city, referer, device, last_seen_at)
+       VALUES (?, ?, 1, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(day, ip_hash) DO UPDATE SET
+         hits = daily_visit_uniques.hits + 1,
+         country = CASE WHEN daily_visit_uniques.country = '' THEN excluded.country ELSE daily_visit_uniques.country END,
+         city = CASE WHEN daily_visit_uniques.city = '' THEN excluded.city ELSE daily_visit_uniques.city END,
+         last_seen_at = datetime('now')`
+    )
+      .bind(day, ipHash, country, city, refererHost, device)
+      .run();
 
     await env.DB.prepare(
       `INSERT INTO daily_visits (day, pv, uv) VALUES (?, 1, ?)

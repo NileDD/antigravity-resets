@@ -58,7 +58,7 @@ const scopeInfo = formatScope(event.scope, isZh);
 
   <!-- Primary Page H1 & Subtitle -->
   <div class="space-y-2">
-    <h1 class="text-3xl sm:text-4xl font-bold tracking-tight text-[var(--text-primary)]">
+    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
       {isZh ? 'Google Antigravity 全球配额重置监测' : 'Google Antigravity Global Quota Resets'}
     </h1>
     <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
@@ -77,7 +77,7 @@ const scopeInfo = formatScope(event.scope, isZh);
     <!-- Ticker Numbers -->
     <div 
       id="hero-time-counter" 
-      class="font-mono-telemetry text-5xl sm:text-7xl font-extrabold tracking-tight text-[var(--text-primary)] flex flex-wrap items-baseline gap-x-2 sm:gap-x-3"
+      class="hero-number-gradient font-mono-telemetry text-6xl sm:text-8xl font-extrabold tracking-tighter flex flex-wrap items-baseline gap-x-2 sm:gap-x-4 drop-shadow-[0_0_28px_rgba(245,158,11,0.18)]"
       data-reset-at={event.reset_at}
     >
       <div class="flex items-baseline">
@@ -89,7 +89,7 @@ const scopeInfo = formatScope(event.scope, isZh);
         <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '分' : 'm'}</span>
       </div>
       <div class="flex items-baseline">
-        <span id="hero-seconds" class="text-[var(--text-secondary)] text-3xl sm:text-5xl">--</span>
+        <span id="hero-seconds" class="text-[var(--text-secondary)] text-4xl sm:text-6xl" style="-webkit-text-fill-color: currentColor;">--</span>
         <span class="text-base sm:text-lg text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '秒' : 's'}</span>
       </div>
     </div>

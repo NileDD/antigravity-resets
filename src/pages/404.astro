@@ -19,10 +19,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <span class="w-2 h-2 rounded-full bg-rose-400"></span>
         <span>ERROR: SECTOR COORDINATES UNRESOLVED</span>
       </div>
-      <h1 class="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
+      <h1 class="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
         Metric Stream Lost
       </h1>
-      <p class="text-xs sm:text-sm text-slate-400 font-mono leading-relaxed">
+      <p class="text-xs sm:text-sm text-[var(--text-secondary)] font-mono leading-relaxed">
         The telemetry log, evidence snapshot, or route coordinates you requested do not exist in this sector.
       </p>
     </div>
@@ -31,7 +31,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <div class="flex flex-wrap items-center justify-center gap-3 pt-4">
       <a 
         href="/" 
-        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-mono text-xs font-bold transition-all shadow-md shadow-cyan-950/40"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono text-xs sm:text-sm font-bold transition-all shadow-sm hover:opacity-90"
       >
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
@@ -41,13 +41,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <a 
         href="/zh/" 
-        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#0b0f17] hover:bg-slate-800 text-slate-300 border border-slate-700 font-mono text-xs font-medium transition-all"
+        class="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs sm:text-sm font-medium transition-all"
       >
         <span>返回中文主站</span>
       </a>
     </div>
 
-    <div class="pt-8 text-[11px] font-mono text-slate-400">
+    <div class="pt-8 text-xs font-mono text-[var(--text-muted)]">
       Node: anycast-edge · Timestamp: <span id="err-ts">2026-11-28 UTC</span>
     </div>
   </div>

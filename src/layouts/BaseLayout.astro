@@ -214,14 +214,25 @@ const structuredData = [
             <span>{isZh ? '非 Google 官方项目 · CC BY 4.0 署名共享' : 'Unofficial community telemetry · CC BY 4.0'}</span>
           </div>
 
-          <div class="flex items-center gap-4 text-[var(--text-muted)]">
+          <div class="flex flex-wrap items-center gap-3 sm:gap-4 text-[var(--text-muted)]">
+            <a href="https://github.com/NileDD/antigravity-resets" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text-primary)] transition-colors">
+              GitHub
+            </a>
+            <span>·</span>
             <a href={isZh ? '/zh/feed.xml' : '/feed.xml'} class="hover:text-[var(--text-primary)] transition-colors">
               RSS
             </a>
             <span>·</span>
-            <a href="/api/badge.svg" target="_blank" rel="noopener noreferrer" class="hover:text-[var(--text-primary)] transition-colors">
-              {isZh ? '状态徽章' : 'Badge'}
-            </a>
+            <button
+              id="btn-copy-badge"
+              type="button"
+              data-copied-label={isZh ? '已复制 Markdown ✓' : 'Copied Markdown ✓'}
+              data-default-label={isZh ? '复制徽章代码' : 'Badge'}
+              title={isZh ? '点击复制 GitHub README 动态徽章 Markdown' : 'Copy GitHub README live badge Markdown'}
+              class="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
+            >
+              {isZh ? '复制徽章代码' : 'Badge'}
+            </button>
             <span>·</span>
             <a href={isZh ? '/zh/privacy' : '/privacy'} class="hover:text-[var(--text-primary)] transition-colors">
               {t.legal.privacyTab}
@@ -258,6 +269,24 @@ const structuredData = [
             try { localStorage.setItem('agy-theme', 'dark'); } catch (e) {}
           }
         });
+
+        const copyBadgeBtn = document.getElementById('btn-copy-badge');
+        if (copyBadgeBtn) {
+          copyBadgeBtn.addEventListener('click', async () => {
+            const md = '[![Antigravity Reset](https://reset-antigravity.com/api/badge.svg)](https://reset-antigravity.com)';
+            const copiedLabel = copyBadgeBtn.getAttribute('data-copied-label') || 'Copied ✓';
+            const defaultLabel = copyBadgeBtn.getAttribute('data-default-label') || 'Badge';
+            try {
+              await navigator.clipboard.writeText(md);
+              copyBadgeBtn.textContent = copiedLabel;
+              setTimeout(() => {
+                copyBadgeBtn.textContent = defaultLabel;
+              }, 2000);
+            } catch {
+              window.open('/api/badge.svg', '_blank', 'noopener,noreferrer');
+            }
+          });
+        }
       }
 
       if (document.readyState === 'loading') {

@@ -189,6 +189,9 @@ const isZh = locale === 'zh';
         const data = await res.json().catch(() => ({}));
 
         if (res.ok) {
+          if (data?.sid) {
+            try { localStorage.setItem('agy_sid', String(data.sid)); } catch {}
+          }
           feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 space-y-1';
           feedback.innerHTML = `
             <div class="font-bold">${isZh ? '✓ 双向确认邮件已发出！' : '✓ Confirmation Email Dispatched!'}</div>

@@ -55,7 +55,7 @@ export async function dispatchEmailNotifications(
             <p style="margin: 4px 0; color: #94A3B8;">范围: <strong style="color: #F8FAFC;">${reset.scope}</strong></p>
             <p style="margin: 4px 0; color: #94A3B8;">证据源: <a href="${reset.source_url}" style="color: #38BDF8;" target="_blank">${reset.source_author || reset.source_type}</a></p>
           </div>
-          <p><a href="${appUrl}/zh/" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">查看实时遥测大盘</a></p>
+          <p><a href="${appUrl}/zh/?sid=${encodeURIComponent(sub.unsub_token_hash.slice(0, 16))}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">查看实时遥测大盘</a></p>
           <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
           <p style="font-size: 12px; color: #64748B;">若您不想再收到此类通知，可随时 <a href="${unsubUrl}" style="color: #64748B;">点击一键退订</a>。</p>
         </div>
@@ -69,7 +69,7 @@ export async function dispatchEmailNotifications(
             <p style="margin: 4px 0; color: #94A3B8;">Scope: <strong style="color: #F8FAFC;">${reset.scope}</strong></p>
             <p style="margin: 4px 0; color: #94A3B8;">Evidence Source: <a href="${reset.source_url}" style="color: #38BDF8;" target="_blank">${reset.source_author || reset.source_type}</a></p>
           </div>
-          <p><a href="${appUrl}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">Open Telemetry Dashboard</a></p>
+          <p><a href="${appUrl}/?sid=${encodeURIComponent(sub.unsub_token_hash.slice(0, 16))}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">Open Telemetry Dashboard</a></p>
           <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
           <p style="font-size: 12px; color: #64748B;">No longer wish to receive these alerts? <a href="${unsubUrl}" style="color: #64748B;">Unsubscribe here</a>.</p>
         </div>

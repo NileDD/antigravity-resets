@@ -158,7 +158,24 @@ function parseCompactDevice(uaRaw: string): string {
 }
 
 /**
- * Privacy-safe daily PV/UV & per-visitor-ID hit tracker (salted SHA-256 IP hash, zero plaintext IP storage)
+ * Compute stable salted SHA-256 hash of client IP (zero plaintext IP storage)
+ */
+export async function computeClientIpHash(request: Request, env: Env): Promise<string> {
+  const clientIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for') ||
+    '0.0.0.0';
+  const salt = env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : 'agy-visit-salt';
+  const data = new TextEncoder().encode(`${clientIp}:${salt}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Privacy-safe daily PV/UV & per-visitor-ID / subscriber activity tracker
  */
 export async function recordPageVisit(request: Request, env: Env): Promise<void> {
   try {
@@ -169,19 +186,7 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
     }
 
     const day = new Date().toISOString().slice(0, 10);
-    const clientIp =
-      request.headers.get('cf-connecting-ip') ||
-      request.headers.get('x-forwarded-for') ||
-      '0.0.0.0';
-
-    // Stable salted hash per IP so returning visitors keep the same anonymous ID across days
-    const salt = env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : 'agy-visit-salt';
-    const data = new TextEncoder().encode(`${clientIp}:${salt}`);
-    const digest = await crypto.subtle.digest('SHA-256', data);
-    const ipHash = Array.from(new Uint8Array(digest))
-      .slice(0, 16)
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
+    const ipHash = await computeClientIpHash(request, env);
 
     const cf = (request as any).cf || {};
     const country = String(cf.country || '').slice(0, 8);
@@ -228,6 +233,33 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
          uv = daily_visits.uv + excluded.uv`
     )
       .bind(day, isNewVisitor)
+      .run();
+
+    // Associate visit with subscriber via sid (localStorage / email link) or bound IP hash
+    const url = new URL(request.url);
+    const rawSid = (request.headers.get('x-agy-sid') || url.searchParams.get('sid') || '').trim().toLowerCase();
+    const validSid = /^[a-f0-9]{12,24}$/.test(rawSid) ? rawSid : '';
+
+    if (validSid) {
+      const sidRes = await env.DB.prepare(
+        `UPDATE subscribers
+         SET visit_count = visit_count + 1,
+             last_active_at = datetime('now'),
+             last_ip_hash = ?
+         WHERE unsub_token_hash LIKE ? || '%'`
+      )
+        .bind(ipHash, validSid)
+        .run();
+      if ((sidRes.meta?.changes || 0) > 0) return;
+    }
+
+    await env.DB.prepare(
+      `UPDATE subscribers
+       SET visit_count = visit_count + 1,
+           last_active_at = datetime('now')
+       WHERE last_ip_hash = ? AND status = 'active'`
+    )
+      .bind(ipHash)
       .run();
   } catch {
     // Fail silently so telemetry never blocks API responses

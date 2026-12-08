@@ -1,4 +1,5 @@
 import { Env, jsonResponse, sha256Hex } from './types';
+import { computeClientIpHash } from './resets';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -29,20 +30,29 @@ export async function handleSubscribe(request: Request, env: Env): Promise<Respo
 
   // Expiration: 24 hours
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+  const ipHash = await computeClientIpHash(request, env).catch(() => '');
 
   // Upsert subscriber
   await env.DB.prepare(
     `INSERT INTO subscribers (
-      email, locale, status, verify_token_hash, unsub_token_hash, verify_expires_at
-    ) VALUES (?, ?, 'pending', ?, ?, ?)
+      email, locale, status, verify_token_hash, unsub_token_hash, verify_expires_at, last_ip_hash
+    ) VALUES (?, ?, 'pending', ?, ?, ?, ?)
     ON CONFLICT(email) DO UPDATE SET
       locale = excluded.locale,
       verify_token_hash = excluded.verify_token_hash,
       verify_expires_at = excluded.verify_expires_at,
+      last_ip_hash = CASE WHEN excluded.last_ip_hash != '' THEN excluded.last_ip_hash ELSE subscribers.last_ip_hash END,
       status = CASE WHEN subscribers.status = 'active' THEN 'active' ELSE 'pending' END`
   )
-    .bind(email, locale, verifyTokenHash, unsubTokenHash, expiresAt)
+    .bind(email, locale, verifyTokenHash, unsubTokenHash, expiresAt, ipHash)
     .run();
+
+  const existingRow = await env.DB.prepare(
+    `SELECT unsub_token_hash FROM subscribers WHERE email = ? LIMIT 1`
+  )
+    .bind(email)
+    .first<{ unsub_token_hash: string }>();
+  const sid = (existingRow?.unsub_token_hash || unsubTokenHash).slice(0, 16);
 
   // Send double opt-in email if Resend is configured
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
@@ -125,6 +135,7 @@ export async function handleSubscribe(request: Request, env: Env): Promise<Respo
 
   return jsonResponse({
     success: true,
+    sid,
     message: locale === 'zh' ? '确认激活邮件已成功发送至您的邮箱。' : 'Verification link sent to your email.'
   });
 }
@@ -142,11 +153,11 @@ export async function handleVerify(request: Request, env: Env): Promise<Response
 
   // Find matching pending subscriber
   const subscriber = await env.DB.prepare(
-    `SELECT id, locale FROM subscribers 
+    `SELECT id, locale, unsub_token_hash FROM subscribers 
      WHERE verify_token_hash = ? AND verify_expires_at > ?`
   )
     .bind(tokenHash, nowIso)
-    .first<{ id: number; locale: string }>();
+    .first<{ id: number; locale: string; unsub_token_hash: string }>();
 
   if (!subscriber) {
     return new Response('Verification token has expired or is invalid. Please subscribe again.', {
@@ -155,16 +166,22 @@ export async function handleVerify(request: Request, env: Env): Promise<Response
     });
   }
 
-  // Activate subscriber
+  const ipHash = await computeClientIpHash(request, env).catch(() => '');
+
+  // Activate subscriber & bind IP hash
   await env.DB.prepare(
     `UPDATE subscribers 
-     SET status = 'active', verify_token_hash = NULL 
+     SET status = 'active',
+         verify_token_hash = NULL,
+         last_ip_hash = CASE WHEN ? != '' THEN ? ELSE last_ip_hash END,
+         last_active_at = datetime('now')
      WHERE id = ?`
   )
-    .bind(subscriber.id)
+    .bind(ipHash, ipHash, subscriber.id)
     .run();
 
-  const redirectPath = subscriber.locale === 'zh' ? '/zh/?subscribed=1' : '/?subscribed=1';
+  const sid = (subscriber.unsub_token_hash || '').slice(0, 16);
+  const redirectPath = subscriber.locale === 'zh' ? `/zh/?subscribed=1&sid=${sid}` : `/?subscribed=1&sid=${sid}`;
   return Response.redirect(new URL(redirectPath, url.origin).toString(), 302);
 }
 

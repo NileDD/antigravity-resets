@@ -158,11 +158,20 @@ export async function handleAdminGetSubscribers(request: Request, env: Env): Pro
   }>();
 
   const { results: subscribers } = await env.DB.prepare(
-    `SELECT id, email, locale, status, created_at
+    `SELECT id, email, locale, status, visit_count, last_active_at, substr(last_ip_hash, 1, 8) as visitor_id, created_at
      FROM subscribers
-     ORDER BY created_at DESC
+     ORDER BY visit_count DESC, created_at DESC
      LIMIT 200`
-  ).all<{ id: number; email: string; locale: string; status: string; created_at: string }>();
+  ).all<{
+    id: number;
+    email: string;
+    locale: string;
+    status: string;
+    visit_count: number;
+    last_active_at: string;
+    visitor_id: string;
+    created_at: string;
+  }>();
 
   return jsonResponse({ stats: counts, subscribers: subscribers || [] });
 }

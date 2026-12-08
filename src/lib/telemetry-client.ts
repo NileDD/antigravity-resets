@@ -94,7 +94,22 @@ let telemetryPromise: Promise<TelemetryResponse | null> | null = null;
 export function fetchTelemetry(): Promise<TelemetryResponse | null> {
   if (telemetryPromise) return telemetryPromise;
 
-  telemetryPromise = fetch('/api/resets?limit=100')
+  let sid = '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlSid = (params.get('sid') || '').trim().toLowerCase();
+    if (/^[a-f0-9]{12,24}$/.test(urlSid)) {
+      localStorage.setItem('agy_sid', urlSid);
+      sid = urlSid;
+    } else {
+      const saved = (localStorage.getItem('agy_sid') || '').trim().toLowerCase();
+      if (/^[a-f0-9]{12,24}$/.test(saved)) sid = saved;
+    }
+  } catch {}
+
+  telemetryPromise = fetch('/api/resets?limit=100', {
+    headers: sid ? { 'X-Agy-Sid': sid } : undefined
+  })
     .then((res) => (res.ok ? res.json() : null))
     .catch((err) => {
       console.warn('[Telemetry] API request failed:', err);

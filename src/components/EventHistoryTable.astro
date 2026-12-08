@@ -68,23 +68,31 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
     </div>
   </div>
 
-  <!-- OpenStatus Vertical Timeline (Desktop & Mobile Unified) -->
-  <div id="timeline-list" class="relative pl-6 sm:pl-8 space-y-6 before:absolute before:left-2 sm:before:left-2.5 before:top-2 before:bottom-2 before:w-[1px] before:bg-[var(--border-subtle)]">
-    {sortedEvents.map((evt) => {
+  <!-- Quote-Tweet Signal Cards Timeline -->
+  <div id="timeline-list" class="space-y-3.5">
+    {sortedEvents.map((evt, idx) => {
       const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
       const scopeInfo = formatScope(evt.scope, isZh);
+      const prevEvt = sortedEvents[idx + 1];
+      const gapDays = prevEvt
+        ? ((new Date(evt.reset_at).getTime() - new Date(prevEvt.reset_at).getTime()) / 86400000).toFixed(1)
+        : null;
+      const isLatest = idx === 0;
 
       return (
-        <div 
-          class="timeline-entry relative space-y-2 group" 
+        <article 
+          class={`timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5`}
           data-scope={evt.scope}
         >
-          <!-- Left Emerald Dot along the vertical rail -->
-          <div class="absolute -left-6 sm:-left-8 top-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-4 ring-[var(--bg-canvas)]"></div>
-
           <!-- Top Meta Row -->
-          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs sm:text-sm font-mono">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono">
             <div class="flex flex-wrap items-center gap-2">
+              {isLatest && (
+                <span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                  {isZh ? '最新确认' : 'LATEST'}
+                </span>
+              )}
+
               <!-- Local Time (Client converted) -->
               <span class="font-bold text-[var(--text-primary)] local-time-val" data-utc={evt.reset_at}>
                 {evt.reset_at.slice(0, 10)} {evt.reset_at.slice(11, 16)}
@@ -96,28 +104,35 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
               </span>
 
               <!-- Scope Badge -->
-              <span class={`inline-flex items-center px-2 py-0.5 rounded text-xs font-sans font-medium border ${scopeInfo.badgeClass}`}>
+              <span class={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}`}>
                 {isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
               </span>
+
+              {gapDays && Number(gapDays) > 0 && (
+                <span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                  {isZh ? `间隔 ${gapDays} 天` : `+${gapDays}d gap`}
+                </span>
+              )}
             </div>
 
-            <!-- Direct Proof Link -->
+            <!-- Prominent X Source Pill -->
             <a 
               href={evt.source_url} 
               target="_blank" 
               rel="noopener noreferrer" 
-              class="inline-flex items-center gap-1 text-cyan-600 dark:text-cyan-400 hover:underline font-mono text-xs sm:text-sm font-medium min-h-[36px] flex items-center"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
+              <span>𝕏</span>
               <span>{evt.source_author || '@_mohansolo'}</span>
-              <span>↗</span>
+              <span class="text-cyan-600 dark:text-cyan-400">↗</span>
             </a>
           </div>
 
-          <!-- Summary Body -->
-          <p class="text-sm sm:text-base text-[var(--text-secondary)] font-sans leading-relaxed">
-            {summary}
+          <!-- Highlighted Tweet Summary Body -->
+          <p class="text-sm sm:text-base font-medium text-[var(--text-primary)] font-sans leading-relaxed">
+            “{summary}”
           </p>
-        </div>
+        </article>
       );
     })}
   </div>
@@ -168,13 +183,24 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
     const countPro = document.getElementById('filter-count-pro');
     if (countPro) countPro.textContent = `(${proCount})`;
 
-    const html = sorted.map(evt => {
+    const html = sorted.map((evt, idx) => {
       const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
       const scopeInfo = formatScope(evt.scope, isZh);
       const localTime = formatLocalTime(evt.reset_at);
       const cleanUtc = evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '');
       const author = evt.source_author || '@_mohansolo';
       const safeUrl = evt.source_url.startsWith('https://') || evt.source_url.startsWith('http://') ? evt.source_url : '#';
+      const prevEvt = sorted[idx + 1];
+      const gapDaysNum = prevEvt
+        ? (new Date(evt.reset_at).getTime() - new Date(prevEvt.reset_at).getTime()) / 86400000
+        : 0;
+      const gapBadge = gapDaysNum > 0
+        ? `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">${isZh ? `间隔 ${gapDaysNum.toFixed(1)} 天` : `+${gapDaysNum.toFixed(1)}d gap`}</span>`
+        : '';
+      const isLatest = idx === 0;
+      const latestBadge = isLatest
+        ? `<span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${isZh ? '最新确认' : 'LATEST'}</span>`
+        : '';
 
       let displayStyle = '';
       if (activeFilter === 'global' && evt.scope !== 'global' && evt.scope !== 'all_tiers') {
@@ -184,38 +210,40 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
       }
 
       return `
-        <div 
-          class="timeline-entry relative space-y-2 group" 
+        <article 
+          class="timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5" 
           data-scope="${escapeHtml(evt.scope)}"
           style="${displayStyle}"
         >
-          <div class="absolute -left-6 sm:-left-8 top-1.5 w-2 h-2 rounded-full bg-emerald-500 ring-4 ring-[var(--bg-canvas)]"></div>
-          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-xs sm:text-sm font-mono">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono">
             <div class="flex flex-wrap items-center gap-2">
+              ${latestBadge}
               <span class="font-bold text-[var(--text-primary)] local-time-val" data-utc="${escapeHtml(evt.reset_at)}">
                 ${escapeHtml(localTime)}
               </span>
               <span class="text-[var(--text-muted)] text-xs">
                 (UTC ${escapeHtml(cleanUtc)})
               </span>
-              <span class="inline-flex items-center px-2 py-0.5 rounded text-xs font-sans font-medium border ${scopeInfo.badgeClass}">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}">
                 ${isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
               </span>
+              ${gapBadge}
             </div>
             <a 
               href="${escapeHtml(safeUrl)}" 
               target="_blank" 
               rel="noopener noreferrer" 
-              class="inline-flex items-center gap-1 text-cyan-600 dark:text-cyan-400 hover:underline font-mono text-xs sm:text-sm font-medium min-h-[36px] flex items-center"
+              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
+              <span>𝕏</span>
               <span>${escapeHtml(author)}</span>
-              <span>↗</span>
+              <span class="text-cyan-600 dark:text-cyan-400">↗</span>
             </a>
           </div>
-          <p class="text-sm sm:text-base text-[var(--text-secondary)] font-sans leading-relaxed">
-            ${escapeHtml(summary)}
+          <p class="text-sm sm:text-base font-medium text-[var(--text-primary)] font-sans leading-relaxed">
+            “${escapeHtml(summary)}”
           </p>
-        </div>
+        </article>
       `;
     }).join('');
 

@@ -8,36 +8,25 @@ interface Props {
 const { locale = 'en' } = Astro.props;
 const t = translations[locale];
 const isZh = locale === 'zh';
-
-const praiseList = isZh ? [
-  '配额 +1 ⚡',
-  '算力充能 ✨',
-  '限流退散 🚀',
-  '速率提升 📈',
-  '一键回满 🔋',
-  '算力常青 🌿'
-] : [
-  'Quota +1 ⚡',
-  'Cooldown -1s ✨',
-  'Limit Lifted 🚀',
-  'Rate Boosted 📈',
-  'Full Refill 🔋',
-  'Keep Building 🌿'
-];
 ---
 
 <div 
   id="wooden-fish" 
-  class="openstatus-card p-5 sm:p-6 h-full flex flex-col justify-between space-y-4"
+  class="openstatus-card relative overflow-hidden p-5 sm:p-6 h-full flex flex-col justify-between space-y-4 transition-all duration-300"
   data-locale={locale}
 >
+  <!-- Card-wide golden Buddha-light aura wash on tap -->
+  <div 
+    id="tap-card-aura" 
+    class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300" 
+    style="background: radial-gradient(circle at 24% 52%, rgba(245, 158, 11, 0.32), transparent 68%);"
+  ></div>
+
   <!-- Card Header -->
-  <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-    <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-cyan-600 dark:text-cyan-400 tracking-wide">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
-      </svg>
-      <span>{isZh ? '全球求重置祈愿' : 'Community Quota Pulse'}</span>
+  <div class="relative z-10 flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
+    <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-700 dark:text-amber-400 tracking-wide">
+      <span>☀️</span>
+      <span>{isZh ? '拜 Saint Varun 求重置' : 'Pray to Saint Varun'}</span>
     </div>
     
     <div id="tap-sync-status" class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
@@ -46,55 +35,65 @@ const praiseList = isZh ? [
     </div>
   </div>
 
-  <!-- Middle Interactive Section: Left 64px button + Right real counts -->
-  <div class="flex items-center gap-5 my-auto py-1 relative select-none">
-    <!-- Floating particle texts container -->
-    <div id="floating-praise-container" class="absolute inset-0 pointer-events-none overflow-visible"></div>
+  <!-- Middle Interactive Section: Saint Varun Tarot Card + 2 Clean Public Metrics -->
+  <div class="relative z-10 flex items-center justify-between gap-5 my-auto py-1 select-none">
+    <!-- Floating blessing texts container -->
+    <div id="floating-praise-container" class="absolute inset-0 pointer-events-none overflow-visible z-30"></div>
 
-    <!-- Minimalist Precision SVG Circular Button (64x64px) -->
-    <button 
-      id="btn-strike-fish"
-      type="button"
-      class="shrink-0 w-16 h-16 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] active:scale-90 border border-[var(--border-subtle)] flex flex-col items-center justify-center transition-all cursor-pointer shadow-sm focus:outline-none focus:ring-1 focus:ring-cyan-500"
-      aria-label={t.woodenFish.strikeButton}
-      title={isZh ? '敲击求重置' : 'Tap to strike'}
-    >
-      <svg class="w-7 h-7 text-cyan-600 dark:text-cyan-400" viewBox="0 0 48 48" fill="none">
-        <circle cx="24" cy="24" r="18" stroke="currentColor" stroke-width="2.5" stroke-dasharray="3 3" class="opacity-50" />
-        <path d="M18 24C18 20.6863 20.6863 18 24 18C27.3137 18 30 20.6863 30 24C30 27.3137 27.3137 30 24 30C20.6863 30 18 27.3137 18 24Z" fill="currentColor" fill-opacity="0.25" stroke="currentColor" stroke-width="2" />
-        <circle cx="24" cy="24" r="2.5" fill="#10B981" />
-      </svg>
-    </button>
+    <!-- Interactive Saint Varun Card Button -->
+    <div class="relative flex items-center justify-center shrink-0">
+      <!-- Rotating Buddha-light Rays -->
+      <div class="divine-rays absolute -inset-10 rounded-full opacity-20 transition-opacity duration-300 pointer-events-none"></div>
+      <!-- Expanding Golden Burst Container -->
+      <div id="tap-burst-container" class="absolute inset-0 pointer-events-none"></div>
 
-    <!-- Real D1 Counts (Starts with '—', NEVER fake numbers!) -->
-    <div class="grid grid-cols-3 gap-2 flex-1">
-      <div class="space-y-0.5">
-        <div class="text-xs text-[var(--text-muted)] truncate">{isZh ? '全球累计' : 'Global'}</div>
-        <div class="font-mono-telemetry text-lg sm:text-xl font-bold text-[var(--text-primary)]">
-          <span id="tap-stat-total">—</span>
+      <button 
+        id="btn-strike-fish"
+        type="button"
+        class="group relative z-10 w-[92px] sm:w-[100px] aspect-[2/3] rounded-xl p-[2px] bg-gradient-to-b from-amber-400 via-yellow-300 to-amber-600 shadow-[0_6px_22px_rgba(245,158,11,0.30)] hover:shadow-[0_8px_32px_rgba(245,158,11,0.60)] hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400"
+        aria-label={t.woodenFish.strikeButton}
+        title={isZh ? '点击 Saint Varun 祈愿降额度' : 'Tap Saint Varun to pray for a reset'}
+      >
+        <img 
+          src="/saint-varun.jpg" 
+          alt="Saint Varun - Giver of Quota, Resetter of Limits" 
+          class="w-full h-full object-cover rounded-[10px]"
+          loading="eager"
+        />
+        <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-stone-950 shadow-md whitespace-nowrap group-hover:bg-amber-400 transition-colors">
+          {isZh ? '点我降额度' : 'Pray +1'}
+        </span>
+      </button>
+    </div>
+
+    <!-- Clean 2 Public D1 Counts (No personal count) -->
+    <div class="flex-1 flex flex-col justify-center space-y-4">
+      <div class="grid grid-cols-2 gap-4">
+        <div class="space-y-1">
+          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{isZh ? '全球累计祈愿' : 'Global Prayers'}</div>
+          <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
+            <span id="tap-stat-total">—</span>
+          </div>
+        </div>
+
+        <div class="space-y-1">
+          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{isZh ? '近 1 小时' : 'Past Hour'}</div>
+          <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400">
+            <span id="tap-stat-hour">—</span>
+          </div>
         </div>
       </div>
 
-      <div class="space-y-0.5">
-        <div class="text-xs text-[var(--text-muted)] truncate">{isZh ? '近1小时' : 'Past Hour'}</div>
-        <div class="font-mono-telemetry text-lg sm:text-xl font-bold text-cyan-600 dark:text-cyan-400">
-          <span id="tap-stat-hour">—</span>
-        </div>
-      </div>
-
-      <div class="space-y-0.5">
-        <div class="text-xs text-[var(--text-muted)] truncate">{isZh ? '今日个人' : 'Today'}</div>
-        <div class="font-mono-telemetry text-lg sm:text-xl font-bold text-emerald-600 dark:text-emerald-400">
-          <span id="tap-stat-today">0</span>
-        </div>
-      </div>
+      <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+        {isZh ? '点击左侧 Saint Varun 圣像，佛光普照全卡祈愿重置 ⚡' : 'Tap Saint Varun to radiate quota blessings & pray for a reset ⚡'}
+      </p>
     </div>
   </div>
 
   <!-- Bottom single line: Rate limit note & notice -->
-  <div class="pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex items-center justify-between">
+  <div class="relative z-10 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex items-center justify-between">
     <div id="tap-default-note" class="truncate">
-      {isZh ? '支持连续敲击 · 乐观实时同步 (上限20次/分)' : 'Rapid taps supported · Real-time sync (20/min cap)'}
+      {isZh ? '支持连点祈愿 · 实时同步全网数据 (上限20次/分)' : 'Rapid prayers supported · Real-time global sync (20/min cap)'}
     </div>
     <div id="tap-notice-box" class="hidden text-amber-600 dark:text-amber-400 font-medium">
       {isZh ? '冷却中，请稍后再试' : 'Cooldown active'}
@@ -106,36 +105,42 @@ const praiseList = isZh ? [
 <script>
   import { fetchTapStats } from '../lib/telemetry-client';
 
-  const praiseListZh = ['配额 +1 ⚡', '算力充能 ✨', '限流退散 🚀', '速率提升 📈', '一键回满 🔋', '算力常青 🌿'];
-  const praiseListEn = ['Quota +1 ⚡', 'Cooldown -1s ✨', 'Limit Lifted 🚀', 'Rate Boosted 📈', 'Full Refill 🔋', 'Keep Building 🌿'];
+  const praiseListZh = [
+    '佛光普照 · 配额 +1 ☀️',
+    'Saint Varun 显灵 🙏',
+    '大慈大悲降额度 ⚡',
+    '限流退散 ✨',
+    '算力回满 🔋'
+  ];
+  const praiseListEn = [
+    'Quota Blessed +1 ☀️',
+    'Saint Varun Hears You 🙏',
+    'Resetter of Limits ⚡',
+    'Limit Lifted ✨',
+    'Full Refill 🔋'
+  ];
 
   function initTapModule() {
     const rootEl = document.getElementById('wooden-fish');
     const btn = document.getElementById('btn-strike-fish');
     const totalEl = document.getElementById('tap-stat-total');
     const hourEl = document.getElementById('tap-stat-hour');
-    const todayEl = document.getElementById('tap-stat-today');
     const noticeBox = document.getElementById('tap-notice-box');
     const defaultNote = document.getElementById('tap-default-note');
     const container = document.getElementById('floating-praise-container');
+    const cardAura = document.getElementById('tap-card-aura');
+    const burstContainer = document.getElementById('tap-burst-container');
 
-    if (!rootEl || !btn || !totalEl || !hourEl || !todayEl) return;
+    if (!rootEl || !btn || !totalEl || !hourEl) return;
 
     const isZh = (rootEl.getAttribute('data-locale') || 'en') === 'zh';
     const praiseList = isZh ? praiseListZh : praiseListEn;
 
     let localTotal = 0;
     let localHour = 0;
-    let localToday = 0;
     let pendingTaps = 0;
     let flushTimeout: any = null;
-
-    // Load today's count from localStorage
-    try {
-      const todayKey = `agy-taps-${new Date().toISOString().slice(0, 10)}`;
-      localToday = parseInt(localStorage.getItem(todayKey) || '0', 10);
-      todayEl.textContent = String(localToday);
-    } catch (e) {}
+    let auraTimer: any = null;
 
     // Fetch real initial stats from D1 API via shared client
     fetchTapStats().then((data) => {
@@ -150,25 +155,42 @@ const praiseList = isZh ? [
       }
     });
 
-    function showFloatingPraise(e: MouseEvent) {
-      if (!container) return;
-      const floatEl = document.createElement('div');
-      const text = praiseList[Math.floor(Math.random() * praiseList.length)];
-      floatEl.textContent = text;
-      floatEl.className = 'absolute font-mono text-sm font-bold text-cyan-600 dark:text-cyan-400 pointer-events-none select-none animate-float-particle z-30 drop-shadow';
+    function triggerBuddhaLight(e: MouseEvent) {
+      // 1. Card-wide golden aura + rotating rays
+      rootEl.classList.add('is-blessed');
+      if (cardAura) cardAura.style.opacity = '1';
+      clearTimeout(auraTimer);
+      auraTimer = setTimeout(() => {
+        if (cardAura) cardAura.style.opacity = '0';
+        rootEl.classList.remove('is-blessed');
+      }, 750);
 
-      const rect = btn.getBoundingClientRect();
-      const parentRect = container.getBoundingClientRect();
-      const offsetX = e.clientX ? e.clientX - parentRect.left : rect.left - parentRect.left + 32;
-      const offsetY = e.clientY ? e.clientY - parentRect.top : rect.top - parentRect.top + 16;
+      // 2. Expanding golden burst ring
+      if (burstContainer) {
+        const ring = document.createElement('div');
+        ring.className = 'animate-divine-burst absolute inset-0 rounded-xl border-2 border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.8)]';
+        burstContainer.appendChild(ring);
+        setTimeout(() => ring.remove(), 680);
+      }
 
-      floatEl.style.left = `${Math.max(10, Math.min(parentRect.width - 90, offsetX - 20))}px`;
-      floatEl.style.top = `${Math.max(0, offsetY - 25)}px`;
+      // 3. Floating blessing text
+      if (container) {
+        const floatEl = document.createElement('div');
+        const text = praiseList[Math.floor(Math.random() * praiseList.length)];
+        floatEl.textContent = text;
+        floatEl.className = 'absolute text-xs sm:text-sm font-bold text-amber-600 dark:text-amber-300 pointer-events-none select-none animate-float-particle z-30 drop-shadow-sm whitespace-nowrap';
 
-      container.appendChild(floatEl);
-      setTimeout(() => {
-        floatEl.remove();
-      }, 650);
+        const rect = btn.getBoundingClientRect();
+        const parentRect = container.getBoundingClientRect();
+        const offsetX = e.clientX ? e.clientX - parentRect.left : rect.left - parentRect.left + 20;
+        const offsetY = e.clientY ? e.clientY - parentRect.top : rect.top - parentRect.top + 10;
+
+        floatEl.style.left = `${Math.max(8, Math.min(parentRect.width - 150, offsetX - 30))}px`;
+        floatEl.style.top = `${Math.max(0, offsetY - 24)}px`;
+
+        container.appendChild(floatEl);
+        setTimeout(() => floatEl.remove(), 750);
+      }
     }
 
     function flushPendingTaps() {
@@ -209,19 +231,12 @@ const praiseList = isZh ? [
     btn.addEventListener('click', (e) => {
       localTotal++;
       localHour++;
-      localToday++;
       pendingTaps++;
 
       totalEl.textContent = Number(localTotal).toLocaleString();
       hourEl.textContent = Number(localHour).toLocaleString();
-      todayEl.textContent = String(localToday);
 
-      try {
-        const todayKey = `agy-taps-${new Date().toISOString().slice(0, 10)}`;
-        localStorage.setItem(todayKey, String(localToday));
-      } catch (err) {}
-
-      showFloatingPraise(e);
+      triggerBuddhaLight(e);
 
       clearTimeout(flushTimeout);
       flushTimeout = setTimeout(flushPendingTaps, 500);

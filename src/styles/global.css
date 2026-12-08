@@ -135,7 +135,38 @@ body {
 }
 
 .animate-float-particle {
-  animation: float-particle 0.65s ease-out forwards;
+  animation: float-particle 0.75s ease-out forwards;
+}
+
+/* Saint Varun golden Buddha-light effects */
+@keyframes divine-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes divine-burst {
+  0% { transform: scale(0.82); opacity: 0.95; }
+  55% { transform: scale(1.18); opacity: 0.75; }
+  100% { transform: scale(1.45); opacity: 0; }
+}
+
+.divine-rays {
+  background: repeating-conic-gradient(
+    from 0deg,
+    rgba(245, 158, 11, 0.36) 0deg 12deg,
+    transparent 12deg 28deg
+  );
+  mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0) 74%);
+  -webkit-mask-image: radial-gradient(circle, rgba(0, 0, 0, 1) 25%, rgba(0, 0, 0, 0) 74%);
+}
+
+.is-blessed .divine-rays {
+  opacity: 0.95 !important;
+  animation: divine-spin 6s linear infinite;
+}
+
+.animate-divine-burst {
+  animation: divine-burst 0.65s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 /* Custom dark/light scrollbar */

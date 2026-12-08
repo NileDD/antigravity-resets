@@ -16,6 +16,10 @@ export interface IngestEnv {
   X_API_SECRET?: string;
   X_ACCESS_TOKEN?: string;
   X_ACCESS_SECRET?: string;
+  X_CLIENT_ID?: string;
+  X_CLIENT_SECRET?: string;
+  X_OAUTH2_ACCESS_TOKEN?: string;
+  X_OAUTH2_REFRESH_TOKEN?: string;
 }
 
 export type ResetStatus = 'published' | 'pending' | 'rejected';

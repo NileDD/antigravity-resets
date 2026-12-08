@@ -61,23 +61,81 @@ async function generateOAuthHeader(
   return `OAuth ${headerPairs.join(', ')}`;
 }
 
+async function getKvValue(db: D1Database, key: string): Promise<string | null> {
+  try {
+    const row = await db.prepare('SELECT value FROM system_kv WHERE key = ? LIMIT 1').bind(key).first<{ value: string }>();
+    return row?.value || null;
+  } catch {
+    return null;
+  }
+}
+
+async function setKvValue(db: D1Database, key: string, value: string): Promise<void> {
+  try {
+    await db
+      .prepare(
+        `INSERT INTO system_kv (key, value, updated_at) VALUES (?, ?, datetime('now'))
+         ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')`
+      )
+      .bind(key, value)
+      .run();
+  } catch {
+    // Ignore KV write failure
+  }
+}
+
+async function refreshOAuth2Token(
+  env: IngestEnv,
+  refreshToken: string
+): Promise<{ access_token: string; refresh_token?: string } | null> {
+  if (!env.X_CLIENT_ID) return null;
+
+  const body = new URLSearchParams({
+    grant_type: 'refresh_token',
+    refresh_token: refreshToken,
+    client_id: env.X_CLIENT_ID
+  });
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/x-www-form-urlencoded'
+  };
+  if (env.X_CLIENT_SECRET) {
+    headers['Authorization'] = `Basic ${btoa(`${env.X_CLIENT_ID}:${env.X_CLIENT_SECRET}`)}`;
+  }
+
+  try {
+    const resp = await fetch('https://api.x.com/2/oauth2/token', {
+      method: 'POST',
+      headers,
+      body: body.toString()
+    });
+    if (!resp.ok) return null;
+    const data = (await resp.json()) as any;
+    if (data?.access_token) {
+      await setKvValue(env.DB, 'x_oauth2_access_token', data.access_token);
+      if (data.refresh_token) {
+        await setKvValue(env.DB, 'x_oauth2_refresh_token', data.refresh_token);
+      }
+      return {
+        access_token: data.access_token,
+        refresh_token: data.refresh_token
+      };
+    }
+  } catch {
+    // Ignore refresh failure
+  }
+  return null;
+}
+
 /**
- * Post tweet via X API v2 Free (POST https://api.twitter.com/2/tweets)
+ * Post tweet via X API v2 Free (POST https://api.x.com/2/tweets)
+ * Supports OAuth 2.0 Bearer (with D1 refresh token rotation) and OAuth 1.0a.
  */
 export async function postTweetToX(
   env: IngestEnv,
   reset: ResetRecord
 ): Promise<boolean> {
-  if (
-    !env.X_API_KEY ||
-    !env.X_API_SECRET ||
-    !env.X_ACCESS_TOKEN ||
-    !env.X_ACCESS_SECRET
-  ) {
-    return false;
-  }
-
-  const endpoint = 'https://api.twitter.com/2/tweets';
+  const endpoint = 'https://api.x.com/2/tweets';
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
 
   const isPlanned = reset.event_kind === 'planned';
@@ -94,6 +152,55 @@ export async function postTweetToX(
     ``,
     `#Antigravity #GoogleAntigravity #QuotaReset`
   ].join('\n');
+
+  // 1. Prefer OAuth 2.0 User Context (with automatic refresh token rotation)
+  if (env.X_OAUTH2_ACCESS_TOKEN || env.X_OAUTH2_REFRESH_TOKEN) {
+    let accessToken = (await getKvValue(env.DB, 'x_oauth2_access_token')) || env.X_OAUTH2_ACCESS_TOKEN || '';
+    const refreshToken = (await getKvValue(env.DB, 'x_oauth2_refresh_token')) || env.X_OAUTH2_REFRESH_TOKEN || '';
+
+    try {
+      if (accessToken) {
+        const resp = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${accessToken}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({ text: tweetText })
+        });
+        if (resp.ok) return true;
+        if (resp.status !== 401) return false;
+      }
+
+      if (refreshToken && env.X_CLIENT_ID) {
+        const refreshed = await refreshOAuth2Token(env, refreshToken);
+        if (refreshed?.access_token) {
+          const retryResp = await fetch(endpoint, {
+            method: 'POST',
+            headers: {
+              Authorization: `Bearer ${refreshed.access_token}`,
+              'Content-Type': 'application/json'
+            },
+            body: JSON.stringify({ text: tweetText })
+          });
+          return retryResp.ok;
+        }
+      }
+    } catch {
+      return false;
+    }
+    return false;
+  }
+
+  // 2. Fallback to OAuth 1.0a
+  if (
+    !env.X_API_KEY ||
+    !env.X_API_SECRET ||
+    !env.X_ACCESS_TOKEN ||
+    !env.X_ACCESS_SECRET
+  ) {
+    return false;
+  }
 
   try {
     const authHeader = await generateOAuthHeader(

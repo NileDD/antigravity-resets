@@ -107,7 +107,11 @@ export async function getIngestHealthStatus(env: IngestEnv): Promise<IngestHealt
     channels: {
       resendConfigured: Boolean(env.RESEND_API_KEY),
       telegramConfigured: Boolean(env.TG_BOT_TOKEN && env.TG_CHANNEL_ID),
-      xConfigured: Boolean(env.X_API_KEY && env.X_ACCESS_TOKEN),
+      xConfigured: Boolean(
+        (env.X_API_KEY && env.X_ACCESS_TOKEN) ||
+        env.X_OAUTH2_ACCESS_TOKEN ||
+        env.X_OAUTH2_REFRESH_TOKEN
+      ),
       adminAlertEmailConfigured: Boolean(env.ADMIN_ALERT_EMAIL),
       workersAiConfigured: Boolean(env.AI)
     },

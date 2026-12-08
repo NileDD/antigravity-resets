@@ -128,3 +128,48 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
     heatmap
   });
 }
+
+/**
+ * Privacy-safe daily PV/UV tracker (salted SHA-256 IP hash, zero plaintext IP storage)
+ */
+export async function recordPageVisit(request: Request, env: Env): Promise<void> {
+  try {
+    const ua = (request.headers.get('user-agent') || '').toLowerCase();
+    if (!ua || /bot|crawler|spider|curl|wget|headless|pingdom|uptime/i.test(ua)) {
+      return;
+    }
+
+    const day = new Date().toISOString().slice(0, 10);
+    const clientIp =
+      request.headers.get('cf-connecting-ip') ||
+      request.headers.get('x-forwarded-for') ||
+      '0.0.0.0';
+
+    const salt = env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : 'agy-visit-salt';
+    const data = new TextEncoder().encode(`${day}:${clientIp}:${salt}`);
+    const digest = await crypto.subtle.digest('SHA-256', data);
+    const ipHash = Array.from(new Uint8Array(digest))
+      .slice(0, 16)
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+
+    const uniqueRes = await env.DB.prepare(
+      `INSERT OR IGNORE INTO daily_visit_uniques (day, ip_hash) VALUES (?, ?)`
+    )
+      .bind(day, ipHash)
+      .run();
+
+    const isNewVisitor = (uniqueRes.meta?.changes || 0) > 0 ? 1 : 0;
+
+    await env.DB.prepare(
+      `INSERT INTO daily_visits (day, pv, uv) VALUES (?, 1, ?)
+       ON CONFLICT(day) DO UPDATE SET
+         pv = daily_visits.pv + 1,
+         uv = daily_visits.uv + excluded.uv`
+    )
+      .bind(day, isNewVisitor)
+      .run();
+  } catch {
+    // Fail silently so telemetry never blocks API responses
+  }
+}

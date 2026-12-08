@@ -215,17 +215,47 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
   ).first<{ count: number }>();
 
   const now = new Date();
+  const todayStr = now.toISOString().slice(0, 10);
   const hourBucket = `hour:${now.toISOString().slice(0, 13)}`;
   const tapHourRow = await env.DB.prepare(
     `SELECT count FROM tap_stats WHERE bucket = ?`
   ).bind(hourBucket).first<{ count: number }>();
+
+  let todayPv = 0;
+  let todayUv = 0;
+  let totalPv = 0;
+  let recentVisits: Array<{ day: string; pv: number; uv: number }> = [];
+
+  try {
+    const todayVisitRow = await env.DB.prepare(
+      `SELECT pv, uv FROM daily_visits WHERE day = ?`
+    ).bind(todayStr).first<{ pv: number; uv: number }>();
+    todayPv = Number(todayVisitRow?.pv || 0);
+    todayUv = Number(todayVisitRow?.uv || 0);
+
+    const totalVisitRow = await env.DB.prepare(
+      `SELECT SUM(pv) as total_pv FROM daily_visits`
+    ).first<{ total_pv: number | null }>();
+    totalPv = Number(totalVisitRow?.total_pv || 0);
+
+    const { results: visitRows } = await env.DB.prepare(
+      `SELECT day, pv, uv FROM daily_visits ORDER BY day DESC LIMIT 7`
+    ).all<{ day: string; pv: number; uv: number }>();
+    recentVisits = visitRows || [];
+  } catch {
+    // Graceful fallback if table is not yet populated
+  }
 
   return jsonResponse({
     activeSubscribers: Number(subCounts?.active || 0),
     pendingSubscribers: Number(subCounts?.pending || 0),
     publishedResets: Number(resetCount?.cnt || 0),
     totalTaps: Number(tapTotalRow?.count || 0),
-    lastHourTaps: Number(tapHourRow?.count || 0)
+    lastHourTaps: Number(tapHourRow?.count || 0),
+    todayPv,
+    todayUv,
+    totalPv,
+    recentVisits
   });
 }
 

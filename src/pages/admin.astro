@@ -69,27 +69,37 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     <!-- Authenticated Dashboard -->
     <div id="dashboard-container" class="hidden space-y-6">
       <!-- Top KPI Cards -->
-      <div class="grid grid-cols-2 sm:grid-cols-5 gap-3">
+      <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+        <div class="openstatus-card p-4 space-y-1">
+          <div class="text-xs text-[var(--text-muted)]">今日访客 (UV / PV)</div>
+          <div id="ov-visits" class="text-xl sm:text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400">—</div>
+        </div>
         <div class="openstatus-card p-4 space-y-1">
           <div class="text-xs text-[var(--text-muted)]">活跃订阅用户</div>
-          <div id="ov-active-subs" class="text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">—</div>
+          <div id="ov-active-subs" class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">—</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
           <div class="text-xs text-[var(--text-muted)]">待确认邮件</div>
-          <div id="ov-pending-subs" class="text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400">—</div>
+          <div id="ov-pending-subs" class="text-xl sm:text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400">—</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
           <div class="text-xs text-[var(--text-muted)]">圣像祈愿 (近1h)</div>
-          <div id="ov-taps" class="text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400">—</div>
+          <div id="ov-taps" class="text-xl sm:text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400">—</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
           <div class="text-xs text-[var(--text-muted)]">已发布重置</div>
-          <div id="ov-resets" class="text-2xl font-extrabold font-mono text-[var(--text-primary)]">—</div>
+          <div id="ov-resets" class="text-xl sm:text-2xl font-extrabold font-mono text-[var(--text-primary)]">—</div>
         </div>
-        <div class="openstatus-card p-4 space-y-1 col-span-2 sm:col-span-1">
-          <div class="text-xs text-[var(--text-muted)]">Awesome PR 已合并</div>
-          <div id="ov-prs" class="text-2xl font-extrabold font-mono text-purple-600 dark:text-purple-400">—</div>
+        <div class="openstatus-card p-4 space-y-1">
+          <div class="text-xs text-[var(--text-muted)]">Awesome PR 合并</div>
+          <div id="ov-prs" class="text-xl sm:text-2xl font-extrabold font-mono text-purple-600 dark:text-purple-400">—</div>
         </div>
+      </div>
+
+      <!-- Recent 7 Days Traffic Strip -->
+      <div id="ov-traffic-strip" class="hidden openstatus-card px-4 py-3 flex flex-wrap items-center gap-3 text-xs font-mono">
+        <span class="text-[var(--text-muted)] font-semibold">近 7 天访问 (UV/PV)：</span>
+        <div id="ov-traffic-days" class="flex flex-wrap items-center gap-2"></div>
       </div>
 
       <!-- Tabs Navigation -->
@@ -554,14 +564,28 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         // Overview KPIs
         apiFetch('/api/admin/overview').then(r => r.ok ? r.json() : null).then((ov: any) => {
           if (!ov) return;
+          const elVisits = document.getElementById('ov-visits');
           const elSub = document.getElementById('ov-active-subs');
           const elPend = document.getElementById('ov-pending-subs');
           const elTaps = document.getElementById('ov-taps');
           const elResets = document.getElementById('ov-resets');
+          if (elVisits) elVisits.textContent = `${ov.todayUv ?? 0} / ${ov.todayPv ?? 0}`;
           if (elSub) elSub.textContent = String(ov.activeSubscribers ?? 0);
           if (elPend) elPend.textContent = String(ov.pendingSubscribers ?? 0);
           if (elTaps) elTaps.textContent = `${ov.totalTaps ?? 0} (${ov.lastHourTaps ?? 0})`;
           if (elResets) elResets.textContent = String(ov.publishedResets ?? 0);
+
+          const strip = document.getElementById('ov-traffic-strip');
+          const daysEl = document.getElementById('ov-traffic-days');
+          const recent = ov.recentVisits || [];
+          if (strip && daysEl && recent.length > 0) {
+            strip.classList.remove('hidden');
+            daysEl.innerHTML = recent.map((d: any) => `
+              <span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
+                ${escapeHtml(d.day.slice(5))}: <strong>${d.uv}</strong>/${d.pv}
+              </span>
+            `).join('');
+          }
         });
 
         // Subscribers

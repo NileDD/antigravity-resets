@@ -1,5 +1,5 @@
 import { Env, jsonResponse } from './types';
-import { handleGetResets } from './resets';
+import { handleGetResets, recordPageVisit } from './resets';
 import { handleGetTap, handlePostTap } from './tap';
 import { handleSubscribe, handleVerify, handleUnsubscribe } from './subscribe';
 import { handleTelegramWebhook } from './telegram';
@@ -61,6 +61,7 @@ export default {
 
         // Resets public endpoint
         if (pathname === '/api/resets' && request.method === 'GET') {
+          ctx.waitUntil(recordPageVisit(request, env));
           return await handleGetResets(request, env);
         }
 

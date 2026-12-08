@@ -131,9 +131,9 @@ const structuredData = [
   </head>
 
   <body class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400">
-    <!-- Header (Strictly max-w-[920px] aligned) -->
+    <!-- Header (Aligned to max-w-[1020px]) -->
     <header class="sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
-      <div class="max-w-[920px] mx-auto px-4 sm:px-6 h-14 flex items-center justify-between gap-3">
+      <div class="max-w-[1020px] mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
         <!-- Left: Logo + Title + Capsule -->
         <a href={isZh ? '/zh/' : '/'} class="flex items-center gap-2.5 group focus:outline-none focus:ring-1 focus:ring-zinc-400 rounded-lg py-1 min-h-[44px]">
           <div class="relative w-6 h-6 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 flex items-center justify-center">
@@ -200,14 +200,14 @@ const structuredData = [
       </div>
     </header>
 
-    <!-- Main Content Slot (Strictly max-w-[980px] aligned) -->
-    <main class="flex-grow w-full max-w-[980px] mx-auto px-4 sm:px-6 py-6 sm:py-10 space-y-8 sm:space-y-12">
+    <!-- Main Content Slot (Open max-w-[1020px] with generous breathing room) -->
+    <main class="flex-grow w-full max-w-[1020px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10 sm:space-y-14">
       <slot />
     </main>
 
-    <!-- Footer (Strictly max-w-[980px] aligned, zero /admin links) -->
+    <!-- Footer (Aligned to max-w-[1020px], zero /admin links) -->
     <footer class="mt-auto w-full border-t border-[var(--border-subtle)] text-xs sm:text-sm text-[var(--text-secondary)] py-8">
-      <div class="max-w-[980px] mx-auto px-4 sm:px-6 space-y-4">
+      <div class="max-w-[1020px] mx-auto px-4 sm:px-6 space-y-4">
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>

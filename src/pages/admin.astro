@@ -133,7 +133,13 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <div id="subs-breakdown" class="text-xs sm:text-sm text-[var(--text-secondary)] font-mono">
             加载中...
           </div>
-          <div class="flex items-center gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2 text-xs">
+            <input
+              type="text"
+              id="subs-search-input"
+              placeholder="搜索邮箱关键词..."
+              class="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-none focus:border-cyan-500"
+            />
             <select id="subs-filter-status" class="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)]">
               <option value="all">全部状态</option>
               <option value="active">已激活 (active)</option>
@@ -151,7 +157,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 <th class="px-4 py-3">订阅邮箱</th>
                 <th class="px-4 py-3">语言</th>
                 <th class="px-4 py-3">状态</th>
-                <th class="px-4 py-3">创建时间 (UTC)</th>
+                <th class="px-4 py-3">订阅时间 (香港 HKT)</th>
               </tr>
             </thead>
             <tbody id="subs-table-body" class="divide-y divide-[var(--border-subtle)]"></tbody>
@@ -174,7 +180,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 <th class="px-4 py-3">地区</th>
                 <th class="px-4 py-3">设备</th>
                 <th class="px-4 py-3">来源</th>
-                <th class="px-4 py-3">最近访问 (UTC)</th>
+                <th class="px-4 py-3">最近访问 (香港 HKT)</th>
               </tr>
             </thead>
             <tbody id="visitors-table-body" class="divide-y divide-[var(--border-subtle)] font-mono"></tbody>
@@ -305,7 +311,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           <table class="w-full text-left text-xs font-mono">
             <thead class="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
               <tr>
-                <th class="px-4 py-3">时间 (UTC)</th>
+                <th class="px-4 py-3">时间 (香港 HKT)</th>
                 <th class="px-4 py-3">来源</th>
                 <th class="px-4 py-3">状态</th>
                 <th class="px-4 py-3">详情</th>
@@ -396,6 +402,27 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       .replace(/"/g, '&quot;');
   }
 
+  function formatHKT(raw: any): string {
+    const str = String(raw ?? '').trim();
+    if (!str) return '—';
+    // SQLite datetime('now') produces 'YYYY-MM-DD HH:MM:SS' in UTC
+    const normalized = /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(str)
+      ? str.replace(' ', 'T') + 'Z'
+      : str;
+    const d = new Date(normalized);
+    if (isNaN(d.getTime())) return str;
+    return d.toLocaleString('zh-HK', {
+      timeZone: 'Asia/Hong_Kong',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+      hour12: false
+    }).replace(/\//g, '-');
+  }
+
   function initAdminConsole() {
     const loginContainer = document.getElementById('login-container');
     const dashboardContainer = document.getElementById('dashboard-container');
@@ -444,9 +471,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     function renderSubscribers() {
       const filterVal = (document.getElementById('subs-filter-status') as HTMLSelectElement | null)?.value || 'all';
+      const searchVal = ((document.getElementById('subs-search-input') as HTMLInputElement | null)?.value || '').trim().toLowerCase();
       const tbody = document.getElementById('subs-table-body');
       if (!tbody) return;
-      const filtered = filterVal === 'all' ? allSubscribers : allSubscribers.filter(s => s.status === filterVal);
+      const filtered = allSubscribers.filter(s => {
+        if (filterVal !== 'all' && s.status !== filterVal) return false;
+        if (searchVal && !String(s.email || '').toLowerCase().includes(searchVal)) return false;
+        return true;
+      });
       if (filtered.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无匹配的订阅记录</td></tr>';
         return;
@@ -463,7 +495,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             <td class="px-4 py-3 font-mono font-medium text-[var(--text-primary)]">${escapeHtml(s.email)}</td>
             <td class="px-4 py-3 font-mono">${s.locale === 'zh' ? '🇨🇳 中文' : '🇺🇸 EN'}</td>
             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-mono border ${badgeCls}">${escapeHtml(s.status)}</span></td>
-            <td class="px-4 py-3 font-mono text-[var(--text-muted)]">${escapeHtml(s.created_at)}</td>
+            <td class="px-4 py-3 font-mono text-[var(--text-muted)]">${escapeHtml(formatHKT(s.created_at))}</td>
           </tr>
         `;
       }).join('');
@@ -630,7 +662,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(loc)}</td>
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(v.device || '—')}</td>
                       <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.referer || 'direct')}</td>
-                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.last_seen_at || v.day)}</td>
+                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(formatHKT(v.last_seen_at || v.day))}</td>
                     </tr>
                   `;
                 }).join('');
@@ -665,7 +697,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 <div class="openstatus-card p-4 border-l-4 border-l-amber-500 space-y-2 text-xs sm:text-sm">
                   <div class="flex items-center justify-between">
                     <span class="font-bold text-amber-600 dark:text-amber-400">[待审核] ${escapeHtml(item.scope)}</span>
-                    <span class="font-mono text-[var(--text-muted)]">${escapeHtml(item.reset_at)}</span>
+                    <span class="font-mono text-[var(--text-muted)]">${escapeHtml(formatHKT(item.reset_at))}</span>
                   </div>
                   <p class="text-[var(--text-primary)]">${escapeHtml(item.summary_zh || item.summary_en)}</p>
                   <div class="flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
@@ -688,7 +720,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               <div class="openstatus-card p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
                 <div class="space-y-1 min-w-0">
                   <div class="flex flex-wrap items-center gap-2 font-mono">
-                    <span class="font-bold text-[var(--text-primary)]">${escapeHtml(item.reset_at)}</span>
+                    <span class="font-bold text-[var(--text-primary)]">${escapeHtml(formatHKT(item.reset_at))}</span>
                     <span class="px-2 py-0.5 rounded bg-[var(--bg-subtle)] text-xs">${escapeHtml(item.scope)}</span>
                     <span class="px-2 py-0.5 rounded text-xs font-bold ${isPlanned ? 'bg-amber-500/15 text-amber-700 dark:text-amber-300' : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'}">${isPlanned ? 'PLANNED 预告' : 'CONFIRMED'}</span>
                   </div>
@@ -738,8 +770,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           const hGrid = document.getElementById('ingest-health-grid');
           if (hGrid && h) {
             const cards = [
-              { label: 'antigravityreset.org', ok: h.sources?.org?.lastStatus === 'ok', sub: h.sources?.org?.lastSuccessAt || '—' },
-              { label: 'antigravityreset.online', ok: h.sources?.online?.lastStatus === 'ok', sub: h.sources?.online?.lastSuccessAt || '—' },
+              { label: 'antigravityreset.org', ok: h.sources?.org?.lastStatus === 'ok', sub: formatHKT(h.sources?.org?.lastSuccessAt) },
+              { label: 'antigravityreset.online', ok: h.sources?.online?.lastStatus === 'ok', sub: formatHKT(h.sources?.online?.lastSuccessAt) },
               { label: 'X (@Antigravity_res)', ok: Boolean(h.channels?.xConfigured), sub: h.channels?.xConfigured ? 'OAuth 2.0 已就绪' : '未配置' },
               { label: 'Resend 邮件发信', ok: Boolean(h.channels?.resendConfigured), sub: h.channels?.resendConfigured ? 'alerts@reset-antigravity.com' : '未配置' },
               { label: 'Workers AI 分类', ok: Boolean(h.channels?.workersAiConfigured), sub: 'Llama 3.1 8B' },
@@ -763,7 +795,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
               ? '<tr><td colspan="4" class="px-4 py-6 text-center text-[var(--text-muted)]">暂无日志</td></tr>'
               : logs.map((l: any) => `
                   <tr>
-                    <td class="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">${escapeHtml(l.created_at)}</td>
+                    <td class="px-4 py-2.5 text-[var(--text-muted)] whitespace-nowrap">${escapeHtml(formatHKT(l.created_at))}</td>
                     <td class="px-4 py-2.5 font-semibold text-[var(--text-primary)]">${escapeHtml(l.source)}</td>
                     <td class="px-4 py-2.5 ${l.status === 'ok' ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}">${escapeHtml(l.status)}</td>
                     <td class="px-4 py-2.5 text-[var(--text-secondary)] max-w-md truncate">${escapeHtml(l.detail)}</td>
@@ -794,6 +826,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
     refreshAllBtn?.addEventListener('click', loadAdminData);
     document.getElementById('subs-filter-status')?.addEventListener('change', renderSubscribers);
+    document.getElementById('subs-search-input')?.addEventListener('input', renderSubscribers);
     document.getElementById('btn-sync-prs')?.addEventListener('click', () => loadGrowth(true));
 
     document.querySelectorAll('.admin-tab-btn').forEach(btn => {

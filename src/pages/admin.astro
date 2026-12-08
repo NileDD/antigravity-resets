@@ -109,6 +109,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         <button type="button" data-tab="logs" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
           抓取与通道日志
         </button>
+        <button type="button" data-tab="arch" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
+          技术架构文档
+        </button>
       </div>
 
       <!-- Tab 1: Subscribers -->
@@ -274,6 +277,74 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             </thead>
             <tbody id="logs-table-body" class="divide-y divide-[var(--border-subtle)]"></tbody>
           </table>
+        </div>
+      </div>
+
+      <!-- Tab 6: Tech Stack & Architecture Doc -->
+      <div id="panel-arch" class="hidden space-y-5">
+        <div class="openstatus-card p-6 sm:p-8 space-y-6 text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+          <div class="border-b border-[var(--border-subtle)] pb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+            <div>
+              <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">Antigravity Resets 全站技术栈与实现文档</h2>
+              <p class="text-xs text-[var(--text-muted)] font-mono mt-1">仓库：NileDD/antigravity-resets · 运行环境：Cloudflare Workers + D1 + Workers AI</p>
+            </div>
+            <span class="self-start px-2.5 py-1 rounded-md bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 font-mono text-xs font-semibold">双 Worker 架构</span>
+          </div>
+
+          <section class="space-y-2.5">
+            <h3 class="text-base font-bold text-[var(--text-primary)] font-mono">1. 前端静态层（antigravity-resets-web · Astro 5 + Tailwind CSS v4）</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li><strong>双主题视觉系统</strong>（<code>src/styles/global.css</code>）：Dark Mode 采用深空黑 <code>#07070b</code> + 琥珀金光晕；Light Mode 采用日晒小麦 <code>#F3ECE0</code> + 象牙白浮层卡片 <code>#FBF8F1</code> + 颗粒纹理，通过 <code>localStorage('agy-theme')</code> 持久化。</li>
+              <li><strong>单源遥测同步</strong>（<code>src/lib/telemetry-client.ts</code>）：页面加载仅发 1 次 <code>GET /api/resets?limit=100</code> 与 1 次 <code>GET /api/tap</code>（Promise 单例缓存），同步渲染以下模块：</li>
+              <li><strong>Hero 与倒计时</strong>（<code>HeroStatus.astro</code> / <code>CountdownModule.astro</code>）：实时正向秒表、基于历史中位数间隔的预测窗口与进度条，支持本地时区与 UTC 双显。</li>
+              <li><strong>官方预告横幅</strong>（<code>PlannedNoticeBanner.astro</code>）：仅当 <code>/api/resets</code> 返回 48 小时内且晚于最新确认重置的 <code>planned</code> 记录时显示琥珀色横幅。</li>
+              <li><strong>Saint Varun 祈愿卡</strong>（<code>TapButton.astro</code>）：点击触发放射金光与佛光扩散动画，500ms 防抖批量合并请求 <code>POST /api/tap</code>，内置「发 X 攒人品 ↗」与「复制祈愿文案」。</li>
+              <li><strong>脉搏热力图与推文信号卡</strong>（<code>Heatmap26Weeks.astro</code> / <code>EventHistoryTable.astro</code>）：90 天脉搏与 26 周日历视图切换、Canvas 海报导出，以及带相邻间隔天数与 <code>𝕏</code> 胶囊按钮的实锤时间线。</li>
+              <li><strong>SEO 与统计</strong>（<code>BaseLayout.astro</code>）：<code>/</code> 与 <code>/zh/</code> 双语 <code>hreflang</code>、<code>sitemap-index.xml</code>、<code>robots.txt</code>、JSON-LD（<code>WebSite</code> + <code>FAQPage</code>）及无 Cookie Cloudflare Web Analytics。</li>
+            </ul>
+          </section>
+
+          <section class="space-y-2.5">
+            <h3 class="text-base font-bold text-[var(--text-primary)] font-mono">2. 边缘 API 网关（src/api/ · Cloudflare Workers）</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li><code>GET /api/resets</code>（<code>resets.ts</code>）：严格隔离 <code>event_kind = 'confirmed'</code>（用于列表、间隔中位数、预测窗口与热力图）与 <code>event_kind = 'planned'</code>（单独返回 <code>planned</code> 字段）。</li>
+              <li><code>POST /api/subscribe</code> &amp; <code>GET /api/verify</code> &amp; <code>GET /api/unsubscribe</code>（<code>subscribe.ts</code>）：Double Opt-In 双向确认订阅，验证/退订令牌采用 SHA-256 哈希存库，通过 Resend 发送确认信与一键退订。</li>
+              <li><code>GET / POST /api/tap</code>（<code>tap.ts</code>）：累计与小时桶写入 <code>tap_stats</code>；使用加盐 SHA-256 IP 哈希写入 <code>tap_rate_limits</code>，严格执行单 IP 每分钟 20 次滑动限流（超限返回 429）。</li>
+              <li><code>GET /api/badge.svg</code> &amp; <code>GET /feed.xml</code>（<code>badge.ts</code> / <code>feed.ts</code>）：动态生成 Shields.io 风格实时 SVG 状态徽章与 RSS 2.0 订阅源。</li>
+              <li><code>/api/admin/*</code>（<code>admin.ts</code>）：Bearer <code>ADMIN_TOKEN</code> 鉴权，提供概览 KPI、订阅用户明细、外链 PR（实时调用 GitHub REST API 同步状态）与发帖台账 CRUD、事件上下架/切换与抓取日志代理。</li>
+            </ul>
+          </section>
+
+          <section class="space-y-2.5">
+            <h3 class="text-base font-bold text-[var(--text-primary)] font-mono">3. 后台定时采集与分发引擎（workers/ingest · Cron */2 * * * *）</h3>
+            <ul class="list-disc pl-5 space-y-1.5">
+              <li><strong>多源抓取</strong>（<code>sources.ts</code>）：每 2 分钟轮询 <code>antigravityreset.org</code> 与 <code>antigravityreset.online</code>（支持可选 SocialData / RSS 扩展）；严格遵守 Zero-Fabrication，不编造时间，直接从 X Snowflake ID 反解 UTC 时间戳。</li>
+              <li><strong>规则 + Workers AI 时态分类</strong>（<code>classifier.ts</code> + <code>summarizer.ts</code>）：正则过滤后调用 <code>@cf/meta/llama-3.1-8b-instruct</code>（4.5s 超时降级），同时生成中英双语摘要并判断 <code>confirmed</code>（已重置）/ <code>planned</code>（官方预告）/ <code>noise</code>（噪音丢弃）。</li>
+              <li><strong>Resend 邮件分发</strong>（<code>dispatchers/resend.ts</code>）：向所有 <code>active</code> 订阅者按中英文分别推送，自动区分「已重置」与「【官方预告】」模板并附带一键退订链接。</li>
+              <li><strong>X 自动发推</strong>（<code>dispatchers/x.ts</code>）：以 <code>@Antigravity_res</code> 账号走 OAuth 2.0 Bearer 调用 <code>POST https://api.x.com/2/tweets</code>；遇到 401 时自动使用 <code>refresh_token</code> + <code>X_CLIENT_ID/SECRET</code> 换取新 Token 并持久化至 D1 <code>system_kv</code> 表。</li>
+              <li><strong>异常邮件告警</strong>（<code>alerts.ts</code>）：抓取源连续报错时向 <code>ADMIN_ALERT_EMAIL</code> 发送告警邮件（带 6 小时冷却防轰炸）。</li>
+            </ul>
+          </section>
+
+          <section class="space-y-2.5">
+            <h3 class="text-base font-bold text-[var(--text-primary)] font-mono">4. 数据库与邮件/密钥架构（Cloudflare D1：antigravity-resets-db）</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
+              <div class="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] space-y-1">
+                <div class="font-bold text-[var(--text-primary)]">D1 核心数据表（migrations/0001–0005）</div>
+                <div class="text-[var(--text-secondary)]">• <code>resets</code>：重置与预告事件主表（含 <code>event_kind</code>）</div>
+                <div class="text-[var(--text-secondary)]">• <code>subscribers</code>：订阅用户与双确认令牌哈希</div>
+                <div class="text-[var(--text-secondary)]">• <code>tap_stats</code> / <code>tap_rate_limits</code>：祈愿计数与限流</div>
+                <div class="text-[var(--text-secondary)]">• <code>ingest_logs</code> / <code>system_kv</code> / <code>growth_items</code></div>
+              </div>
+              <div class="p-3.5 rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] space-y-1">
+                <div class="font-bold text-[var(--text-primary)]">域名邮件与加密 Secrets</div>
+                <div class="text-[var(--text-secondary)]">• 发信：Resend（<code>alerts@reset-antigravity.com</code>）</div>
+                <div class="text-[var(--text-secondary)]">• 收信：Cloudflare Email Routing（<code>support@</code> 转 Gmail）</div>
+                <div class="text-[var(--text-secondary)]">• Web Secrets：<code>ADMIN_TOKEN</code>, <code>RESEND_API_KEY</code></div>
+                <div class="text-[var(--text-secondary)]">• Ingest Secrets：<code>X_OAUTH2_*</code>, <code>X_CLIENT_*</code>, <code>ADMIN_ALERT_EMAIL</code> 等</div>
+              </div>
+            </div>
+          </section>
         </div>
       </div>
     </div>
@@ -659,7 +730,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           b.className = 'admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer';
         });
         btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer';
-        ['subscribers', 'growth', 'events', 'manual', 'logs'].forEach(p => {
+        ['subscribers', 'growth', 'events', 'manual', 'logs', 'arch'].forEach(p => {
           document.getElementById(`panel-${p}`)?.classList.toggle('hidden', p !== target);
         });
       });

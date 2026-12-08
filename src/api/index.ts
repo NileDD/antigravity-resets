@@ -11,7 +11,11 @@ import {
   handleAdminPatchReset,
   handleAdminGetSubscribers,
   handleAdminGetLogs,
-  handleAdminOverview
+  handleAdminOverview,
+  handleAdminGetGrowth,
+  handleAdminCreateGrowth,
+  handleAdminPatchGrowth,
+  handleAdminDeleteGrowth
 } from './admin';
 
 export default {
@@ -111,6 +115,25 @@ export default {
 
         if (pathname === '/api/admin/overview' && request.method === 'GET') {
           return await handleAdminOverview(request, env);
+        }
+
+        if (pathname === '/api/admin/growth') {
+          if (request.method === 'GET') {
+            return await handleAdminGetGrowth(request, env);
+          }
+          if (request.method === 'POST') {
+            return await handleAdminCreateGrowth(request, env);
+          }
+        }
+
+        if (pathname.startsWith('/api/admin/growth/')) {
+          const idStr = pathname.replace('/api/admin/growth/', '');
+          if (request.method === 'PATCH') {
+            return await handleAdminPatchGrowth(request, env, idStr);
+          }
+          if (request.method === 'DELETE') {
+            return await handleAdminDeleteGrowth(request, env, idStr);
+          }
         }
 
         return jsonResponse({ error: 'Endpoint Not Found' }, 404);

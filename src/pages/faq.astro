@@ -1,0 +1,36 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import FaqSection from '../components/FaqSection.astro';
+---
+
+<BaseLayout
+  locale="en"
+  title="Antigravity Quota Reset FAQ — Onboarding, 5-Hour Cap & Global Resets"
+  description="Answers to common questions about Google Antigravity quota resets: Global Reset vs Onboarding Reset, 5-hour rolling caps, median cadence, and instant email/RSS alerts."
+>
+  <div class="space-y-6">
+    <div class="openstatus-card p-6 sm:p-8 space-y-3">
+      <div class="text-xs font-mono uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+        Knowledge Base · FAQ
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+        Google Antigravity Quota Reset FAQ
+      </h1>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        Everything you need to know about how Antigravity global quota resets work, how they differ from onboarding resets and 5-hour rolling limits, and how to get notified first.
+      </p>
+      <div class="pt-2 flex flex-wrap gap-3 text-xs font-mono">
+        <a href="/" class="px-3.5 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-bold hover:opacity-90 transition-opacity">
+          ← Live Reset Dashboard
+        </a>
+        <a href="/guide" class="px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
+          Alerts, RSS &amp; Badge Guide →
+        </a>
+      </div>
+    </div>
+
+    <div class="openstatus-card p-6 sm:p-8">
+      <FaqSection locale="en" />
+    </div>
+  </div>
+</BaseLayout>

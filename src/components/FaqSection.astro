@@ -36,6 +36,10 @@ const faqs: FaqItem[] = isZh
         a: '「参考重置窗口」是本站根据过往真实重置事件的中位间隔推算出的统计学区间，仅用于帮助开发者规划开发节奏。当距离上次重置的时间超过历史中位值时，卡片会自动切换为「已进入参考窗口」并正向计时，但这并不代表 Google 官方承诺一定会立即重置。',
       },
       {
+        q: '什么是 Antigravity onboarding 重置（Reset Onboarding）？它和全球配额重置一样吗？',
+        a: '不一样。「Reset Onboarding」通常是本地客户端的引导状态/配置重置，不会恢复服务端账户配额；而「全球配额重置（Global Quota Reset）」是由 Google Antigravity 工程团队在服务端统一触发的全员额度清零，您可以在本页顶部查看最近一次全网实锤重置时间。',
+      },
+      {
         q: '本站的数据来源可靠吗？与 Google 官方有关联吗？',
         a: '本站为开源社区维护的独立观测站，与 Google 或 Alphabet 无任何官方关联。每一条重置记录均要求提供可点击核验的官方团队推文或公开多源证据链接，数据集遵循 CC BY 4.0 协议开放共享。',
       },
@@ -60,6 +64,10 @@ const faqs: FaqItem[] = isZh
       {
         q: 'What is the Projected Window countdown and why does it show "Elapsed Inside Cadence Window"?',
         a: 'The Projected Window is a purely statistical estimate derived from the median historical interval between past verified resets. Once elapsed time passes that historical median, the module switches to counting how long we have been inside the expected window. It is a community reference, not an official Google SLA.',
+      },
+      {
+        q: 'What is "Antigravity reset onboarding" and does it reset my quota?',
+        a: 'No. Resetting onboarding only clears local client onboarding state and does not replenish your server-side model quota. A Global Quota Reset is triggered server-side by the Antigravity engineering team for all users—check the live timer at the top of this page to see when the latest global reset occurred.',
       },
       {
         q: 'Are the reset records verified, and is this site affiliated with Google?',
@@ -106,6 +114,15 @@ const faqJsonLd = {
         </p>
       </details>
     ))}
+  </div>
+
+  <div class="pt-1 flex flex-wrap items-center gap-4 text-xs font-mono text-[var(--text-muted)]">
+    <a href={isZh ? '/zh/guide' : '/guide'} class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">
+      {isZh ? '→ 查看完整使用指南（RSS / Badge / API 接入）' : '→ Read the full Guide (RSS, GitHub Badge & API)'}
+    </a>
+    <a href={isZh ? '/zh/faq' : '/faq'} class="hover:text-cyan-600 dark:hover:text-cyan-400 transition-colors">
+      {isZh ? '→ 独立 FAQ 专页' : '→ Dedicated FAQ page'}
+    </a>
   </div>
 </section>
 

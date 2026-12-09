@@ -1,0 +1,86 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'How to Track Google Antigravity Quota Resets (Email, RSS, Badge & API)',
+  description: 'Complete guide to monitoring Google Antigravity global quota resets using live countdowns, double opt-in email alerts, RSS feeds, GitHub README badges, and the public JSON API.',
+  author: {
+    '@type': 'Organization',
+    name: 'Antigravity Resets Community',
+    url: 'https://reset-antigravity.com',
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'Antigravity Resets',
+    url: 'https://reset-antigravity.com',
+  },
+  mainEntityOfPage: 'https://reset-antigravity.com/guide',
+};
+---
+
+<BaseLayout
+  locale="en"
+  title="Antigravity Reset Guide — Email Alerts, RSS Feed, GitHub Badge & API"
+  description="Step-by-step guide on tracking Google Antigravity global quota resets: understand Global vs Onboarding resets, subscribe to email/RSS alerts, or embed the live GitHub badge."
+  extraStructuredData={[articleJsonLd]}
+>
+  <article class="space-y-6">
+    <header class="openstatus-card p-6 sm:p-8 space-y-3">
+      <div class="text-xs font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+        Practical Guide
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+        How to Track Google Antigravity Quota Resets
+      </h1>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        Whether you hit a 5-hour cap mid-sprint or want to know the moment the Antigravity team announces a global replenishment on X, here are the fastest ways to stay synced.
+      </p>
+      <div class="pt-2 flex flex-wrap gap-3 text-xs font-mono">
+        <a href="/" class="px-3.5 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-bold hover:opacity-90 transition-opacity">
+          ← Open Live Dashboard
+        </a>
+        <a href="/faq" class="px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
+          Read Reset FAQ →
+        </a>
+      </div>
+    </header>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">1. Global Quota Reset vs. Onboarding Reset</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        Many developers search for <strong>“Antigravity reset onboarding”</strong> hoping to refresh model usage. Resetting onboarding only clears local client setup state—it does <em>not</em> restore server-side quota. A true <strong>Global Quota Reset</strong> is triggered server-side by the Antigravity engineering team (often @_mohansolo or @kevinhou22 on X) and clears exhausted quotas across all accounts.
+      </p>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">2. Instant Email Alerts (Double Opt-In)</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        Enter your email in the <a href="/#subscribe" class="text-cyan-600 dark:text-cyan-400 underline">Email Dispatch Channel</a> on the homepage. Click the confirmation link sent to your inbox (check Spam/Promotions if you do not see it within 1 minute). Once confirmed, you will receive an alert within seconds whenever a verified global reset is published.
+      </p>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">3. RSS Feed &amp; GitHub README Live Badge</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        Prefer zero-email notifications? Subscribe in Slack, Discord, or any RSS reader using our feeds, or embed the live SVG badge in your repository README:
+      </p>
+      <div class="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] space-y-2 overflow-x-auto">
+        <div><strong>EN RSS:</strong> https://reset-antigravity.com/feed.xml</div>
+        <div><strong>ZH RSS:</strong> https://reset-antigravity.com/zh/feed.xml</div>
+        <div><strong>Markdown Badge:</strong> [![Antigravity Reset](https://reset-antigravity.com/api/badge.svg)](https://reset-antigravity.com)</div>
+      </div>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">4. Public Read-Only JSON API</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        Building a status bar plugin or Raycast extension? Query verified reset history and median interval statistics directly:
+      </p>
+      <div class="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] overflow-x-auto">
+        GET https://reset-antigravity.com/api/resets?limit=20
+      </div>
+    </section>
+  </article>
+</BaseLayout>

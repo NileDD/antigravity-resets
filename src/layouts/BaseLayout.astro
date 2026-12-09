@@ -8,6 +8,7 @@ interface Props {
   locale?: Locale;
   ogImage?: string;
   noindex?: boolean;
+  extraStructuredData?: Record<string, unknown>[];
 }
 
 const { 
@@ -15,7 +16,8 @@ const {
   title,
   description,
   ogImage,
-  noindex = false
+  noindex = false,
+  extraStructuredData = []
 } = Astro.props;
 
 const t = translations[locale];
@@ -125,9 +127,9 @@ const structuredData = [
     <link rel="alternate" hreflang="x-default" href={`https://reset-antigravity.com${enPath}`} />
     <link rel="alternate" type="application/rss+xml" title="Antigravity Resets RSS" href={isZh ? 'https://reset-antigravity.com/zh/feed.xml' : 'https://reset-antigravity.com/feed.xml'} />
 
-    {!noindex && (
-      <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
-    )}
+    {!noindex && [...structuredData, ...extraStructuredData].map((schema) => (
+      <script type="application/ld+json" set:html={JSON.stringify(schema)} />
+    ))}
   </head>
 
   <body class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400">
@@ -233,6 +235,14 @@ const structuredData = [
             >
               {isZh ? '复制徽章代码' : 'Badge'}
             </button>
+            <span>·</span>
+            <a href={isZh ? '/zh/faq' : '/faq'} class="hover:text-[var(--text-primary)] transition-colors">
+              {isZh ? '常见问题' : 'FAQ'}
+            </a>
+            <span>·</span>
+            <a href={isZh ? '/zh/guide' : '/guide'} class="hover:text-[var(--text-primary)] transition-colors">
+              {isZh ? '使用指南' : 'Guide'}
+            </a>
             <span>·</span>
             <a href={isZh ? '/zh/privacy' : '/privacy'} class="hover:text-[var(--text-primary)] transition-colors">
               {t.legal.privacyTab}

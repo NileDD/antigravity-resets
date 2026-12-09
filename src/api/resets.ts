@@ -179,9 +179,18 @@ export async function computeClientIpHash(request: Request, env: Env): Promise<s
  */
 export async function recordPageVisit(request: Request, env: Env): Promise<void> {
   try {
+    // Only count real browser pageviews triggered by the frontend telemetry client
+    if (request.headers.get('x-agy-pageview') !== '1') {
+      return;
+    }
     const rawUa = request.headers.get('user-agent') || '';
     const ua = rawUa.toLowerCase();
-    if (!ua || /bot|crawler|spider|curl|wget|headless|pingdom|uptime/i.test(ua)) {
+    if (
+      !ua ||
+      /bot|crawler|spider|curl|wget|headless|pingdom|uptime|python|go-http|node-fetch|axios|postman|insomnia|scrapy|httpclient|okhttp|java\/|ruby|perl|php/i.test(
+        ua
+      )
+    ) {
       return;
     }
 
@@ -198,15 +207,20 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
     const device = parseCompactDevice(rawUa);
 
     let refererHost = 'direct';
-    const refRaw = request.headers.get('referer') || '';
-    if (refRaw) {
-      try {
-        const u = new URL(refRaw);
-        if (!u.hostname.includes('reset-antigravity.com')) {
-          refererHost = u.hostname.slice(0, 60);
+    const agyRef = (request.headers.get('x-agy-ref') || '').trim().toLowerCase();
+    if (agyRef && /^[a-z0-9._:-]{1,60}$/.test(agyRef) && !agyRef.includes('reset-antigravity.com')) {
+      refererHost = agyRef;
+    } else {
+      const refRaw = request.headers.get('referer') || '';
+      if (refRaw) {
+        try {
+          const u = new URL(refRaw);
+          if (!u.hostname.includes('reset-antigravity.com')) {
+            refererHost = u.hostname.slice(0, 60);
+          }
+        } catch {
+          refererHost = 'direct';
         }
-      } catch {
-        refererHost = 'direct';
       }
     }
 
@@ -224,6 +238,7 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
        ON CONFLICT(day, ip_hash) DO UPDATE SET
          hits = daily_visit_uniques.hits + 1,
          is_admin = CASE WHEN excluded.is_admin = 1 THEN 1 ELSE daily_visit_uniques.is_admin END,
+         referer = CASE WHEN daily_visit_uniques.referer = 'direct' AND excluded.referer != 'direct' THEN excluded.referer ELSE daily_visit_uniques.referer END,
          country = CASE WHEN daily_visit_uniques.country = '' THEN excluded.country ELSE daily_visit_uniques.country END,
          city = CASE WHEN daily_visit_uniques.city = '' THEN excluded.city ELSE daily_visit_uniques.city END,
          last_seen_at = datetime('now')`

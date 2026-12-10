@@ -137,6 +137,54 @@ const isZh = locale === 'zh';
   </div>
 </section>
 
+<!-- Floating Repeat-Visitor Email Reminder Card -->
+<aside
+  id="subscribe-nudge-card"
+  aria-live="polite"
+  class="hidden fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm openstatus-card p-4 shadow-2xl border-cyan-500/35 bg-[var(--bg-surface)]/95 backdrop-blur-md space-y-3"
+  data-locale={locale}
+>
+  <div class="flex items-start justify-between gap-2">
+    <div class="space-y-1">
+      <div class="text-xs font-mono font-bold text-cyan-600 dark:text-cyan-400">
+        {isZh ? '⚡ 已经来查过好几次重置了？' : '⚡ Checking for resets often?'}
+      </div>
+      <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+        {isZh
+          ? '绑定一次邮箱，官方一触发全网清零就秒发提醒，不用每次手动刷新。'
+          : 'Bind your email once to get instant alerts the moment a global reset goes live.'}
+      </p>
+    </div>
+    <button
+      type="button"
+      id="nudge-close-btn"
+      aria-label={isZh ? '关闭提醒' : 'Dismiss reminder'}
+      class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer text-sm font-mono"
+    >
+      ✕
+    </button>
+  </div>
+
+  <form id="nudge-subscribe-form" class="space-y-2" novalidate>
+    <div class="flex gap-2">
+      <input
+        type="email"
+        id="nudge-email-input"
+        placeholder={isZh ? '输入接收提醒的邮箱...' : 'Enter email for alerts...'}
+        class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-cyan-500 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono outline-none"
+      />
+      <button
+        type="submit"
+        id="nudge-submit-btn"
+        class="shrink-0 px-3.5 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono font-bold text-xs hover:opacity-90 cursor-pointer disabled:opacity-50"
+      >
+        {isZh ? '订阅' : 'Notify'}
+      </button>
+    </div>
+    <div id="nudge-feedback" class="hidden text-[11px] font-mono leading-relaxed rounded-md p-2"></div>
+  </form>
+</aside>
+
 <script>
   function initSubscribeForm() {
     const form = document.getElementById('subscribe-form');
@@ -220,9 +268,94 @@ const isZh = locale === 'zh';
     });
   }
 
+  function initSubscribeNudge() {
+    const card = document.getElementById('subscribe-nudge-card');
+    const closeBtn = document.getElementById('nudge-close-btn');
+    const nudgeForm = document.getElementById('nudge-subscribe-form');
+    const nudgeInput = document.getElementById('nudge-email-input') as HTMLInputElement | null;
+    const nudgeBtn = document.getElementById('nudge-submit-btn') as HTMLButtonElement | null;
+    const nudgeFeedback = document.getElementById('nudge-feedback');
+    if (!card || !closeBtn || !nudgeForm || !nudgeInput || !nudgeBtn || !nudgeFeedback) return;
+
+    const locale = card.getAttribute('data-locale') || 'en';
+    const isZh = locale === 'zh';
+
+    try {
+      const visits = Number(localStorage.getItem('agy_visit_count') || '0') + 1;
+      localStorage.setItem('agy_visit_count', String(visits));
+
+      const hasSid = Boolean(localStorage.getItem('agy_sid'));
+      const isAdmin = Boolean(localStorage.getItem('agy_admin_token'));
+      const isVerifiedReturn = window.location.search.includes('subscribed=1');
+      const dismissedAt = Number(localStorage.getItem('agy_nudge_dismissed_at') || '0');
+      const withinCooldown = dismissedAt > 0 && Date.now() - dismissedAt < 7 * 24 * 3600 * 1000;
+
+      if (!hasSid && !isAdmin && !isVerifiedReturn && !withinCooldown && visits >= 2) {
+        setTimeout(() => {
+          card.classList.remove('hidden');
+        }, 3000);
+      }
+    } catch {}
+
+    closeBtn.addEventListener('click', () => {
+      card.classList.add('hidden');
+      try { localStorage.setItem('agy_nudge_dismissed_at', String(Date.now())); } catch {}
+    });
+
+    nudgeForm.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const email = nudgeInput.value.trim();
+      const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+      if (!email || !emailRegex.test(email)) {
+        nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
+        nudgeFeedback.textContent = isZh ? '请输入有效的电子邮箱地址。' : 'Please enter a valid email address.';
+        nudgeFeedback.classList.remove('hidden');
+        nudgeInput.focus();
+        return;
+      }
+
+      nudgeBtn.disabled = true;
+      nudgeBtn.textContent = isZh ? '发送中...' : 'Sending...';
+      try {
+        const res = await fetch('/api/subscribe', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email, locale })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok) {
+          if (data?.sid) {
+            try { localStorage.setItem('agy_sid', String(data.sid)); } catch {}
+          }
+          nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300';
+          nudgeFeedback.textContent = isZh
+            ? '⏳ 确认信已发出！请去邮箱（含垃圾箱）点击激活链接，未激活前不会收到通知。'
+            : '⏳ Confirmation sent! Click the link in your inbox (or Spam) to activate alerts.';
+          nudgeFeedback.classList.remove('hidden');
+          nudgeInput.value = '';
+        } else {
+          nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
+          nudgeFeedback.textContent = data.error || (isZh ? '提交失败，请稍后重试。' : 'Failed. Please retry later.');
+          nudgeFeedback.classList.remove('hidden');
+        }
+      } catch {
+        nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
+        nudgeFeedback.textContent = isZh ? '网络超时，请重试。' : 'Network timeout. Please retry.';
+        nudgeFeedback.classList.remove('hidden');
+      } finally {
+        nudgeBtn.disabled = false;
+        nudgeBtn.textContent = isZh ? '订阅' : 'Notify';
+      }
+    });
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initSubscribeForm);
+    document.addEventListener('DOMContentLoaded', () => {
+      initSubscribeForm();
+      initSubscribeNudge();
+    });
   } else {
     initSubscribeForm();
+    initSubscribeNudge();
   }
 </script>

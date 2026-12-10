@@ -189,13 +189,16 @@ const isZh = locale === 'zh';
         const data = await res.json().catch(() => ({}));
 
         if (res.ok) {
-          feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400 space-y-1';
+          if (data?.sid) {
+            try { localStorage.setItem('agy_sid', String(data.sid)); } catch {}
+          }
+          feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300 space-y-1.5';
           feedback.innerHTML = `
-            <div class="font-bold">${isZh ? '✓ 双向确认邮件已发出！' : '✓ Confirmation Email Dispatched!'}</div>
+            <div class="font-bold">${isZh ? '⏳ 还差最后一步：请点击邮件中的确认链接' : '⏳ One Last Step: Click the Confirmation Link'}</div>
             <div class="text-[var(--text-secondary)] text-[11px] leading-relaxed">
               ${isZh 
-                ? '我们已向您的邮箱发送了一封确认激活信，请点击信中的激活按钮完成验证。' 
-                : 'A confirmation link has been sent to your inbox. Please click it to activate alerts.'}
+                ? '确认信已发往您的邮箱。<strong>未点击激活前不会收到重置通知</strong>；若 1 分钟内收件箱未见，请检查「垃圾邮件 / 推广邮件」文件夹。' 
+                : 'A confirmation email has been sent. <strong>Alerts will not be delivered until you click the link</strong>. If not in your inbox within 1 minute, please check Spam / Promotions.'}
             </div>
           `;
           feedback.classList.remove('hidden');

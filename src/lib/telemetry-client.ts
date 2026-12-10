@@ -94,7 +94,42 @@ let telemetryPromise: Promise<TelemetryResponse | null> | null = null;
 export function fetchTelemetry(): Promise<TelemetryResponse | null> {
   if (telemetryPromise) return telemetryPromise;
 
-  telemetryPromise = fetch('/api/resets?limit=100')
+  let sid = '';
+  let adminToken = '';
+  let refSource = '';
+  try {
+    const params = new URLSearchParams(window.location.search);
+    const urlSid = (params.get('sid') || '').trim().toLowerCase();
+    if (/^[a-f0-9]{12,24}$/.test(urlSid)) {
+      localStorage.setItem('agy_sid', urlSid);
+      sid = urlSid;
+    } else {
+      const saved = (localStorage.getItem('agy_sid') || '').trim().toLowerCase();
+      if (/^[a-f0-9]{12,24}$/.test(saved)) sid = saved;
+    }
+    adminToken = (localStorage.getItem('agy_admin_token') || '').trim();
+
+    const utmSource = (params.get('utm_source') || params.get('ref') || '').trim().toLowerCase();
+    if (utmSource && /^[a-z0-9._-]{1,40}$/.test(utmSource)) {
+      refSource = `utm:${utmSource}`;
+    } else if (document.referrer) {
+      const refUrl = new URL(document.referrer);
+      if (refUrl.hostname && !refUrl.hostname.includes('reset-antigravity.com')) {
+        refSource = refUrl.hostname.slice(0, 60);
+      }
+    }
+  } catch {}
+
+  const headers: Record<string, string> = {
+    'X-Agy-Pageview': '1'
+  };
+  if (sid) headers['X-Agy-Sid'] = sid;
+  if (adminToken) headers['X-Agy-Admin'] = adminToken;
+  if (refSource) headers['X-Agy-Ref'] = refSource;
+
+  telemetryPromise = fetch('/api/resets?limit=100', {
+    headers
+  })
     .then((res) => (res.ok ? res.json() : null))
     .catch((err) => {
       console.warn('[Telemetry] API request failed:', err);

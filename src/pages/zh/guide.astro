@@ -1,0 +1,86 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+
+const articleJsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Article',
+  headline: 'Google Antigravity 配额重置追踪指南（邮件预警 / RSS / GitHub 徽章 / API）',
+  description: '详解如何区分 Antigravity 全球配额重置与本地 Onboarding 重置，以及如何通过邮件订阅、RSS、GitHub README 动态徽章和公开 API 第一时间获取重置通知。',
+  author: {
+    '@type': 'Organization',
+    name: 'Antigravity Resets Community',
+    url: 'https://reset-antigravity.com',
+  },
+  publisher: {
+    '@type': 'Organization',
+    name: 'Antigravity Resets',
+    url: 'https://reset-antigravity.com',
+  },
+  mainEntityOfPage: 'https://reset-antigravity.com/zh/guide',
+};
+---
+
+<BaseLayout
+  locale="zh"
+  title="Antigravity 重置追踪指南 — 邮件预警、RSS、GitHub 动态徽章与 API"
+  description="教你快速监测 Google Antigravity 全球配额重置：分清全球重置与 Onboarding 重置，配置秒级邮件提醒、RSS 订阅、GitHub README 徽章与开放 API。"
+  extraStructuredData={[articleJsonLd]}
+>
+  <article class="space-y-6">
+    <header class="openstatus-card p-6 sm:p-8 space-y-3">
+      <div class="text-xs font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+        实战指南
+      </div>
+      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+        Google Antigravity 配额重置追踪指南
+      </h1>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        无论是写代码写到一半遇到 5 小时限额，还是想在官方团队于 X 宣布全网清零的第一时间恢复使用，这里汇总了最省心的几种追踪方式。
+      </p>
+      <div class="pt-2 flex flex-wrap gap-3 text-xs font-mono">
+        <a href="/zh/" class="px-3.5 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-bold hover:opacity-90 transition-opacity">
+          ← 返回实时重置面板
+        </a>
+        <a href="/zh/faq" class="px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
+          查看常见问题 FAQ →
+        </a>
+      </div>
+    </header>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">1. 全球配额重置 vs. Reset Onboarding</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        很多开发者会搜 <strong>「Antigravity reset onboarding」</strong>，以为重置引导就能恢复额度。实际上，Reset Onboarding 只会清理本地客户端引导状态，<strong>不会恢复服务端配额</strong>；真正能让所有用户立刻恢复额度的，是官方工程团队（如 @_mohansolo、@kevinhou22）在服务端触发的<strong>全球配额重置（Global Quota Reset）</strong>。
+      </p>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">2. 秒级邮件订阅预警（Double Opt-In）</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        在首页的 <a href="/zh/#subscribe" class="text-cyan-600 dark:text-cyan-400 underline">邮件秒级预警</a> 模块输入邮箱并提交，随后前往收件箱（若 1 分钟内未收到请检查垃圾邮件/推广邮件）点击激活链接。确认成功后，每次全网重置核验通过都会自动发送提醒邮件。
+      </p>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">3. RSS 订阅源与 GitHub README 动态徽章</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        习惯在 Slack / Discord / RSS 阅读器收通知，或者想在项目 README 展示距离上次重置已过多久，可以直接接入以下地址：
+      </p>
+      <div class="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] space-y-2 overflow-x-auto">
+        <div><strong>中文 RSS：</strong> https://reset-antigravity.com/zh/feed.xml</div>
+        <div><strong>英文 RSS：</strong> https://reset-antigravity.com/feed.xml</div>
+        <div><strong>README 动态徽章：</strong> [![Antigravity Reset](https://reset-antigravity.com/api/badge.svg)](https://reset-antigravity.com)</div>
+      </div>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">4. 开放只读 JSON API</h2>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        如果你想自建状态栏小组件或 Raycast 插件，可以直接请求本站公开的只读接口获取最新重置时间与历史间隔统计：
+      </p>
+      <div class="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] overflow-x-auto">
+        GET https://reset-antigravity.com/api/resets?limit=20
+      </div>
+    </section>
+  </article>
+</BaseLayout>

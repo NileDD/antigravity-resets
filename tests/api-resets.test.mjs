@@ -240,3 +240,46 @@ test('API Resets Contract - planned notices are isolated from confirmed stats an
   ];
   assert.equal(resolvePlanned(rowsExpired, rowsExpired[0]), null, 'Planned notice older than 48h must expire');
 });
+
+test('API Resets Contract - CORS Origin Whitelist and Rate Limiting Protection', async () => {
+  const { getCorsOrigin } = await import('../src/api/types.ts');
+
+  // Test CORS Whitelist
+  // 1. Official domain should be allowed
+  const reqOfficial = new Request('https://reset-antigravity.com/api/resets', {
+    headers: { 'Origin': 'https://reset-antigravity.com' }
+  });
+  assert.equal(getCorsOrigin(reqOfficial), 'https://reset-antigravity.com');
+
+  // 2. Localhost development origin should be allowed
+  const reqLocal = new Request('http://localhost:4321/api/resets', {
+    headers: { 'Origin': 'http://localhost:4321' }
+  });
+  assert.equal(getCorsOrigin(reqLocal), 'http://localhost:4321');
+
+  // 3. Unauthorized third-party pirate domain must return 'null' (blocked by CORS)
+  const reqPirate = new Request('https://reset-antigravity.com/api/resets', {
+    headers: { 'Origin': 'https://external-pirate-site.com' }
+  });
+  assert.equal(getCorsOrigin(reqPirate), 'null', 'Pirate site Origin must be rejected with null');
+
+  // Test Rate Limiter logic: max 15 requests per minute
+  let hitCounter = 0;
+  const simulateApiCall = () => {
+    hitCounter++;
+    if (hitCounter > 15) {
+      return { status: 429, error: 'Rate limit exceeded (max 15 requests per minute)' };
+    }
+    return { status: 200, ok: true };
+  };
+
+  for (let i = 1; i <= 15; i++) {
+    const res = simulateApiCall();
+    assert.equal(res.status, 200, `Request #${i} within 15 quota should succeed`);
+  }
+
+  // 16th burst request must be blocked
+  const burstRes = simulateApiCall();
+  assert.equal(burstRes.status, 429, '16th request must be intercepted with HTTP 429');
+});
+

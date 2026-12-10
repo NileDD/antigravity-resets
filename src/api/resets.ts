@@ -1,6 +1,46 @@
-import { Env, ResetItem, jsonResponse } from './types';
+import { Env, ResetItem, jsonResponse, sha256Hex } from './types';
 
 export async function handleGetResets(request: Request, env: Env): Promise<Response> {
+  // 0. Anti-scraping sliding minute IP rate limiting (Max 15 requests / min per IP)
+  const clientIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for') ||
+    '127.0.0.1';
+  const salt = env.IP_HASH_SALT || 'antigravity-resets-salt';
+  const ipHash = await sha256Hex(`resets:${clientIp}:${salt}`);
+
+  const now = new Date();
+  const minuteBucket = now.toISOString().slice(0, 16); // YYYY-MM-DDTHH:MM
+
+  // Check rate limit: max 15 requests per minute per IP
+  const rateLimitRow = await env.DB.prepare(
+    'SELECT hits FROM tap_rate_limits WHERE ip_hash = ? AND minute_bucket = ?'
+  )
+    .bind(ipHash, minuteBucket)
+    .first<{ hits: number }>();
+
+  if (rateLimitRow && rateLimitRow.hits >= 15) {
+    return jsonResponse(
+      { error: 'Rate limit exceeded (max 15 requests per minute). Anti-scraping protection active.' },
+      429,
+      {},
+      request
+    );
+  }
+
+  // Atomically increment the IP hit counter for this minute
+  try {
+    await env.DB.prepare(
+      `INSERT INTO tap_rate_limits (ip_hash, minute_bucket, hits)
+       VALUES (?, ?, 1)
+       ON CONFLICT(ip_hash, minute_bucket) DO UPDATE SET hits = hits + 1`
+    )
+      .bind(ipHash, minuteBucket)
+      .run();
+  } catch {
+    // Fail-open on secondary logging issues to preserve performance
+  }
+
   const url = new URL(request.url);
   const limitParam = parseInt(url.searchParams.get('limit') || '50', 10);
   const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10);
@@ -64,8 +104,8 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
   }
 
   // 3. Generate 26-week heatmap (past 182 days)
-  const now = new Date();
-  const pastDate = new Date(now.getTime() - 182 * 24 * 60 * 60 * 1000);
+  const heatmapNow = new Date();
+  const pastDate = new Date(heatmapNow.getTime() - 182 * 24 * 60 * 60 * 1000);
   const startDateStr = pastDate.toISOString().slice(0, 10);
 
   const { results: dailyCounts } = await env.DB.prepare(
@@ -126,5 +166,172 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
       predictedNextWindow
     },
     heatmap
-  });
+  }, 200, {}, request);
+}
+
+/**
+ * Parse compact OS / Browser label from User-Agent
+ */
+function parseCompactDevice(uaRaw: string): string {
+  const ua = uaRaw.toLowerCase();
+  const os = /iphone|ipad/.test(ua)
+    ? 'iOS'
+    : /android/.test(ua)
+    ? 'Android'
+    : /mac os|macintosh/.test(ua)
+    ? 'macOS'
+    : /windows/.test(ua)
+    ? 'Windows'
+    : /linux/.test(ua)
+    ? 'Linux'
+    : 'Other';
+  const browser = /edg\//.test(ua)
+    ? 'Edge'
+    : /chrome\//.test(ua) && !/edg\//.test(ua)
+    ? 'Chrome'
+    : /safari\//.test(ua) && !/chrome\//.test(ua)
+    ? 'Safari'
+    : /firefox\//.test(ua)
+    ? 'Firefox'
+    : 'Web';
+  return `${os} · ${browser}`;
+}
+
+/**
+ * Compute stable salted SHA-256 hash of client IP (zero plaintext IP storage)
+ */
+export async function computeClientIpHash(request: Request, env: Env): Promise<string> {
+  const clientIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for') ||
+    '0.0.0.0';
+  const salt = env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : 'agy-visit-salt';
+  const data = new TextEncoder().encode(`${clientIp}:${salt}`);
+  const digest = await crypto.subtle.digest('SHA-256', data);
+  return Array.from(new Uint8Array(digest))
+    .slice(0, 16)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+/**
+ * Privacy-safe daily PV/UV & per-visitor-ID / subscriber activity tracker
+ */
+export async function recordPageVisit(request: Request, env: Env): Promise<void> {
+  try {
+    // Only count real browser pageviews triggered by the frontend telemetry client
+    if (request.headers.get('x-agy-pageview') !== '1') {
+      return;
+    }
+    const rawUa = request.headers.get('user-agent') || '';
+    const ua = rawUa.toLowerCase();
+    if (
+      !ua ||
+      /bot|crawler|spider|curl|wget|headless|pingdom|uptime|python|go-http|node-fetch|axios|postman|insomnia|scrapy|httpclient|okhttp|java\/|ruby|perl|php/i.test(
+        ua
+      )
+    ) {
+      return;
+    }
+
+    const day = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const ipHash = await computeClientIpHash(request, env);
+    const isAdmin = Boolean(
+      env.ADMIN_TOKEN && request.headers.get('x-agy-admin') === env.ADMIN_TOKEN
+    );
+    const isAdminInt = isAdmin ? 1 : 0;
+
+    const cf = (request as any).cf || {};
+    const country = String(cf.country || '').slice(0, 8);
+    const city = String(cf.city || '').slice(0, 40);
+    const device = parseCompactDevice(rawUa);
+
+    let refererHost = 'direct';
+    const agyRef = (request.headers.get('x-agy-ref') || '').trim().toLowerCase();
+    if (agyRef && /^[a-z0-9._:-]{1,60}$/.test(agyRef) && !agyRef.includes('reset-antigravity.com')) {
+      refererHost = agyRef;
+    } else {
+      const refRaw = request.headers.get('referer') || '';
+      if (refRaw) {
+        try {
+          const u = new URL(refRaw);
+          if (!u.hostname.includes('reset-antigravity.com')) {
+            refererHost = u.hostname.slice(0, 60);
+          }
+        } catch {
+          refererHost = 'direct';
+        }
+      }
+    }
+
+    const existing = await env.DB.prepare(
+      `SELECT 1 FROM daily_visit_uniques WHERE day = ? AND ip_hash = ? LIMIT 1`
+    )
+      .bind(day, ipHash)
+      .first();
+
+    const isNewExternalVisitor = !isAdmin && !existing ? 1 : 0;
+
+    await env.DB.prepare(
+      `INSERT INTO daily_visit_uniques (day, ip_hash, hits, country, city, referer, device, is_admin, last_seen_at)
+       VALUES (?, ?, 1, ?, ?, ?, ?, ?, datetime('now'))
+       ON CONFLICT(day, ip_hash) DO UPDATE SET
+         hits = daily_visit_uniques.hits + 1,
+         is_admin = CASE WHEN excluded.is_admin = 1 THEN 1 ELSE daily_visit_uniques.is_admin END,
+         referer = CASE WHEN daily_visit_uniques.referer = 'direct' AND excluded.referer != 'direct' THEN excluded.referer ELSE daily_visit_uniques.referer END,
+         country = CASE WHEN daily_visit_uniques.country = '' THEN excluded.country ELSE daily_visit_uniques.country END,
+         city = CASE WHEN daily_visit_uniques.city = '' THEN excluded.city ELSE daily_visit_uniques.city END,
+         last_seen_at = datetime('now')`
+    )
+      .bind(day, ipHash, country, city, refererHost, device, isAdminInt)
+      .run();
+
+    if (isAdmin) {
+      await env.DB.prepare(
+        `INSERT INTO daily_visits (day, pv, uv, admin_pv) VALUES (?, 0, 0, 1)
+         ON CONFLICT(day) DO UPDATE SET
+           admin_pv = daily_visits.admin_pv + 1`
+      )
+        .bind(day)
+        .run();
+    } else {
+      await env.DB.prepare(
+        `INSERT INTO daily_visits (day, pv, uv, admin_pv) VALUES (?, 1, ?, 0)
+         ON CONFLICT(day) DO UPDATE SET
+           pv = daily_visits.pv + 1,
+           uv = daily_visits.uv + excluded.uv`
+      )
+        .bind(day, isNewExternalVisitor)
+        .run();
+    }
+
+    // Associate visit with subscriber via sid (localStorage / email link) or bound IP hash
+    const url = new URL(request.url);
+    const rawSid = (request.headers.get('x-agy-sid') || url.searchParams.get('sid') || '').trim().toLowerCase();
+    const validSid = /^[a-f0-9]{12,24}$/.test(rawSid) ? rawSid : '';
+
+    if (validSid) {
+      const sidRes = await env.DB.prepare(
+        `UPDATE subscribers
+         SET visit_count = visit_count + 1,
+             last_active_at = datetime('now'),
+             last_ip_hash = ?
+         WHERE unsub_token_hash LIKE ? || '%'`
+      )
+        .bind(ipHash, validSid)
+        .run();
+      if ((sidRes.meta?.changes || 0) > 0) return;
+    }
+
+    await env.DB.prepare(
+      `UPDATE subscribers
+       SET visit_count = visit_count + 1,
+           last_active_at = datetime('now')
+       WHERE last_ip_hash = ? AND status = 'active'`
+    )
+      .bind(ipHash)
+      .run();
+  } catch {
+    // Fail silently so telemetry never blocks API responses
+  }
 }

@@ -144,11 +144,36 @@ export async function handleAdminGetSubscribers(request: Request, env: Env): Pro
       COUNT(*) as total,
       SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active,
       SUM(CASE WHEN status = 'pending' THEN 1 ELSE 0 END) as pending,
-      SUM(CASE WHEN status = 'unsubscribed' THEN 1 ELSE 0 END) as unsubscribed
+      SUM(CASE WHEN status = 'unsubscribed' THEN 1 ELSE 0 END) as unsubscribed,
+      SUM(CASE WHEN status = 'active' AND locale = 'zh' THEN 1 ELSE 0 END) as active_zh,
+      SUM(CASE WHEN status = 'active' AND locale = 'en' THEN 1 ELSE 0 END) as active_en
      FROM subscribers`
-  ).first<{ total: number; active: number; pending: number; unsubscribed: number }>();
+  ).first<{
+    total: number;
+    active: number;
+    pending: number;
+    unsubscribed: number;
+    active_zh: number;
+    active_en: number;
+  }>();
 
-  return jsonResponse({ stats: counts });
+  const { results: subscribers } = await env.DB.prepare(
+    `SELECT id, email, locale, status, visit_count, last_active_at, substr(last_ip_hash, 1, 8) as visitor_id, created_at
+     FROM subscribers
+     ORDER BY visit_count DESC, created_at DESC
+     LIMIT 200`
+  ).all<{
+    id: number;
+    email: string;
+    locale: string;
+    status: string;
+    visit_count: number;
+    last_active_at: string;
+    visitor_id: string;
+    created_at: string;
+  }>();
+
+  return jsonResponse({ stats: counts, subscribers: subscribers || [] });
 }
 
 export async function handleAdminGetLogs(request: Request, env: Env): Promise<Response> {
@@ -160,7 +185,22 @@ export async function handleAdminGetLogs(request: Request, env: Env): Promise<Re
     'SELECT * FROM ingest_logs ORDER BY created_at DESC LIMIT 50'
   ).all();
 
-  return jsonResponse({ logs: results || [] });
+  let ingestHealth: any = null;
+  try {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 3000);
+    const res = await fetch('https://antigravity-resets-ingest.zixiagdai.workers.dev/health', {
+      signal: controller.signal
+    });
+    clearTimeout(timer);
+    if (res.ok) {
+      ingestHealth = await res.json();
+    }
+  } catch {
+    ingestHealth = null;
+  }
+
+  return jsonResponse({ logs: results || [], ingestHealth });
 }
 
 export async function handleAdminOverview(request: Request, env: Env): Promise<Response> {
@@ -184,16 +224,230 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
   ).first<{ count: number }>();
 
   const now = new Date();
+  const hktNow = new Date(now.getTime() + 8 * 3600 * 1000);
+  const todayStr = hktNow.toISOString().slice(0, 10);
   const hourBucket = `hour:${now.toISOString().slice(0, 13)}`;
   const tapHourRow = await env.DB.prepare(
     `SELECT count FROM tap_stats WHERE bucket = ?`
   ).bind(hourBucket).first<{ count: number }>();
+
+  let todayPv = 0;
+  let todayUv = 0;
+  let todayAdminPv = 0;
+  let totalPv = 0;
+  let recentVisits: Array<{ day: string; pv: number; uv: number; admin_pv: number }> = [];
+  let recentVisitors: Array<{
+    day: string;
+    visitor_id: string;
+    hits: number;
+    country: string;
+    city: string;
+    referer: string;
+    device: string;
+    is_admin: number;
+    last_seen_at: string;
+  }> = [];
+
+  try {
+    const todayVisitRow = await env.DB.prepare(
+      `SELECT pv, uv, admin_pv FROM daily_visits WHERE day = ?`
+    ).bind(todayStr).first<{ pv: number; uv: number; admin_pv: number }>();
+    todayPv = Number(todayVisitRow?.pv || 0);
+    todayUv = Number(todayVisitRow?.uv || 0);
+    todayAdminPv = Number(todayVisitRow?.admin_pv || 0);
+
+    const totalVisitRow = await env.DB.prepare(
+      `SELECT SUM(pv) as total_pv FROM daily_visits`
+    ).first<{ total_pv: number | null }>();
+    totalPv = Number(totalVisitRow?.total_pv || 0);
+
+    const { results: visitRows } = await env.DB.prepare(
+      `SELECT day, pv, uv, admin_pv FROM daily_visits ORDER BY day DESC LIMIT 7`
+    ).all<{ day: string; pv: number; uv: number; admin_pv: number }>();
+    recentVisits = visitRows || [];
+
+    const { results: visitorRows } = await env.DB.prepare(
+      `SELECT day, substr(ip_hash, 1, 8) as visitor_id, hits, country, city, referer, device, is_admin, last_seen_at
+       FROM daily_visit_uniques
+       ORDER BY day DESC, hits DESC, last_seen_at DESC
+       LIMIT 100`
+    ).all<{
+      day: string;
+      visitor_id: string;
+      hits: number;
+      country: string;
+      city: string;
+      referer: string;
+      device: string;
+      is_admin: number;
+      last_seen_at: string;
+    }>();
+    recentVisitors = visitorRows || [];
+  } catch {
+    // Graceful fallback if table is not yet populated
+  }
 
   return jsonResponse({
     activeSubscribers: Number(subCounts?.active || 0),
     pendingSubscribers: Number(subCounts?.pending || 0),
     publishedResets: Number(resetCount?.cnt || 0),
     totalTaps: Number(tapTotalRow?.count || 0),
-    lastHourTaps: Number(tapHourRow?.count || 0)
+    lastHourTaps: Number(tapHourRow?.count || 0),
+    todayPv,
+    todayUv,
+    todayAdminPv,
+    totalPv,
+    recentVisits,
+    recentVisitors
   });
+}
+
+interface GrowthItem {
+  id: number;
+  kind: 'pr' | 'post';
+  platform: string;
+  title: string;
+  url: string;
+  status: string;
+  notes: string;
+  created_at: string;
+}
+
+export async function handleAdminGetGrowth(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  const url = new URL(request.url);
+  const shouldSync = url.searchParams.get('sync') === '1';
+
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM growth_items ORDER BY kind ASC, id DESC'
+  ).all<GrowthItem>();
+
+  const items = results || [];
+
+  if (shouldSync) {
+    await Promise.all(
+      items
+        .filter((i) => i.kind === 'pr' && i.url)
+        .map(async (item) => {
+          const m = item.url.match(/github\.com\/([^/]+)\/([^/]+)\/pull\/(\d+)/i);
+          if (!m) return;
+          try {
+            const controller = new AbortController();
+            const timer = setTimeout(() => controller.abort(), 3500);
+            const res = await fetch(`https://api.github.com/repos/${m[1]}/${m[2]}/pulls/${m[3]}`, {
+              signal: controller.signal,
+              headers: {
+                Accept: 'application/vnd.github+json',
+                'User-Agent': 'AntigravityResetsAdmin/1.0'
+              }
+            });
+            clearTimeout(timer);
+            if (!res.ok) return;
+            const pr = (await res.json()) as any;
+            const newStatus = pr.merged ? 'merged' : pr.state === 'closed' ? 'closed' : 'open';
+            if (newStatus !== item.status) {
+              item.status = newStatus;
+              await env.DB.prepare('UPDATE growth_items SET status = ? WHERE id = ?')
+                .bind(newStatus, item.id)
+                .run();
+            }
+          } catch {
+            // Keep existing status if GitHub rate-limits or times out
+          }
+        })
+    );
+  }
+
+  return jsonResponse({ items });
+}
+
+export async function handleAdminCreateGrowth(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const kind = body.kind === 'pr' ? 'pr' : 'post';
+  const platform = String(body.platform || (kind === 'pr' ? 'GitHub' : 'Community')).slice(0, 40);
+  const title = String(body.title || '').trim().slice(0, 160);
+  const itemUrl = String(body.url || '').trim().slice(0, 300);
+  const status = String(body.status || (kind === 'pr' ? 'open' : 'pending')).slice(0, 20);
+  const notes = String(body.notes || '').trim().slice(0, 200);
+
+  if (!title) {
+    return jsonResponse({ error: 'Title is required' }, 400);
+  }
+
+  const row = await env.DB.prepare(
+    `INSERT INTO growth_items (kind, platform, title, url, status, notes)
+     VALUES (?, ?, ?, ?, ?, ?) RETURNING *`
+  )
+    .bind(kind, platform, title, itemUrl, status, notes)
+    .first<GrowthItem>();
+
+  return jsonResponse({ success: true, item: row }, 201);
+}
+
+export async function handleAdminPatchGrowth(request: Request, env: Env, idStr: string): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+  const id = parseInt(idStr, 10);
+  if (isNaN(id)) return jsonResponse({ error: 'Invalid ID' }, 400);
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const updates: string[] = [];
+  const bindings: any[] = [];
+  if (typeof body.status === 'string') {
+    updates.push('status = ?');
+    bindings.push(body.status.slice(0, 20));
+  }
+  if (typeof body.url === 'string') {
+    updates.push('url = ?');
+    bindings.push(body.url.trim().slice(0, 300));
+  }
+  if (typeof body.notes === 'string') {
+    updates.push('notes = ?');
+    bindings.push(body.notes.trim().slice(0, 200));
+  }
+  if (typeof body.title === 'string' && body.title.trim()) {
+    updates.push('title = ?');
+    bindings.push(body.title.trim().slice(0, 160));
+  }
+
+  if (updates.length === 0) return jsonResponse({ error: 'No fields to update' }, 400);
+  bindings.push(id);
+  const updated = await env.DB.prepare(
+    `UPDATE growth_items SET ${updates.join(', ')} WHERE id = ? RETURNING *`
+  )
+    .bind(...bindings)
+    .first<GrowthItem>();
+
+  return jsonResponse({ success: true, item: updated });
+}
+
+export async function handleAdminDeleteGrowth(request: Request, env: Env, idStr: string): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+  const id = parseInt(idStr, 10);
+  if (isNaN(id)) return jsonResponse({ error: 'Invalid ID' }, 400);
+
+  await env.DB.prepare('DELETE FROM growth_items WHERE id = ?').bind(id).run();
+  return jsonResponse({ success: true });
 }

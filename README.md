@@ -1,6 +1,8 @@
 # Antigravity Resets
 
 [![Antigravity Reset](https://reset-antigravity.com/api/badge.svg)](https://reset-antigravity.com)
+[![CI Quality Gate](https://github.com/NileDD/antigravity-resets/actions/workflows/ci.yml/badge.svg)](https://github.com/NileDD/antigravity-resets/actions/workflows/ci.yml)
+[![CD Production Deploy](https://github.com/NileDD/antigravity-resets/actions/workflows/deploy.yml/badge.svg)](https://github.com/NileDD/antigravity-resets/actions/workflows/deploy.yml)
 
 Real-time **Google Antigravity** global quota reset observatory, verified evidence timeline, 90-day cadence pulse, and instant alert dispatcher.
 

@@ -171,8 +171,21 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <!-- Tab 1b: Visitors (Per-IP-Hash PV & Region) -->
       <div id="panel-visitors" class="hidden space-y-4">
-        <div class="text-xs sm:text-sm text-[var(--text-secondary)]">
-          按匿名 IP 编号（加盐 SHA-256 前 8 位，同 IP 跨天保持同编号）统计每位访客的访问次数、地区、设备与来源（仅统计真实浏览器访问）。
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="text-xs sm:text-sm text-[var(--text-secondary)]">
+            按匿名 IP 编号（加盐 SHA-256 前 8 位，同 IP 跨天保持同编号）统计每位访客的访问次数、地区、设备与来源（仅统计真实浏览器访问）。
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <select id="visitors-view-select" class="px-2.5 py-1.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-none cursor-pointer">
+              <option value="daily">视图：按天明细</option>
+              <option value="summary">视图：按编号跨天汇总</option>
+            </select>
+            <select id="visitors-sort-select" class="px-2.5 py-1.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-none cursor-pointer">
+              <option value="recent">排序：按最近访问时间</option>
+              <option value="hits">排序：按访问次数从高到低</option>
+              <option value="day_hits">排序：按日期 + 次数</option>
+            </select>
+          </div>
         </div>
         <div class="openstatus-card overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm">
@@ -661,14 +674,73 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             `).join('');
           }
 
-          const visitors = ov.recentVisitors || [];
+          allVisitors = ov.recentVisitors || [];
+          renderVisitors();
+        });
+
+        function renderVisitors() {
+          const viewEl = document.getElementById('visitors-view-select') as HTMLSelectElement | null;
+          const sortEl = document.getElementById('visitors-sort-select') as HTMLSelectElement | null;
+          const viewMode = viewEl?.value || 'daily';
+          const sortMode = sortEl?.value || 'recent';
+
+          let rows: any[] = [];
+          if (viewMode === 'summary') {
+            const byId = new Map<string, any>();
+            for (const v of allVisitors) {
+              const id = String(v.visitor_id || '');
+              const prev = byId.get(id);
+              if (!prev) {
+                byId.set(id, {
+                  ...v,
+                  hits: Number(v.hits || 1),
+                  daysSet: new Set([v.day]),
+                });
+              } else {
+                prev.hits += Number(v.hits || 1);
+                prev.daysSet.add(v.day);
+                prev.is_admin = Math.max(Number(prev.is_admin || 0), Number(v.is_admin || 0));
+                if (String(v.last_seen_at || '') > String(prev.last_seen_at || '')) {
+                  prev.last_seen_at = v.last_seen_at;
+                  prev.day = v.day;
+                  if (v.device) prev.device = v.device;
+                  if (v.referer && v.referer !== 'direct') prev.referer = v.referer;
+                }
+                if (!prev.country && v.country) prev.country = v.country;
+                if (!prev.city && v.city) prev.city = v.city;
+              }
+            }
+            rows = Array.from(byId.values()).map((item) => ({
+              ...item,
+              dayLabel: `跨 ${item.daysSet.size} 天 (最近 ${String(item.day || '').slice(5)})`,
+            }));
+          } else {
+            rows = allVisitors.map((v) => ({
+              ...v,
+              hits: Number(v.hits || 1),
+              dayLabel: v.day,
+            }));
+          }
+
+          rows.sort((a, b) => {
+            if (sortMode === 'hits') {
+              return Number(b.hits) - Number(a.hits) || String(b.last_seen_at || '').localeCompare(String(a.last_seen_at || ''));
+            }
+            if (sortMode === 'day_hits') {
+              return String(b.day || '').localeCompare(String(a.day || ''))
+                || Number(b.hits) - Number(a.hits)
+                || String(b.last_seen_at || '').localeCompare(String(a.last_seen_at || ''));
+            }
+            return String(b.last_seen_at || b.day || '').localeCompare(String(a.last_seen_at || a.day || ''));
+          });
+
           const tabVisitors = document.getElementById('tab-count-visitors');
-          if (tabVisitors) tabVisitors.textContent = String(visitors.length);
+          if (tabVisitors) tabVisitors.textContent = String(rows.length);
           const vBody = document.getElementById('visitors-table-body');
           if (vBody) {
-            vBody.innerHTML = visitors.length === 0
+            vBody.innerHTML = rows.length === 0
               ? '<tr><td colspan="7" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无访客明细记录</td></tr>'
-              : visitors.map((v: any) => {
+              : rows.map((v: any) => {
                   const loc = [v.country, v.city].filter(Boolean).join(' · ') || '—';
                   const adminBadge = Number(v.is_admin || 0) === 1
                     ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">👑 站长本人</span>'
@@ -676,7 +748,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                   return `
                     <tr>
                       <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">#${escapeHtml(v.visitor_id)}${adminBadge}</td>
-                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.day)}</td>
+                      <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.dayLabel)}</td>
                       <td class="px-4 py-3 font-extrabold text-[var(--text-primary)]">${Number(v.hits || 1)} 次</td>
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(loc)}</td>
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(v.device || '—')}</td>
@@ -686,7 +758,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                   `;
                 }).join('');
           }
-        });
+        }
+
+        let allVisitors: any[] = [];
+        document.getElementById('visitors-view-select')?.addEventListener('change', renderVisitors);
+        document.getElementById('visitors-sort-select')?.addEventListener('change', renderVisitors);
 
         // Subscribers
         apiFetch('/api/admin/subscribers').then(r => r.ok ? r.json() : null).then((subData: any) => {

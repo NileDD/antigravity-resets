@@ -29,16 +29,28 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
-    // Handle global CORS preflight
+    // Handle global CORS preflight with strict whitelist
     if (request.method === 'OPTIONS') {
+      const origin = request.headers.get('Origin') || '';
+      const isAllowed = 
+        origin === 'https://reset-antigravity.com' ||
+        origin === 'https://www.reset-antigravity.com' ||
+        /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+      const preflightHeaders: Record<string, string> = {
+        'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token, X-Agy-Admin',
+        'Access-Control-Max-Age': '86400',
+        'Vary': 'Origin'
+      };
+
+      if (isAllowed) {
+        preflightHeaders['Access-Control-Allow-Origin'] = origin;
+      }
+
       return new Response(null, {
-        status: 204,
-        headers: {
-          'Access-Control-Allow-Origin': '*',
-          'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-          'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token',
-          'Access-Control-Max-Age': '86400'
-        }
+        status: isAllowed ? 204 : 403,
+        headers: preflightHeaders
       });
     }
 

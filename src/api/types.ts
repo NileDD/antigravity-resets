@@ -29,14 +29,39 @@ export interface ResetItem {
   created_at: string;
 }
 
-export function jsonResponse(data: any, status = 200, headers: Record<string, string> = {}): Response {
+export function getCorsOrigin(request?: Request): string {
+  if (!request) return 'https://reset-antigravity.com';
+
+  const origin = request.headers.get('Origin') || '';
+  if (!origin) return 'https://reset-antigravity.com';
+
+  // Allowed official domains and local development ports
+  const isAllowed = 
+    origin === 'https://reset-antigravity.com' ||
+    origin === 'https://www.reset-antigravity.com' ||
+    /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+
+  return isAllowed ? origin : 'null';
+}
+
+export function jsonResponse(data: any, status = 200, headers: Record<string, string> = {}, request?: Request): Response {
+  const allowOrigin = getCorsOrigin(request);
+
+  const corsHeaders: Record<string, string> = {
+    'Content-Type': 'application/json',
+    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token, X-Agy-Admin',
+    'Vary': 'Origin'
+  };
+
+  if (allowOrigin !== 'null') {
+    corsHeaders['Access-Control-Allow-Origin'] = allowOrigin;
+  }
+
   return new Response(JSON.stringify(data), {
     status,
     headers: {
-      'Content-Type': 'application/json',
-      'Access-Control-Allow-Origin': '*',
-      'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-      'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token',
+      ...corsHeaders,
       ...headers
     }
   });

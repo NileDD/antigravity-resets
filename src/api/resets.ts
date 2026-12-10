@@ -1,6 +1,46 @@
-import { Env, ResetItem, jsonResponse } from './types';
+import { Env, ResetItem, jsonResponse, sha256Hex } from './types';
 
 export async function handleGetResets(request: Request, env: Env): Promise<Response> {
+  // 0. Anti-scraping sliding minute IP rate limiting (Max 15 requests / min per IP)
+  const clientIp =
+    request.headers.get('cf-connecting-ip') ||
+    request.headers.get('x-forwarded-for') ||
+    '127.0.0.1';
+  const salt = env.IP_HASH_SALT || 'antigravity-resets-salt';
+  const ipHash = await sha256Hex(`resets:${clientIp}:${salt}`);
+
+  const now = new Date();
+  const minuteBucket = now.toISOString().slice(0, 16); // YYYY-MM-DDTHH:MM
+
+  // Check rate limit: max 15 requests per minute per IP
+  const rateLimitRow = await env.DB.prepare(
+    'SELECT hits FROM tap_rate_limits WHERE ip_hash = ? AND minute_bucket = ?'
+  )
+    .bind(ipHash, minuteBucket)
+    .first<{ hits: number }>();
+
+  if (rateLimitRow && rateLimitRow.hits >= 15) {
+    return jsonResponse(
+      { error: 'Rate limit exceeded (max 15 requests per minute). Anti-scraping protection active.' },
+      429,
+      {},
+      request
+    );
+  }
+
+  // Atomically increment the IP hit counter for this minute
+  try {
+    await env.DB.prepare(
+      `INSERT INTO tap_rate_limits (ip_hash, minute_bucket, hits)
+       VALUES (?, ?, 1)
+       ON CONFLICT(ip_hash, minute_bucket) DO UPDATE SET hits = hits + 1`
+    )
+      .bind(ipHash, minuteBucket)
+      .run();
+  } catch {
+    // Fail-open on secondary logging issues to preserve performance
+  }
+
   const url = new URL(request.url);
   const limitParam = parseInt(url.searchParams.get('limit') || '50', 10);
   const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10);
@@ -64,8 +104,8 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
   }
 
   // 3. Generate 26-week heatmap (past 182 days)
-  const now = new Date();
-  const pastDate = new Date(now.getTime() - 182 * 24 * 60 * 60 * 1000);
+  const heatmapNow = new Date();
+  const pastDate = new Date(heatmapNow.getTime() - 182 * 24 * 60 * 60 * 1000);
   const startDateStr = pastDate.toISOString().slice(0, 10);
 
   const { results: dailyCounts } = await env.DB.prepare(
@@ -126,7 +166,7 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
       predictedNextWindow
     },
     heatmap
-  });
+  }, 200, {}, request);
 }
 
 /**

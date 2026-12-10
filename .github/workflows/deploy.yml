@@ -3,14 +3,21 @@ name: CD Production Deploy
 on:
   push:
     branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: cd-production-deploy
+  cancel-in-progress: false
 
 jobs:
   deploy:
-    name: Build & Deploy to Cloudflare
+    name: Build, Migrate & Deploy to Cloudflare
     runs-on: ubuntu-latest
     steps:
       - name: Checkout Code
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - name: Install pnpm
         uses: pnpm/action-setup@v3
@@ -29,9 +36,40 @@ jobs:
       - name: Build Static Site
         run: pnpm run build
 
+      - name: Apply D1 Remote Migrations
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          command: d1 migrations apply antigravity-resets-db --remote
+
       - name: Deploy Main Worker to Cloudflare
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           command: deploy
+
+      - name: Check Ingest Worker Changes
+        id: ingest_changes
+        run: |
+          if git diff --name-only HEAD~1 HEAD -- workers/ingest/ | grep -q .; then
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Deploy Ingest Worker (if changed)
+        if: steps.ingest_changes.outputs.changed == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          workingDirectory: workers/ingest
+          command: deploy
+
+      - name: Post-Deploy Smoke Check
+        run: |
+          curl -fsS -o /dev/null --retry 3 --retry-delay 3 https://reset-antigravity.com/
+          curl -fsS --retry 3 --retry-delay 3 https://reset-antigravity.com/api/resets?limit=1 | grep -q '"events"'
+          echo "✅ Production smoke check passed"

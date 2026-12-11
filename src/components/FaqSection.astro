@@ -40,6 +40,10 @@ const faqs: FaqItem[] = isZh
         a: '不一样。「Reset Onboarding」通常是本地客户端的引导状态/配置重置，不会恢复服务端账户配额；而「全球配额重置（Global Quota Reset）」是由 Google Antigravity 工程团队在服务端统一触发的全员额度清零，您可以在本页顶部查看最近一次全网实锤重置时间。',
       },
       {
+        q: '什么是「Banked Reset（Gemini 重置卡）」？它和全网重置有什么区别？',
+        a: 'Banked Reset（界面提示 Use 1 banked reset / Gemini quota reset）是部分账户拥有的个人重置次数卡，带过期时间，使用后会立即把你个人的 Gemini 5 小时与周配额恢复到 100%，消耗 1 次库存；而「全球配额重置」是官方团队面向全网用户免费触发的统一清零，不消耗你自己的 Banked Reset 卡。',
+      },
+      {
         q: '本站的数据来源可靠吗？与 Google 官方有关联吗？',
         a: '本站为开源社区维护的独立观测站，与 Google 或 Alphabet 无任何官方关联。每一条重置记录均要求提供可点击核验的官方团队推文或公开多源证据链接，数据集遵循 CC BY 4.0 协议开放共享。',
       },
@@ -68,6 +72,10 @@ const faqs: FaqItem[] = isZh
       {
         q: 'What is "Antigravity reset onboarding" and does it reset my quota?',
         a: 'No. Resetting onboarding only clears local client onboarding state and does not replenish your server-side model quota. A Global Quota Reset is triggered server-side by the Antigravity engineering team for all users—check the live timer at the top of this page to see when the latest global reset occurred.',
+      },
+      {
+        q: 'What is a "Banked Reset" (Gemini quota reset) vs. a Global Quota Reset?',
+        a: 'A Banked Reset ("Use 1 banked reset") is a personal, expiring reset credit in your account settings that restores your own Gemini 5-hour and weekly quota to 100% on demand by spending 1 banked reset. A Global Quota Reset is triggered server-side by the Antigravity team for everyone without consuming your personal banked resets.',
       },
       {
         q: 'Are the reset records verified, and is this site affiliated with Google?',

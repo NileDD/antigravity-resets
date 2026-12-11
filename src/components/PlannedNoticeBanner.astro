@@ -39,12 +39,63 @@ const isZh = locale === 'zh';
   </div>
 </div>
 
+<!-- Community Watch Banner (shown when no active official planned notice) -->
+<div
+  id="community-watch-banner"
+  class="mb-4 rounded-xl border border-cyan-500/30 bg-cyan-500/[0.06] dark:bg-cyan-500/[0.07] px-4 py-3 transition-all"
+>
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+    <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+      <span class="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-md text-xs font-mono font-semibold tracking-wide bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
+        <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
+        {isZh ? '热点观察 · 重置卡' : 'WATCH · BANKED RESET'}
+      </span>
+      <p class="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+        {isZh
+          ? '部分用户已见到「Gemini 重置卡（Banked Reset）」灰度界面，是否意味着即将全网清零？注意：个人卡会消耗次数，官方全员重置仍以 X 公告为准。'
+          : 'Seeing "Use 1 banked reset" in Antigravity? Personal banked resets spend your own credit, separate from server-wide Global Resets—still awaiting official X word.'}
+      </p>
+    </div>
+
+    <div class="flex items-center gap-3 shrink-0 text-xs font-mono">
+      <a
+        href="#faq"
+        class="text-cyan-700 dark:text-cyan-300 hover:underline font-semibold whitespace-nowrap"
+      >
+        {isZh ? '查看区别 ↓' : 'Read FAQ ↓'}
+      </a>
+      <button
+        type="button"
+        id="community-watch-close"
+        aria-label={isZh ? '关闭提示' : 'Dismiss'}
+        class="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer px-1"
+      >
+        ✕
+      </button>
+    </div>
+  </div>
+</div>
+
 <script>
   import { fetchTelemetry } from '../lib/telemetry-client';
 
   function initPlannedBanner() {
     const banner = document.getElementById('planned-notice-banner');
+    const watchBanner = document.getElementById('community-watch-banner');
+    const watchClose = document.getElementById('community-watch-close');
     if (!banner) return;
+
+    if (watchBanner) {
+      try {
+        if (localStorage.getItem('agy_watch_banked_dismissed') === '1') {
+          watchBanner.classList.add('hidden');
+        }
+      } catch {}
+      watchClose?.addEventListener('click', () => {
+        watchBanner.classList.add('hidden');
+        try { localStorage.setItem('agy_watch_banked_dismissed', '1'); } catch {}
+      });
+    }
 
     const isZh = banner.getAttribute('data-locale') === 'zh';
     const summaryEl = document.getElementById('planned-notice-summary');
@@ -58,6 +109,7 @@ const isZh = locale === 'zh';
           banner.classList.add('hidden');
           return;
         }
+        watchBanner?.classList.add('hidden');
 
         const summary = isZh
           ? planned.summary_zh || planned.summary_en

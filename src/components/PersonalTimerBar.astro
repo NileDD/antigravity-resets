@@ -1,0 +1,128 @@
+---
+import type { Locale } from '../i18n/translations';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const isZh = locale === 'zh';
+---
+
+<div
+  id="personal-timer-bar"
+  data-locale={locale}
+  class="openstatus-card px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+>
+  <div class="flex items-start sm:items-center gap-3 min-w-0">
+    <div class="w-8 h-8 rounded-lg bg-cyan-500/12 border border-cyan-500/25 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
+      </svg>
+    </div>
+    <div class="min-w-0 space-y-0.5">
+      <div class="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+        {isZh ? '我的个人额度倒计时 (5h / 7d 滚动周期)' : 'Personal Quota Timer (5h / 7d Rolling Window)'}
+      </div>
+      <div id="personal-timer-status" class="text-xs font-mono text-[var(--text-muted)] truncate">
+        {isZh
+          ? '点击右侧按钮记录你刚用光额度的时刻，网页本地自动帮你倒数 5 小时与 7 天重置'
+          : 'Click right when you hit your cap to track your personal 5-hour and 7-day rolling reset locally'}
+      </div>
+    </div>
+  </div>
+
+  <div class="flex items-center gap-2 shrink-0">
+    <button
+      type="button"
+      id="personal-timer-start"
+      class="px-3.5 py-2 rounded-lg text-xs font-mono font-bold bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+    >
+      {isZh ? '刚用光额度 · 开始计时' : 'Exhausted Now · Start'}
+    </button>
+    <button
+      type="button"
+      id="personal-timer-clear"
+      class="hidden px-2.5 py-2 rounded-lg text-xs font-mono bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+    >
+      {isZh ? '清除' : 'Clear'}
+    </button>
+  </div>
+</div>
+
+<script>
+  function initPersonalTimer() {
+    const bar = document.getElementById('personal-timer-bar');
+    const statusEl = document.getElementById('personal-timer-status');
+    const startBtn = document.getElementById('personal-timer-start');
+    const clearBtn = document.getElementById('personal-timer-clear');
+    if (!bar || !statusEl || !startBtn || !clearBtn) return;
+
+    const isZh = bar.getAttribute('data-locale') === 'zh';
+    const STORAGE_KEY = 'agy_personal_exhausted_at';
+    const FIVE_HOURS_MS = 5 * 3600 * 1000;
+    const SEVEN_DAYS_MS = 7 * 24 * 3600 * 1000;
+
+    function fmtRem(ms: number): string {
+      if (ms <= 0) return isZh ? '已就绪 ✓' : 'Ready ✓';
+      const sec = Math.floor(ms / 1000);
+      const d = Math.floor(sec / 86400);
+      const h = Math.floor((sec % 86400) / 3600);
+      const m = Math.floor((sec % 3600) / 60);
+      const s = sec % 60;
+      const hms = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
+      return d > 0 ? `${d}${isZh ? '天 ' : 'd '}${hms}` : hms;
+    }
+
+    function render() {
+      let startedAt = 0;
+      try {
+        startedAt = Number(localStorage.getItem(STORAGE_KEY) || '0');
+      } catch {}
+
+      if (!startedAt || isNaN(startedAt) || startedAt <= 0) {
+        clearBtn.classList.add('hidden');
+        startBtn.textContent = isZh ? '刚用光额度 · 开始计时' : 'Exhausted Now · Start';
+        statusEl.className = 'text-xs font-mono text-[var(--text-muted)] truncate';
+        statusEl.textContent = isZh
+          ? '点击右侧按钮记录你刚用光额度的时刻，网页本地自动帮你倒数 5 小时与 7 天重置'
+          : 'Click right when you hit your cap to track your personal 5-hour and 7-day rolling reset locally';
+        return;
+      }
+
+      clearBtn.classList.remove('hidden');
+      startBtn.textContent = isZh ? '重新计时' : 'Restart';
+      const now = Date.now();
+      const rem5h = startedAt + FIVE_HOURS_MS - now;
+      const rem7d = startedAt + SEVEN_DAYS_MS - now;
+
+      statusEl.className = 'text-xs font-mono text-cyan-600 dark:text-cyan-400 font-semibold truncate';
+      statusEl.textContent = isZh
+        ? `5h 窗口: ${fmtRem(rem5h)}  ·  7天周上限: ${fmtRem(rem7d)}`
+        : `5h Cap: ${fmtRem(rem5h)}  ·  7d Weekly: ${fmtRem(rem7d)}`;
+    }
+
+    startBtn.addEventListener('click', () => {
+      try {
+        localStorage.setItem(STORAGE_KEY, String(Date.now()));
+      } catch {}
+      render();
+    });
+
+    clearBtn.addEventListener('click', () => {
+      try {
+        localStorage.removeItem(STORAGE_KEY);
+      } catch {}
+      render();
+    });
+
+    render();
+    setInterval(render, 1000);
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initPersonalTimer);
+  } else {
+    initPersonalTimer();
+  }
+</script>

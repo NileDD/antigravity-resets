@@ -67,10 +67,14 @@ const lastResetIso = latestEvent?.reset_at || '2026-11-26T18:30:00Z';
   </div>
 
   <!-- Two-Line Clean Disclaimer (Zero Orphan Characters) -->
-  <div class="pt-3 border-t border-[var(--border-subtle)] text-xs sm:text-sm space-y-1">
+  <div class="pt-3 border-t border-[var(--border-subtle)] text-xs sm:text-sm space-y-1.5">
     <div class="flex items-center justify-between text-[var(--text-secondary)]">
       <span class="text-[var(--text-muted)]">{isZh ? '预计窗口:' : 'Projected Window:'}</span>
       <span id="estimated-range-text" class="font-mono text-[var(--text-primary)]">-- ~ --</span>
+    </div>
+    <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
+      <span class="text-[var(--text-muted)] shrink-0">{isZh ? '7天周对齐:' : '7d Rollover:'}</span>
+      <span id="weekly-rollover-text" class="font-mono text-emerald-600 dark:text-emerald-400 text-right truncate">--</span>
     </div>
     <div class="text-[var(--text-muted)] text-xs">
       {isZh ? '基于历史实测推算 · 非官方承诺' : 'Statistical estimate · Not an official SLA'}
@@ -101,6 +105,7 @@ const lastResetIso = latestEvent?.reset_at || '2026-11-26T18:30:00Z';
     const statusBadge = document.getElementById('countdown-status-badge');
     const statusText = document.getElementById('countdown-status-text');
     const estimatedRangeText = document.getElementById('estimated-range-text');
+    const weeklyRolloverText = document.getElementById('weekly-rollover-text');
     const medianLabel = document.getElementById('progress-median-label');
 
     const labelEl = document.getElementById('countdown-label-text');
@@ -126,6 +131,21 @@ const lastResetIso = latestEvent?.reset_at || '2026-11-26T18:30:00Z';
       if (medianLabel) {
         const days = (medianSec / 86400).toFixed(1);
         medianLabel.textContent = isZh ? `中位 ~${days} 天` : `Median ~${days}d`;
+      }
+      if (weeklyRolloverText && lastResetMs > 0) {
+        const weekMs = 7 * 86400 * 1000;
+        const cycles = Math.max(0, Math.floor((Date.now() - lastResetMs) / weekMs));
+        const nextRollover = new Date(lastResetMs + (cycles + 1) * weekMs);
+        if (cycles >= 1) {
+          const lastRollover = new Date(lastResetMs + cycles * weekMs);
+          weeklyRolloverText.textContent = isZh
+            ? `第${cycles}轮 ${formatDateClean(lastRollover)} · 下轮 ${formatDateClean(nextRollover).slice(0, 5)}`
+            : `Cycle #${cycles} (${formatDateClean(lastRollover)}) · Next ${formatDateClean(nextRollover).slice(0, 5)}`;
+        } else {
+          weeklyRolloverText.textContent = isZh
+            ? `第1轮将于 ${formatDateClean(nextRollover)} 到达`
+            : `Cycle #1 on ${formatDateClean(nextRollover)}`;
+        }
       }
     }
     updateRangeDisplay();

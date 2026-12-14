@@ -82,5 +82,23 @@ const articleJsonLd = {
         GET https://reset-antigravity.com/api/resets?limit=20
       </div>
     </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">5. 5 小时与周配额省流实战技巧（减少无效消耗）</h2>
+      <ul class="list-disc pl-5 space-y-2 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        <li><strong>一个独立任务开一个新对话：</strong>超长对话每次追问都会把前面几万字上下文重新喂给模型，极快耗光 5 小时与周上限；做完一个模块就新建会话。</li>
+        <li><strong>轻重任务分层选模型：</strong>简单改文案、补单测尽量切轻量快速模型；把主力旗舰模型的配额留给复杂重构和疑难 Bug。</li>
+        <li><strong>精准贴片段而非整段终端日志：</strong>只给报错关键行和文件路径，能明显降低单次请求的 token 消耗。</li>
+      </ul>
+    </section>
+
+    <section class="openstatus-card p-6 sm:p-8 space-y-3">
+      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">6. Banked Reset（Gemini 重置卡）避坑指南</h2>
+      <ul class="list-disc pl-5 space-y-2 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+        <li><strong>先看有效期再决定留不留：</strong>账户里的重置卡通常带截止日期（如 <em>Expires Dec 17</em>），快过期的卡一定要趁高强度编码时用掉，过期作废。</li>
+        <li><strong>别在自然刷新前几十分钟浪费卡：</strong>配合首页的 <a href="/zh/#personal-timer-bar" class="text-cyan-600 dark:text-cyan-400 underline">个人 5h/7d 倒计时条</a>，如果距离 5 小时自然恢复只剩十几分钟，等一等就行，别白白烧掉一张卡。</li>
+        <li><strong>全网重置不消耗个人卡：</strong>官方团队在 X 宣布的「全球配额重置」会全员免费清零，不会扣减你的 Banked Reset 库存。</li>
+      </ul>
+    </section>
   </article>
 </BaseLayout>

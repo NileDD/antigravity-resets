@@ -34,8 +34,8 @@ const medianInterval = intervals.length === 0
 
 <BaseLayout
   locale="en"
-  title="Antigravity Reset Tracker — Live Quota Reset Countdown & Alerts"
-  description="Live Google Antigravity quota reset tracker: check the latest global reset, projected countdown window, 26-week history, and get instant email or RSS alerts."
+  title="Did Antigravity Reset Today? Live Quota Tracker"
+  description="Did Google Antigravity reset its quota today? See the latest confirmed global reset with exact time, evidence from official X posts, the projected next window, 26-week history, and email or RSS alerts."
 >
   <PlannedNoticeBanner locale="en" />
   <!-- Tier 1: Open-Frame Minimalist Hero (No Enclosing Box, Clear H1 & Stopwatch) -->
@@ -49,14 +49,10 @@ const medianInterval = intervals.length === 0
       <CountdownModule locale="en" latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
     </div>
     <div class="h-full">
-      <TapButton locale="en" />
+      <PersonalTimerBar locale="en" stacked />
     </div>
   </section>
 
-  <!-- Tier 2b: Personal 5h / 7d Rolling Window Helper -->
-  <section>
-    <PersonalTimerBar locale="en" />
-  </section>
 
   <!-- Tier 3: OpenStatus 90-Day Status Pulse & 26-Week Calendar Grid -->
   <section>
@@ -71,6 +67,11 @@ const medianInterval = intervals.length === 0
   <!-- Tier 5: Vertical Evidence Timeline -->
   <section>
     <EventHistoryTable locale="en" events={events} />
+  </section>
+
+  <!-- Community easter egg: kept below the verified evidence so authority comes first -->
+  <section>
+    <TapButton locale="en" />
   </section>
 
   <!-- Tier 6: SEO-Friendly Minimalist FAQ -->

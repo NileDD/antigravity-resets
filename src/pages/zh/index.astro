@@ -34,8 +34,8 @@ const medianInterval = intervals.length === 0
 
 <BaseLayout
   locale="zh"
-  title="Antigravity 重置监测 — Google 反重力配额重置倒计时、历史与提醒"
-  description="实时监测 Google Antigravity 全球配额重置：提供最新官方实锤时间线、重置倒计时窗口、26周热力图，以及免费邮件与 RSS 订阅提醒。"
+  title="Antigravity 今天重置了吗？配额重置实时监测与提醒"
+  description="Antigravity 今天重置配额了吗？查看最近一次经官方确认的全球重置时间、X 官方推文证据、下次预测窗口、26 周历史，并可订阅邮件或 RSS 提醒。"
 >
   <PlannedNoticeBanner locale="zh" />
   <!-- 第 1 段：开放式大字 Hero（无外框，唯一醒目 H1 与正向秒表） -->
@@ -49,14 +49,10 @@ const medianInterval = intervals.length === 0
       <CountdownModule locale="zh" latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
     </div>
     <div class="h-full">
-      <TapButton locale="zh" />
+      <PersonalTimerBar locale="zh" stacked />
     </div>
   </section>
 
-  <!-- 第 2b 段：个人 5h / 7d 滚动周期辅助计时条 -->
-  <section>
-    <PersonalTimerBar locale="zh" />
-  </section>
 
   <!-- 第 3 段：90 天竖向状态脉搏条 + 可切换 26 周精致日历热图 -->
   <section>
@@ -71,6 +67,11 @@ const medianInterval = intervals.length === 0
   <!-- 第 5 段：纵向实锤时间线（本地时区自动转换，带真实推文链接） -->
   <section>
     <EventHistoryTable locale="zh" events={events} />
+  </section>
+
+  <!-- Community easter egg: kept below the verified evidence so authority comes first -->
+  <section>
+    <TapButton locale="zh" />
   </section>
 
   <!-- 第 6 段：极简折叠双语 FAQ 专区 -->

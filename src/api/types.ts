@@ -45,6 +45,11 @@ export function getCorsOrigin(request?: Request): string {
 }
 
 export function jsonResponse(data: any, status = 200, headers: Record<string, string> = {}, request?: Request): Response {
+  return rawJsonResponse(JSON.stringify(data), status, headers, request);
+}
+
+/** Same as jsonResponse but takes an already-serialised JSON body (used for edge-cached payloads). */
+export function rawJsonResponse(body: string, status = 200, headers: Record<string, string> = {}, request?: Request): Response {
   const allowOrigin = getCorsOrigin(request);
 
   const corsHeaders: Record<string, string> = {
@@ -58,7 +63,7 @@ export function jsonResponse(data: any, status = 200, headers: Record<string, st
     corsHeaders['Access-Control-Allow-Origin'] = allowOrigin;
   }
 
-  return new Response(JSON.stringify(data), {
+  return new Response(body, {
     status,
     headers: {
       ...corsHeaders,
@@ -73,4 +78,16 @@ export async function sha256Hex(str: string): Promise<string> {
   return Array.from(new Uint8Array(buf))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+/**
+ * Resolve IP hashing salt without silently degrading to a hardcoded public literal in production.
+ */
+export function resolveIpHashSalt(env: Env, scope: string): string {
+  const secret = env.IP_HASH_SALT || env.ADMIN_TOKEN;
+  if (secret) return `${scope}:${secret}`;
+  if (env.ENVIRONMENT === 'production') {
+    throw new Error(`Missing IP_HASH_SALT or ADMIN_TOKEN in production (${scope})`);
+  }
+  return `dev-${scope}-salt`;
 }

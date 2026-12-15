@@ -1,4 +1,4 @@
-import { Env, ResetItem } from './types';
+import type { Env, ResetItem } from './types.ts';
 
 function escapeXml(str: string): string {
   return String(str || '')

@@ -1,4 +1,4 @@
-import { Env } from './types';
+import type { Env } from './types.ts';
 
 function escapeXml(str: string): string {
   return str

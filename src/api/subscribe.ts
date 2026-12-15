@@ -1,5 +1,5 @@
-import { Env, jsonResponse, sha256Hex } from './types';
-import { computeClientIpHash } from './resets';
+import { jsonResponse, sha256Hex, type Env } from './types.ts';
+import { computeClientIpHash } from './resets.ts';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 

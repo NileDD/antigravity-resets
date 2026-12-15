@@ -1,4 +1,5 @@
-import { Env, jsonResponse } from './types';
+import { jsonResponse, type Env } from './types.ts';
+import { purgeResetsEdgeCache } from './resets.ts';
 
 interface TelegramUpdate {
   update_id: number;
@@ -92,6 +93,7 @@ export async function handleTelegramWebhook(request: Request, env: Env): Promise
         .bind(resetId)
         .run();
 
+      await purgeResetsEdgeCache(new URL(request.url).origin);
       await answerTgCallback(botToken, cb.id, '✅ Draft Approved and Published!');
       if (chatId && messageId) {
         await editTgMessage(

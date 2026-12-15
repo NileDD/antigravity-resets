@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../src/api/index.ts';
+import { handleGetResets, purgeResetsEdgeCache } from '../src/api/resets.ts';
+import { resolveIpHashSalt } from '../src/api/types.ts';
+
+function createFakeCache() {
+  const store = new Map();
+  return {
+    store,
+    async match(req) {
+      const key = typeof req === 'string' ? req : req.url;
+      const val = store.get(key);
+      return val ? val.clone() : undefined;
+    },
+    async put(req, res) {
+      const key = typeof req === 'string' ? req : req.url;
+      store.set(key, res.clone());
+    },
+    async delete(req) {
+      const key = typeof req === 'string' ? req : req.url;
+      return store.delete(key);
+    }
+  };
+}
+
+function createFakeDb(queries = []) {
+  return {
+    prepare(sql) {
+      queries.push(sql);
+      return {
+        bind() {
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM tap_rate_limits')) return { hits: 0 };
+          return null;
+        },
+        async all() {
+          if (sql.includes('ORDER BY reset_at DESC')) {
+            return {
+              results: [
+                {
+                  id: 1,
+                  event_uid: 'x-status-2129336314948681895',
+                  reset_at: '2026-12-05T22:05:13Z',
+                  status: 'published',
+                  event_kind: 'confirmed',
+                  confidence: 'high',
+                  scope: 'global',
+                  source_type: 'x_rss',
+                  source_url: 'https://x.com/_mohansolo/status/2129336314948681895',
+                  source_author: '@_mohansolo',
+                  summary_en: 'Reset confirmed.',
+                  summary_zh: '重置已确认。',
+                  notified_at: null,
+                  created_at: '2026-12-05 22:05:13'
+                }
+              ]
+            };
+          }
+          if (sql.includes('ORDER BY reset_at ASC')) {
+            return {
+              results: [
+                { reset_at: '2026-12-01T06:19:52Z' },
+                { reset_at: '2026-12-05T22:05:13Z' }
+              ]
+            };
+          }
+          return { results: [] };
+        },
+        async run() {
+          return { meta: { changes: 0 } };
+        }
+      };
+    }
+  };
+}
+
+test('API Worker - handleGetResets caches in edge cache and skips D1 on cache hit', async () => {
+  const prevCaches = globalThis.caches;
+  const fakeCache = createFakeCache();
+  globalThis.caches = { default: fakeCache };
+
+  try {
+    const queries = [];
+    const env = { DB: createFakeDb(queries), IP_HASH_SALT: 'test-salt' };
+    const req1 = new Request('https://reset-antigravity.com/api/resets?limit=50');
+    const res1 = await handleGetResets(req1, env);
+    assert.equal(res1.status, 200);
+    assert.match(res1.headers.get('Cache-Control') || '', /s-maxage=30/);
+    const body1 = await res1.json();
+    assert.equal(body1.items.length, 1);
+    assert.ok(queries.length >= 4, 'first request queries D1');
+
+    // Second request must serve from edge cache with zero D1 queries
+    const hitQueries = [];
+    const envHit = { DB: createFakeDb(hitQueries), IP_HASH_SALT: 'test-salt' };
+    const req2 = new Request('https://reset-antigravity.com/api/resets?limit=50');
+    const res2 = await handleGetResets(req2, envHit);
+    assert.equal(res2.status, 200);
+    const body2 = await res2.json();
+    assert.equal(body2.items[0].event_uid, 'x-status-2129336314948681895');
+    assert.equal(hitQueries.length, 0, 'edge cache hit must not touch D1');
+
+    // Purge clears cached key
+    await purgeResetsEdgeCache('https://reset-antigravity.com');
+    const afterPurgeQueries = [];
+    await handleGetResets(
+      new Request('https://reset-antigravity.com/api/resets?limit=50'),
+      { DB: createFakeDb(afterPurgeQueries), IP_HASH_SALT: 'test-salt' }
+    );
+    assert.ok(afterPurgeQueries.length > 0, 'purged cache should re-query D1');
+  } finally {
+    globalThis.caches = prevCaches;
+  }
+});
+
+test('API Worker - HEAD /api/resets and HEAD /feed.xml return 200 with empty body and do not log pageviews', async () => {
+  const queries = [];
+  const env = { DB: createFakeDb(queries), IP_HASH_SALT: 'test-salt' };
+  const waitUntilPromises = [];
+  const ctx = {
+    waitUntil(p) {
+      waitUntilPromises.push(p);
+    },
+    passThroughOnException() {}
+  };
+
+  const headResets = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/resets?limit=1', {
+      method: 'HEAD',
+      headers: { 'X-Agy-Pageview': '1', 'User-Agent': 'Mozilla/5.0' }
+    }),
+    env,
+    ctx
+  );
+  await Promise.all(waitUntilPromises);
+
+  assert.equal(headResets.status, 200);
+  assert.equal(await headResets.text(), '');
+  assert.equal(headResets.headers.get('Content-Type'), 'application/json');
+  assert.ok(
+    !queries.some((sql) => sql.includes('daily_visits')),
+    'HEAD request must not record a pageview'
+  );
+
+  const headFeed = await worker.fetch(
+    new Request('https://reset-antigravity.com/feed.xml', { method: 'HEAD' }),
+    env,
+    ctx
+  );
+  assert.equal(headFeed.status, 200);
+  assert.equal(await headFeed.text(), '');
+  assert.match(headFeed.headers.get('Content-Type') || '', /xml/);
+});
+
+test('Security - resolveIpHashSalt fails closed in production if no secret is set', () => {
+  assert.throws(
+    () => resolveIpHashSalt({ DB: {}, ENVIRONMENT: 'production' }, 'tap'),
+    /Missing IP_HASH_SALT or ADMIN_TOKEN/
+  );
+  assert.equal(
+    resolveIpHashSalt({ DB: {}, ENVIRONMENT: 'production', IP_HASH_SALT: 'abc' }, 'tap'),
+    'tap:abc'
+  );
+  assert.equal(
+    resolveIpHashSalt({ DB: {}, ENVIRONMENT: 'production', ADMIN_TOKEN: 'adm' }, 'tap'),
+    'tap:adm'
+  );
+  assert.equal(resolveIpHashSalt({ DB: {} }, 'tap'), 'dev-tap-salt');
+});

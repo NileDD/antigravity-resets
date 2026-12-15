@@ -34,7 +34,7 @@ jobs:
       - name: Build Static Site
         run: pnpm run build
 
-      - name: Run Test Suite (28 Tests)
+      - name: Run Test Suite
         run: node --test tests/*.test.mjs
 
       - name: Run TypeScript Strict Typecheck

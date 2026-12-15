@@ -5,7 +5,7 @@ import {
   fetchAntigravityResetOrg,
   fetchAntigravityResetOnline
 } from './sources.ts';
-import { isDuplicateEvent, classifyCandidate } from './classifier.ts';
+import { isDuplicateEvent, classifyCandidate, findPendingTrackerRow } from './classifier.ts';
 import { generateResetSummary } from './summarizer.ts';
 import { evaluateAndTriggerAlerts } from './alerts.ts';
 import { getIngestHealthStatus } from './health.ts';
@@ -94,20 +94,30 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
 
     for (const candidate of candidates) {
       try {
+        // Corroboration: an official first-hand post may promote a tracker-sourced pending row
+        const preClassified =
+          candidate.source_type !== 'primary_tracker' ? classifyCandidate(candidate) : null;
+        const promotable =
+          preClassified?.status === 'published'
+            ? await findPendingTrackerRow(env.DB, candidate)
+            : null;
+
         // Deduplication against DB with tweet status ID & 2hr proximity
-        const isDup = await isDuplicateEvent(
-          env.DB,
-          candidate.event_uid,
-          candidate.reset_at,
-          candidate.source_url
-        );
-        if (isDup) {
-          result.skipped++;
-          continue;
+        if (!promotable) {
+          const isDup = await isDuplicateEvent(
+            env.DB,
+            candidate.event_uid,
+            candidate.reset_at,
+            candidate.source_url
+          );
+          if (isDup) {
+            result.skipped++;
+            continue;
+          }
         }
 
         // Classify candidate
-        const classified = classifyCandidate(candidate);
+        const classified = preClassified ?? classifyCandidate(candidate);
         if (!classified) {
           result.skipped++;
           continue;
@@ -131,6 +141,33 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
             classified.summary_en = aiSummary.summary_en;
             classified.summary_zh = aiSummary.summary_zh;
           }
+        }
+
+        if (promotable) {
+          const promoted = await env.DB.prepare(
+            `UPDATE resets SET status = 'published', confidence = 'high', event_kind = ?, reset_at = ?,
+               source_type = ?, source_url = ?, source_author = ?, summary_en = ?, summary_zh = ?
+             WHERE id = ? AND status = 'pending'
+             RETURNING id, created_at`
+          )
+            .bind(
+              classified.event_kind,
+              classified.reset_at,
+              classified.source_type,
+              classified.source_url,
+              classified.source_author || null,
+              classified.summary_en,
+              classified.summary_zh,
+              promotable.id
+            )
+            .first<{ id: number; created_at: string }>();
+          if (promoted) {
+            result.published++;
+            await dispatchPublishedReset(env, { id: promoted.id, ...classified, created_at: promoted.created_at });
+          } else {
+            result.skipped++;
+          }
+          continue;
         }
 
         // Insert into D1 database

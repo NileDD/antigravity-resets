@@ -1,6 +1,6 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
-import { formatScope, type ResetItem } from '../lib/telemetry-client';
+import { formatScope, formatSourceBadge, type ResetItem } from '../lib/telemetry-client';
 
 interface Props {
   locale?: Locale;
@@ -73,6 +73,9 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
     {sortedEvents.map((evt, idx) => {
       const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
       const scopeInfo = formatScope(evt.scope, isZh);
+      const sourceBadge = formatSourceBadge(evt.source_type, isZh);
+      const isXUrl = /(?:x|twitter)\.com\//i.test(evt.source_url || '');
+      const authorLabel = evt.source_author || (evt.source_type === 'primary_tracker' ? 'Tracker' : 'Ops');
       const prevEvt = sortedEvents[idx + 1];
       const gapDays = prevEvt
         ? ((new Date(evt.reset_at).getTime() - new Date(prevEvt.reset_at).getTime()) / 86400000).toFixed(1)
@@ -108,6 +111,11 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
                 {isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
               </span>
 
+              <!-- Source Provenance Badge -->
+              <span class={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${sourceBadge.badgeClass}`}>
+                {sourceBadge.label}
+              </span>
+
               {gapDays && Number(gapDays) > 0 && (
                 <span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
                   {isZh ? `间隔 ${gapDays} 天` : `+${gapDays}d gap`}
@@ -115,16 +123,16 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
               )}
             </div>
 
-            <!-- Prominent X Source Pill -->
+            <!-- Prominent Source Pill -->
             <a 
               href={evt.source_url} 
               target="_blank" 
               rel="noopener noreferrer" 
               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
-              <span>𝕏</span>
-              <span>{evt.source_author || '@_mohansolo'}</span>
-              <span class="text-cyan-600 dark:text-cyan-400">↗</span>
+              <span>{isXUrl ? '𝕏' : '↗'}</span>
+              <span>{authorLabel}</span>
+              {isXUrl && <span class="text-cyan-600 dark:text-cyan-400">↗</span>}
             </a>
           </div>
 
@@ -140,7 +148,7 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
 
 <!-- Pure Script (NO define:vars! NO is:inline!) -->
 <script>
-  import { fetchTelemetry, formatScope, type ResetItem } from '../lib/telemetry-client';
+  import { fetchTelemetry, formatScope, formatSourceBadge, type ResetItem } from '../lib/telemetry-client';
 
   function escapeHtml(str: string): string {
     return str
@@ -186,9 +194,11 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
     const html = sorted.map((evt, idx) => {
       const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
       const scopeInfo = formatScope(evt.scope, isZh);
+      const sourceBadge = formatSourceBadge(evt.source_type, isZh);
       const localTime = formatLocalTime(evt.reset_at);
       const cleanUtc = evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '');
-      const author = evt.source_author || '@_mohansolo';
+      const isXUrl = /(?:x|twitter)\.com\//i.test(evt.source_url || '');
+      const author = evt.source_author || (evt.source_type === 'primary_tracker' ? 'Tracker' : 'Ops');
       const safeUrl = evt.source_url.startsWith('https://') || evt.source_url.startsWith('http://') ? evt.source_url : '#';
       const prevEvt = sorted[idx + 1];
       const gapDaysNum = prevEvt
@@ -227,6 +237,9 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
               <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}">
                 ${isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
               </span>
+              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${sourceBadge.badgeClass}">
+                ${escapeHtml(sourceBadge.label)}
+              </span>
               ${gapBadge}
             </div>
             <a 
@@ -235,9 +248,9 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
               rel="noopener noreferrer" 
               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
-              <span>𝕏</span>
+              <span>${isXUrl ? '𝕏' : '↗'}</span>
               <span>${escapeHtml(author)}</span>
-              <span class="text-cyan-600 dark:text-cyan-400">↗</span>
+              ${isXUrl ? '<span class="text-cyan-600 dark:text-cyan-400">↗</span>' : ''}
             </a>
           </div>
           <p class="text-sm sm:text-base font-medium text-[var(--text-primary)] font-sans leading-relaxed">

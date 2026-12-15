@@ -104,10 +104,13 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
 
   const eventKind = detectEventKind(candidate);
   const isStrong = STRONG_KEYWORDS.some((re) => re.test(text));
-  const isPrimary = candidate.source_type === 'primary_tracker';
+  const isTrackerBackup = candidate.source_type === 'primary_tracker';
   const isOfficialAuthor = candidate.source_author ? OFFICIAL_AUTHORS.has(candidate.source_author) : false;
 
-  if (isPrimary || isStrong || (isOfficialAuthor && /reset|quota/i.test(text))) {
+  // Trust rule: only first-hand posts by official team accounts are auto-published.
+  // Third-party tracker sites (backup sources) and non-official authors can never
+  // self-certify as "VERIFIED OFFICIAL"; they go to the admin review queue instead.
+  if (!isTrackerBackup && isOfficialAuthor && (isStrong || /reset|quota/i.test(text))) {
     // High confidence
     const authorStr = candidate.source_author || 'Tracker Signal';
     return {
@@ -132,7 +135,7 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
   }
 
   // Moderate mention - flag as low confidence pending draft
-  if (/quota|reset|antigravity/i.test(text)) {
+  if (isStrong || /quota|reset|antigravity/i.test(text)) {
     return {
       event_uid: candidate.event_uid,
       reset_at: candidate.reset_at,
@@ -149,4 +152,32 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
   }
 
   return null;
+}
+
+interface PendingTrackerRow {
+  id: number;
+}
+
+/**
+ * Corroboration: when an official first-hand candidate arrives for an event that a
+ * third-party tracker already queued as `pending`, return that pending row so the caller
+ * can promote it to `published` instead of treating the official post as a duplicate.
+ */
+export async function findPendingTrackerRow(
+  db: D1Database,
+  candidate: Pick<RawCandidate, 'event_uid' | 'source_url'>
+): Promise<PendingTrackerRow | null> {
+  const byUid = await db
+    .prepare("SELECT id FROM resets WHERE event_uid = ? AND status = 'pending' AND source_type = 'primary_tracker' LIMIT 1")
+    .bind(candidate.event_uid)
+    .first<PendingTrackerRow>();
+  if (byUid) return byUid;
+
+  const statusMatch = candidate.source_url?.match(/status\/(\d+)/);
+  if (!statusMatch) return null;
+  const byStatus = await db
+    .prepare("SELECT id FROM resets WHERE status = 'pending' AND source_type = 'primary_tracker' AND source_url LIKE ? LIMIT 1")
+    .bind(`%status/${statusMatch[1]}%`)
+    .first<PendingTrackerRow>();
+  return byStatus || null;
 }

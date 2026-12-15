@@ -1,12 +1,59 @@
-import { Env, ResetItem, jsonResponse, sha256Hex } from './types';
+import { jsonResponse, rawJsonResponse, resolveIpHashSalt, sha256Hex, type Env, type ResetItem } from './types.ts';
+
+// Public reset telemetry changes only when an event is published (rare), so a short edge
+// cache removes almost all D1 reads/writes from this hot, unauthenticated endpoint while
+// max-age=0 keeps browser pageview telemetry accurate on every visit.
+const RESETS_EDGE_TTL_SECONDS = 30;
+const RESETS_CACHE_HEADERS = {
+  'Cache-Control': `public, max-age=0, s-maxage=${RESETS_EDGE_TTL_SECONDS}, must-revalidate`
+};
+
+function getEdgeCache(): Cache | null {
+  try {
+    return typeof caches !== 'undefined' ? ((caches as unknown as { default: Cache }).default ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
+export async function purgeResetsEdgeCache(origin: string): Promise<void> {
+  const edgeCache = getEdgeCache();
+  if (!edgeCache) return;
+  const limits = [1, 20, 50, 100];
+  await Promise.allSettled(
+    limits.map((limit) =>
+      edgeCache.delete(new Request(`${origin}/__edge-cache/api/resets?limit=${limit}&offset=0`))
+    )
+  );
+}
 
 export async function handleGetResets(request: Request, env: Env): Promise<Response> {
+  const url = new URL(request.url);
+  const limitParam = parseInt(url.searchParams.get('limit') || '50', 10);
+  const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10);
+  const limit = Math.min(Math.max(Number.isNaN(limitParam) ? 50 : limitParam, 1), 100);
+  const offset = Math.max(Number.isNaN(offsetParam) ? 0 : offsetParam, 0);
+
+  // Edge cache hit: skip rate-limit bookkeeping and every D1 query.
+  const edgeCache = getEdgeCache();
+  const cacheKey = new Request(`${url.origin}/__edge-cache/api/resets?limit=${limit}&offset=${offset}`);
+  if (edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        return rawJsonResponse(await hit.text(), 200, RESETS_CACHE_HEADERS, request);
+      }
+    } catch {
+      // Cache is best-effort; fall through to D1
+    }
+  }
+
   // 0. Anti-scraping sliding minute IP rate limiting (Max 15 requests / min per IP)
   const clientIp =
     request.headers.get('cf-connecting-ip') ||
     request.headers.get('x-forwarded-for') ||
     '127.0.0.1';
-  const salt = env.IP_HASH_SALT || 'antigravity-resets-salt';
+  const salt = resolveIpHashSalt(env, 'resets');
   const ipHash = await sha256Hex(`resets:${clientIp}:${salt}`);
 
   const now = new Date();
@@ -40,13 +87,6 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
   } catch {
     // Fail-open on secondary logging issues to preserve performance
   }
-
-  const url = new URL(request.url);
-  const limitParam = parseInt(url.searchParams.get('limit') || '50', 10);
-  const offsetParam = parseInt(url.searchParams.get('offset') || '0', 10);
-
-  const limit = Math.min(Math.max(limitParam, 1), 100);
-  const offset = Math.max(offsetParam, 0);
 
   // 1. Fetch paginated published confirmed resets
   const { results: items } = await env.DB.prepare(
@@ -155,7 +195,7 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
     }
   }
 
-  return jsonResponse({
+  const body = JSON.stringify({
     items: items || [],
     latest: latestItem,
     planned: activePlanned,
@@ -166,7 +206,20 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
       predictedNextWindow
     },
     heatmap
-  }, 200, {}, request);
+  });
+
+  if (edgeCache) {
+    try {
+      await edgeCache.put(
+        cacheKey,
+        new Response(body, { headers: { 'Content-Type': 'application/json', 'Cache-Control': `public, max-age=${RESETS_EDGE_TTL_SECONDS}` } })
+      );
+    } catch {
+      // best-effort
+    }
+  }
+
+  return rawJsonResponse(body, 200, RESETS_CACHE_HEADERS, request);
 }
 
 /**
@@ -205,8 +258,12 @@ export async function computeClientIpHash(request: Request, env: Env): Promise<s
     request.headers.get('cf-connecting-ip') ||
     request.headers.get('x-forwarded-for') ||
     '0.0.0.0';
-  const salt = env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : 'agy-visit-salt';
-  const data = new TextEncoder().encode(`${clientIp}:${salt}`);
+  const salt = env.IP_HASH_SALT || (env.ADMIN_TOKEN ? env.ADMIN_TOKEN.slice(0, 8) : '');
+  if (!salt && env.ENVIRONMENT === 'production') {
+    throw new Error('Missing IP_HASH_SALT or ADMIN_TOKEN in production (visit)');
+  }
+  const effectiveSalt = salt || 'dev-visit-salt';
+  const data = new TextEncoder().encode(`${clientIp}:${effectiveSalt}`);
   const digest = await crypto.subtle.digest('SHA-256', data);
   return Array.from(new Uint8Array(digest))
     .slice(0, 16)

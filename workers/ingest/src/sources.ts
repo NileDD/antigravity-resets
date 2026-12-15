@@ -32,6 +32,26 @@ function tweetIdToIso(tweetId: string): string | null {
 }
 
 /**
+ * Normalise any date-like value to an ISO string, or null when it is missing/invalid.
+ * Never falls back to "now" (AGENTS.md: zero-fabrication timestamps).
+ */
+export function toValidIso(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') return null;
+  const d = new Date(value as string | number);
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+/**
+ * Resolve the verified event time. A decodable X status ID (Snowflake) is the ground truth;
+ * otherwise use the source-claimed timestamp if it is valid; otherwise return null so the
+ * caller discards the candidate instead of inventing a time.
+ */
+export function resolveEventTime(claimed: unknown, tweetId?: string): string | null {
+  const fromSnowflake = tweetId ? tweetIdToIso(tweetId) : null;
+  return fromSnowflake || toValidIso(claimed);
+}
+
+/**
  * Priority 1 - Channel A: SocialData API (Direct primary source for official X tweets)
  * Queries user timelines for _mohansolo, kevinhou22, anshulr
  */
@@ -79,15 +99,16 @@ export async function fetchSocialDataTweets(env: IngestEnv): Promise<SourceFetch
         if (!tweet) continue;
         const text: string = tweet.full_text || tweet.text || '';
         const tweetId: string = tweet.id_str || String(tweet.id || '');
-        const createdAt: string = tweet.tweet_created_at || tweet.created_at || new Date().toISOString();
-
         if (!text || !tweetId) continue;
+
+        const resolvedAt = resolveEventTime(tweet.tweet_created_at || tweet.created_at, tweetId);
+        if (!resolvedAt) continue;
 
         // Check if tweet mentions relevant keywords
         if (/(?:reset|quota|antigravity|restore|refill|rate\s*limit|AGY)/i.test(text)) {
           candidates.push({
             event_uid: `x-status-${tweetId}`,
-            reset_at: new Date(createdAt).toISOString(),
+            reset_at: resolvedAt,
             source_type: 'socialdata',
             source_url: `https://x.com/${author}/status/${tweetId}`,
             source_author: `@${author}`,
@@ -227,7 +248,8 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
           const match = tweetUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
           const author = match ? `@${match[1]}` : (item.author || '@_mohansolo');
           const tweetId = match ? match[2] : '';
-          const resetAt = item.reset_at || item.announced_at || item.timestamp || new Date().toISOString();
+          const resetAt = resolveEventTime(item.reset_at || item.announced_at || item.timestamp, tweetId);
+          if (!resetAt) continue;
           const uid = tweetId ? `x-status-${tweetId}` : await sha256Hex(`${orgUrl}:${resetAt}`);
 
           const isPlannedHint =
@@ -238,7 +260,7 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
 
           candidates.push({
             event_uid: uid,
-            reset_at: new Date(resetAt).toISOString(),
+            reset_at: resetAt,
             source_type: 'primary_tracker',
             source_url: tweetUrl || orgUrl,
             source_author: author,
@@ -286,9 +308,7 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
         const context = html.slice(start, end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
 
         const dateMatch = context.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)/);
-        const resetAt = dateMatch
-          ? new Date(dateMatch[1]).toISOString()
-          : tweetIdToIso(tweetId);
+        const resetAt = resolveEventTime(dateMatch ? dateMatch[1] : null, tweetId);
         if (!resetAt) continue;
 
         candidates.push({
@@ -351,14 +371,14 @@ export async function fetchAntigravityResetOnline(): Promise<SourceFetchResult> 
           const match = tweetUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
           const author = match ? `@${match[1]}` : (item.author || item.source_author || '@antigravity_ops');
           const tweetId = match ? match[2] : '';
-          const resetAt = item.announced_at || item.reset_at || item.timestamp || item.at || (tweetId ? tweetIdToIso(tweetId) : null);
+          const resetAt = resolveEventTime(item.announced_at || item.reset_at || item.timestamp || item.at, tweetId);
           if (!resetAt) continue;
 
           const uid = tweetId ? `x-status-${tweetId}` : await sha256Hex(`${baseUrl}:${resetAt}`);
 
           candidates.push({
             event_uid: uid,
-            reset_at: new Date(resetAt).toISOString(),
+            reset_at: resetAt,
             source_type: 'primary_tracker',
             source_url: tweetUrl || baseUrl,
             source_author: author,
@@ -393,8 +413,9 @@ export async function fetchAntigravityResetOnline(): Promise<SourceFetchResult> 
       const dateMatch = html.match(/(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z?)/);
       const textSnippetMatch = html.match(/(?:reset|quota|antigravity)[^<>{}\n]{10,200}/i);
 
-      if (dateMatch) {
-        const resetAt = new Date(dateMatch[1]).toISOString();
+      const htmlResetAt = dateMatch ? toValidIso(dateMatch[1]) : null;
+      if (htmlResetAt) {
+        const resetAt = htmlResetAt;
         const snippet = textSnippetMatch ? textSnippetMatch[0].trim() : 'Primary tracker indicated quota reset activity.';
         const uid = await sha256Hex(`${baseUrl}:${resetAt}`);
 
@@ -437,13 +458,14 @@ function extractRssItems(xml: string): RawCandidate[] {
     const title = titleMatch ? titleMatch[1] : '';
     const desc = descMatch ? descMatch[1].replace(/<[^>]*>?/gm, '') : '';
     const link = linkMatch ? linkMatch[1].trim() : '';
-    const pubDate = pubDateMatch ? new Date(pubDateMatch[1]).toISOString() : new Date().toISOString();
-
     const fullText = `${title} ${desc}`.trim();
 
     const tweetMatch = link.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
     const author = tweetMatch ? `@${tweetMatch[1]}` : '@community';
     const tweetId = tweetMatch ? tweetMatch[2] : '';
+    const pubDate = resolveEventTime(pubDateMatch ? pubDateMatch[1] : null, tweetId);
+    // Zero-fabrication: no verifiable timestamp -> discard instead of using "now"
+    if (!pubDate) continue;
     const uid = tweetId ? `x-status-${tweetId}` : `rss-${new Date(pubDate).getTime()}`;
 
     if (/reset|quota|antigravity|refill|restore|AGY/i.test(fullText)) {

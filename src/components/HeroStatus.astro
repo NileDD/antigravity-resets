@@ -1,6 +1,6 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
-import { formatScope, formatConfidence, type ResetItem } from '../lib/telemetry-client';
+import { formatScope, formatSourceBadge, type ResetItem } from '../lib/telemetry-client';
 
 export type ResetEvent = ResetItem;
 
@@ -13,23 +13,15 @@ const { locale = 'en', latestEvent } = Astro.props;
 const t = translations[locale];
 const isZh = locale === 'zh';
 
-const fallbackEvent: ResetEvent = {
-  id: 0,
-  event_uid: 'evt-latest',
-  reset_at: '2026-11-26T18:30:00Z',
-  status: 'published',
-  confidence: 'high',
-  scope: 'all_tiers',
-  source_type: 'x_rss',
-  source_url: 'https://x.com/_mohansolo/status/2125851902009311306',
-  source_author: '@_mohansolo',
-  summary_en: 'Thanksgiving celebration: resetting Gemini quota for all Antigravity users worldwide.',
-  summary_zh: '感恩节全员特别重置：全球所有 Antigravity 用户的 Gemini 配额已完全重置并恢复上限。'
-};
-
-const event = latestEvent || fallbackEvent;
+// Zero-fabrication: the page must be built from real data. Never invent a placeholder event.
+if (!latestEvent) {
+  throw new Error('HeroStatus requires a latestEvent from data/historical-resets.json');
+}
+const event: ResetEvent = latestEvent;
 const summary = isZh ? (event.summary_zh || event.summary_en) : (event.summary_en || event.summary_zh);
 const scopeInfo = formatScope(event.scope, isZh);
+const sourceBadge = formatSourceBadge(event.source_type, isZh);
+const isXSource = /(?:x|twitter)\.com\//i.test(event.source_url || '');
 ---
 
 <div id="telemetry" class="space-y-6 pt-2 pb-4" data-locale={locale} data-reset-at={event.reset_at}>
@@ -51,6 +43,10 @@ const scopeInfo = formatScope(event.scope, isZh);
       <span id="hero-scope-text">{isZh ? scopeInfo.labelZh : scopeInfo.labelEn}</span>
     </span>
 
+    <span id="hero-source-badge" class={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${sourceBadge.badgeClass}`}>
+      <span id="hero-source-text">{sourceBadge.label}</span>
+    </span>
+
     <span id="hero-event-id" class="text-xs text-[var(--text-muted)] font-mono hidden sm:inline">
       {event.event_uid}
     </span>
@@ -63,9 +59,10 @@ const scopeInfo = formatScope(event.scope, isZh);
     </h1>
     <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
       {isZh 
-        ? '追踪每一次经官方确认的 Google Antigravity 全球配额重置与算力恢复' 
-        : 'Tracking every officially confirmed quota replenishment across Google Antigravity.'}
+        ? 'Antigravity 今天重置了吗？这里追踪每一次经官方确认的 Google Antigravity 全球配额重置与算力恢复。' 
+        : 'Did Antigravity reset today? We track every officially confirmed quota replenishment across Google Antigravity.'}
     </p>
+    <p id="hero-answer" class="text-sm sm:text-base font-semibold text-[var(--text-primary)]" aria-live="polite"></p>
   </div>
 
   <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
@@ -80,6 +77,10 @@ const scopeInfo = formatScope(event.scope, isZh);
       class="hero-number-gradient font-mono-telemetry text-6xl sm:text-8xl font-extrabold tracking-tighter flex flex-wrap items-baseline gap-x-2 sm:gap-x-4 drop-shadow-[0_0_28px_rgba(245,158,11,0.18)]"
       data-reset-at={event.reset_at}
     >
+      <div id="hero-days-wrap" class="hidden items-baseline">
+        <span id="hero-days">0</span>
+        <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '天' : 'd'}</span>
+      </div>
       <div class="flex items-baseline">
         <span id="hero-hours">--</span>
         <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{isZh ? '小时' : 'h'}</span>
@@ -112,7 +113,7 @@ const scopeInfo = formatScope(event.scope, isZh);
   <div class="openstatus-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
     <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
       <span id="hero-author-tag" class="self-start sm:self-auto shrink-0 font-mono text-xs sm:text-sm font-semibold px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
-        {event.source_author || '@antigravity_ops'}
+        {event.source_author || (event.source_type === 'primary_tracker' ? 'Tracker' : 'Ops')}
       </span>
       <p id="hero-summary-text" class="text-[var(--text-primary)] text-sm sm:text-base font-sans leading-relaxed">
         "{summary}"
@@ -126,18 +127,21 @@ const scopeInfo = formatScope(event.scope, isZh);
       rel="noopener noreferrer" 
       class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs sm:text-sm font-medium transition-colors min-h-[44px] sm:min-h-[38px]"
     >
-      <span>{isZh ? '在 X 查看 ↗' : 'View on X ↗'}</span>
+      <span id="hero-evidence-label">{isXSource ? (isZh ? '在 X 查看 ↗' : 'View on X ↗') : (isZh ? '查看来源 ↗' : 'View Source ↗')}</span>
     </a>
   </div>
 </div>
 
 <!-- Pure Script for Hero Ticker (NO define:vars!) -->
 <script>
-  import { fetchTelemetry, formatScope } from '../lib/telemetry-client';
+  import { fetchTelemetry, formatScope, formatSourceBadge } from '../lib/telemetry-client';
 
   function initHeroTicker() {
     const rootEl = document.getElementById('telemetry');
     const counterEl = document.getElementById('hero-time-counter');
+    const daysEl = document.getElementById('hero-days');
+    const daysWrapEl = document.getElementById('hero-days-wrap');
+    const answerEl = document.getElementById('hero-answer');
     const hoursEl = document.getElementById('hero-hours');
     const minutesEl = document.getElementById('hero-minutes');
     const secondsEl = document.getElementById('hero-seconds');
@@ -172,9 +176,31 @@ const scopeInfo = formatScope(event.scope, isZh);
       const diffMs = Math.max(0, now - resetTimestamp);
       const totalSeconds = Math.floor(diffMs / 1000);
 
-      const hours = Math.floor(totalSeconds / 3600);
+      const days = Math.floor(totalSeconds / 86400);
+      const hours = Math.floor((totalSeconds % 86400) / 3600);
       const minutes = Math.floor((totalSeconds % 3600) / 60);
       const seconds = totalSeconds % 60;
+
+      if (daysEl && daysWrapEl) {
+        daysEl.textContent = String(days);
+        daysWrapEl.classList.toggle('hidden', days === 0);
+        daysWrapEl.classList.toggle('flex', days > 0);
+      }
+      if (answerEl) {
+        // Honest, data-driven answer to the primary search intent
+        const sameDay = days === 0 && totalSeconds < 86400;
+        if (sameDay) {
+          const h = Math.floor(totalSeconds / 3600);
+          const m = Math.floor((totalSeconds % 3600) / 60);
+          answerEl.textContent = isZh
+            ? `是的：最近一次确认重置发生在 ${h > 0 ? `${h} 小时 ` : ''}${m} 分钟前。`
+            : `Yes: the latest confirmed reset was ${h > 0 ? `${h}h ` : ''}${m}m ago.`;
+        } else {
+          answerEl.textContent = isZh
+            ? `暂未：距上次确认重置已过去 ${days} 天 ${hours} 小时。`
+            : `Not yet: ${days}d ${hours}h since the last confirmed reset.`;
+        }
+      }
 
       hoursEl.textContent = String(hours);
       minutesEl.textContent = String(minutes).padStart(2, '0');
@@ -203,7 +229,9 @@ const scopeInfo = formatScope(event.scope, isZh);
         if (utcEl) utcEl.textContent = live.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '');
 
         const authorEl = document.getElementById('hero-author-tag');
-        if (authorEl && live.source_author) authorEl.textContent = live.source_author;
+        if (authorEl) {
+          authorEl.textContent = live.source_author || (live.source_type === 'primary_tracker' ? 'Tracker' : 'Ops');
+        }
 
         const summaryEl = document.getElementById('hero-summary-text');
         if (summaryEl) {
@@ -213,6 +241,21 @@ const scopeInfo = formatScope(event.scope, isZh);
         const linkEl = document.getElementById('hero-evidence-link') as HTMLAnchorElement;
         if (linkEl && live.source_url) {
           linkEl.href = live.source_url;
+          const labelEl = document.getElementById('hero-evidence-label');
+          if (labelEl) {
+            const isX = /(?:x|twitter)\.com\//i.test(live.source_url);
+            labelEl.textContent = isX
+              ? (isZh ? '在 X 查看 ↗' : 'View on X ↗')
+              : (isZh ? '查看来源 ↗' : 'View Source ↗');
+          }
+        }
+
+        const srcInfo = formatSourceBadge(live.source_type, isZh);
+        const srcTextEl = document.getElementById('hero-source-text');
+        if (srcTextEl) srcTextEl.textContent = srcInfo.label;
+        const srcBadgeEl = document.getElementById('hero-source-badge');
+        if (srcBadgeEl) {
+          srcBadgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${srcInfo.badgeClass}`;
         }
 
         const scopeInfo = formatScope(live.scope, isZh);

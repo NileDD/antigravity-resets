@@ -1,4 +1,5 @@
-import { Env, ResetItem, jsonResponse } from './types';
+import { jsonResponse, type Env, type ResetItem } from './types.ts';
+import { purgeResetsEdgeCache } from './resets.ts';
 
 export function checkAdminAuth(request: Request, env: Env): boolean {
   if (!env.ADMIN_TOKEN) return false;
@@ -75,6 +76,7 @@ export async function handleAdminCreateReset(request: Request, env: Env): Promis
     )
     .first<ResetItem>();
 
+  await purgeResetsEdgeCache(new URL(request.url).origin);
   return jsonResponse({ success: true, item: res }, 201);
 }
 
@@ -131,6 +133,7 @@ export async function handleAdminPatchReset(request: Request, env: Env, idStr: s
   const sql = `UPDATE resets SET ${updates.join(', ')} WHERE id = ? RETURNING *`;
   const updated = await env.DB.prepare(sql).bind(...bindings).first<ResetItem>();
 
+  await purgeResetsEdgeCache(new URL(request.url).origin);
   return jsonResponse({ success: true, item: updated });
 }
 
@@ -438,6 +441,7 @@ export async function handleAdminPatchGrowth(request: Request, env: Env, idStr: 
     .bind(...bindings)
     .first<GrowthItem>();
 
+  await purgeResetsEdgeCache(new URL(request.url).origin);
   return jsonResponse({ success: true, item: updated });
 }
 

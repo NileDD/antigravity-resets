@@ -3,16 +3,18 @@ import type { Locale } from '../i18n/translations';
 
 interface Props {
   locale?: Locale;
+  /** Card layout (used beside the countdown) instead of the slim full-width bar */
+  stacked?: boolean;
 }
 
-const { locale = 'en' } = Astro.props;
+const { locale = 'en', stacked = false } = Astro.props;
 const isZh = locale === 'zh';
 ---
 
 <div
   id="personal-timer-bar"
   data-locale={locale}
-  class="openstatus-card px-5 py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+  class:list={['openstatus-card flex flex-col justify-between gap-3', stacked ? 'h-full p-5 sm:p-6 gap-4' : 'px-5 py-3.5 sm:flex-row sm:items-center']}
 >
   <div class="flex items-start sm:items-center gap-3 min-w-0">
     <div class="w-8 h-8 rounded-lg bg-cyan-500/12 border border-cyan-500/25 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">
@@ -24,13 +26,21 @@ const isZh = locale === 'zh';
       <div class="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
         {isZh ? '我的个人额度倒计时 (5h / 7d 滚动周期)' : 'Personal Quota Timer (5h / 7d Rolling Window)'}
       </div>
-      <div id="personal-timer-status" class="text-xs font-mono text-[var(--text-muted)] truncate">
+      <div id="personal-timer-status" class="text-xs font-mono text-[var(--text-muted)] break-words">
         {isZh
-          ? '点击右侧按钮记录你刚用光额度的时刻，网页本地自动帮你倒数 5 小时与 7 天重置'
-          : 'Click right when you hit your cap to track your personal 5-hour and 7-day rolling reset locally'}
+          ? '用光额度时点一下按钮，网页会在本地为你倒数 5 小时与 7 天重置'
+          : 'Tap the button when you hit your cap to count down your personal 5-hour and 7-day reset locally'}
       </div>
     </div>
   </div>
+
+  {stacked && (
+    <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+      {isZh
+        ? '全球重置是官方不定期的集体补充；你个人账号的额度则按 5 小时和 7 天滚动周期刷新，两者互相独立。这个计时器只保存在你的浏览器里，不会上传任何数据。'
+        : 'Global resets are unscheduled, team-wide replenishments. Your own account refreshes on a rolling 5-hour and 7-day cycle, independent of them. This timer lives only in your browser and uploads nothing.'}
+    </p>
+  )}
 
   <div class="flex items-center gap-2 shrink-0">
     <button
@@ -83,10 +93,10 @@ const isZh = locale === 'zh';
       if (!startedAt || isNaN(startedAt) || startedAt <= 0) {
         clearBtn.classList.add('hidden');
         startBtn.textContent = isZh ? '刚用光额度 · 开始计时' : 'Exhausted Now · Start';
-        statusEl.className = 'text-xs font-mono text-[var(--text-muted)] truncate';
+        statusEl.className = 'text-xs font-mono text-[var(--text-muted)] break-words';
         statusEl.textContent = isZh
-          ? '点击右侧按钮记录你刚用光额度的时刻，网页本地自动帮你倒数 5 小时与 7 天重置'
-          : 'Click right when you hit your cap to track your personal 5-hour and 7-day rolling reset locally';
+          ? '用光额度时点一下按钮，网页会在本地为你倒数 5 小时与 7 天重置'
+          : 'Tap the button when you hit your cap to count down your personal 5-hour and 7-day reset locally';
         return;
       }
 
@@ -96,7 +106,7 @@ const isZh = locale === 'zh';
       const rem5h = startedAt + FIVE_HOURS_MS - now;
       const rem7d = startedAt + SEVEN_DAYS_MS - now;
 
-      statusEl.className = 'text-xs font-mono text-cyan-600 dark:text-cyan-400 font-semibold truncate';
+      statusEl.className = 'text-xs font-mono text-cyan-600 dark:text-cyan-400 font-semibold break-words';
       statusEl.textContent = isZh
         ? `5h 窗口: ${fmtRem(rem5h)}  ·  7天周上限: ${fmtRem(rem7d)}`
         : `5h Cap: ${fmtRem(rem5h)}  ·  7d Weekly: ${fmtRem(rem7d)}`;

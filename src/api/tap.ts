@@ -1,4 +1,4 @@
-import { Env, jsonResponse, sha256Hex } from './types';
+import { jsonResponse, resolveIpHashSalt, sha256Hex, type Env } from './types.ts';
 
 export async function handleGetTap(request: Request, env: Env): Promise<Response> {
   const currentHourBucket = `hour:${new Date().toISOString().slice(0, 13)}`;
@@ -29,7 +29,7 @@ export async function handlePostTap(request: Request, env: Env): Promise<Respons
 
   // 1. Sliding minute IP rate limiting
   const clientIp = request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For') || '127.0.0.1';
-  const salt = env.IP_HASH_SALT || 'antigravity-tap-salt';
+  const salt = resolveIpHashSalt(env, 'tap');
   const ipHash = await sha256Hex(`${clientIp}:${salt}`);
 
   const now = new Date();

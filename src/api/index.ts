@@ -1,10 +1,10 @@
-import { Env, jsonResponse } from './types';
-import { handleGetResets, recordPageVisit } from './resets';
-import { handleGetTap, handlePostTap } from './tap';
-import { handleSubscribe, handleVerify, handleUnsubscribe } from './subscribe';
-import { handleTelegramWebhook } from './telegram';
-import { handleGetBadgeSvg } from './badge';
-import { handleGetRssFeed } from './feed';
+import { jsonResponse, type Env } from './types.ts';
+import { handleGetResets, recordPageVisit } from './resets.ts';
+import { handleGetTap, handlePostTap } from './tap.ts';
+import { handleSubscribe, handleVerify, handleUnsubscribe } from './subscribe.ts';
+import { handleTelegramWebhook } from './telegram.ts';
+import { handleGetBadgeSvg } from './badge.ts';
+import { handleGetRssFeed } from './feed.ts';
 import {
   handleAdminGetResets,
   handleAdminCreateReset,
@@ -16,10 +16,21 @@ import {
   handleAdminCreateGrowth,
   handleAdminPatchGrowth,
   handleAdminDeleteGrowth
-} from './admin';
+} from './admin.ts';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
+    // HEAD support for uptime monitors / link checkers: run as GET, return headers only
+    if (request.method === 'HEAD') {
+      const headPath = new URL(request.url).pathname;
+      if (headPath.startsWith('/api/') || headPath.endsWith('/feed.xml')) {
+        const headers = new Headers(request.headers);
+        headers.delete('x-agy-pageview');
+        const getRes = await this.fetch(new Request(request.url, { method: 'GET', headers }), env, ctx);
+        return new Response(null, { status: getRes.status, headers: getRes.headers });
+      }
+    }
+
     const url = new URL(request.url);
     const { pathname, hostname } = url;
 

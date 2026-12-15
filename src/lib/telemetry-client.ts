@@ -78,14 +78,30 @@ export function formatConfidence(confidence: string, isZh = true): string {
 }
 
 export function formatSourceType(sourceType: string, isZh = true): string {
+  return formatSourceBadge(sourceType, isZh).label;
+}
+
+export function formatSourceBadge(
+  sourceType: string,
+  isZh = true
+): { label: string; badgeClass: string } {
   const s = (sourceType || '').toLowerCase();
-  if (s === 'x_rss' || s === 'x' || s === 'twitter') {
-    return isZh ? 'X 官方推文' : 'OFFICIAL X POST';
+  if (s === 'x_rss' || s === 'x' || s === 'twitter' || s === 'socialdata') {
+    return {
+      label: isZh ? 'X 官方直证' : 'OFFICIAL X POST',
+      badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
+    };
   }
   if (s === 'primary_tracker') {
-    return isZh ? '全网监控遥测' : 'PRIMARY TELEMETRY';
+    return {
+      label: isZh ? '第三方追踪转述' : 'TRACKER RELAY',
+      badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
+    };
   }
-  return isZh ? '官方运维日志' : 'OPS TELEMETRY';
+  return {
+    label: isZh ? '人工核验录入' : 'MANUAL VERIFIED',
+    badgeClass: 'bg-zinc-500/10 text-[var(--text-secondary)] border-[var(--border-subtle)]'
+  };
 }
 
 // Global cached telemetry promise to prevent duplicated network calls

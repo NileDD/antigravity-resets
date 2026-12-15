@@ -18,7 +18,7 @@
 
   --text-primary: #fafafa;
   --text-secondary: #b4b4be;
-  --text-muted: #80808c;
+  --text-muted: #8a8a96;
   
   --accent-ok: #10b981;
   --accent-warn: #f59e0b;
@@ -48,7 +48,7 @@ html.light {
 
   --text-primary: #241F1A;
   --text-secondary: #4A4137;
-  --text-muted: #786D61;
+  --text-muted: #6b6054;
   
   --accent-ok: #059669;
   --accent-warn: #d97706;

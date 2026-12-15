@@ -51,7 +51,7 @@ const isZh = locale === 'zh';
         id="btn-strike-fish"
         type="button"
         class="group relative z-10 w-[92px] sm:w-[100px] aspect-[2/3] rounded-xl p-[2px] bg-gradient-to-b from-amber-400 via-yellow-300 to-amber-600 shadow-[0_6px_22px_rgba(245,158,11,0.30)] hover:shadow-[0_8px_32px_rgba(245,158,11,0.60)] hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400"
-        aria-label={t.woodenFish.strikeButton}
+        aria-label={isZh ? '点我重置额度：祈愿 +1' : 'Pray +1: tap to pray for a quota reset'}
         title={isZh ? '点击 Saint Varun 祈愿降额度' : 'Tap Saint Varun to pray for a reset'}
       >
         <img 

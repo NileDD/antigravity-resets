@@ -9,6 +9,10 @@ export default defineConfig({
   integrations: [
     sitemap({
       filter: (page) => !page.includes('/admin') && !page.includes('/404'),
+      serialize(item) {
+        item.lastmod = new Date().toISOString();
+        return item;
+      },
       i18n: {
         defaultLocale: 'en',
         locales: {

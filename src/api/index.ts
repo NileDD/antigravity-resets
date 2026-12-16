@@ -34,15 +34,32 @@ export default {
     const url = new URL(request.url);
     const { pathname, hostname } = url;
 
-    // 0. Redirect www to apex domain (SEO best practice: 301 to reset-antigravity.com)
-    if (hostname === 'www.reset-antigravity.com') {
+    // 0. Redirect www and *.workers.dev to canonical apex domain (301)
+    if (hostname === 'www.reset-antigravity.com' || hostname.endsWith('.workers.dev')) {
       url.hostname = 'reset-antigravity.com';
+      url.protocol = 'https:';
       return Response.redirect(url.toString(), 301);
     }
 
     // 0.1 Normalize mixed-case /zh-Hant URLs to lowercase canonical /zh-hant
     if (pathname === '/zh-Hant' || pathname.startsWith('/zh-Hant/')) {
-      url.pathname = `/zh-hant${pathname.slice('/zh-Hant'.length)}`;
+      const rest = pathname.slice('/zh-Hant'.length);
+      const suffix = rest === '' ? '/' : (rest.endsWith('/') || /\.[a-z0-9]+$/i.test(rest) ? rest : `${rest}/`);
+      url.pathname = `/zh-hant${suffix}`;
+      return Response.redirect(url.toString(), 301);
+    }
+
+    // 0.2 Permanent 301 trailing-slash normalization for extensionless static page routes
+    // (avoids Cloudflare auto-trailing-slash issuing temporary 307 redirects on /guide, /faq, /zh, etc.)
+    if (
+      (request.method === 'GET' || request.method === 'HEAD') &&
+      pathname !== '/' &&
+      !pathname.endsWith('/') &&
+      !pathname.startsWith('/api/') &&
+      !pathname.startsWith('/_astro/') &&
+      !/\.[a-z0-9]+$/i.test(pathname)
+    ) {
+      url.pathname = `${pathname}/`;
       return Response.redirect(url.toString(), 301);
     }
 

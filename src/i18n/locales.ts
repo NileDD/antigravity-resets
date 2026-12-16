@@ -118,7 +118,9 @@ export function stripLocalePrefix(pathname: string): string {
 }
 
 /**
- * Build a localized URL path for a given locale and logical subPath ('/', '/guide', '/faq', '/#subscribe', etc.).
+ * Build a canonical localized URL path with trailing slash for page routes
+ * (matches Astro static directory output, sitemap, and <link rel="canonical"> so
+ * internal links never trigger 307 redirects).
  */
 export function localePath(locale: Locale, subPath = '/'): string {
   const prefix = LOCALE_META[locale].pathPrefix;
@@ -128,6 +130,12 @@ export function localePath(locale: Locale, subPath = '/'): string {
   if (subPath.startsWith('#')) {
     return prefix ? `${prefix}/${subPath}` : `/${subPath}`;
   }
-  const normalized = subPath.startsWith('/') ? subPath : `/${subPath}`;
-  return `${prefix}${normalized}`;
+  const hashIdx = subPath.indexOf('#');
+  const rawPath = hashIdx >= 0 ? subPath.slice(0, hashIdx) : subPath;
+  const hash = hashIdx >= 0 ? subPath.slice(hashIdx) : '';
+  const normalized = rawPath.startsWith('/') ? rawPath : `/${rawPath}`;
+  const withSlash = normalized.endsWith('/') || /\.[a-z0-9]+$/i.test(normalized)
+    ? normalized
+    : `${normalized}/`;
+  return `${prefix}${withSlash}${hash}`;
 }

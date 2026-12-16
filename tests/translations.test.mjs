@@ -54,7 +54,9 @@ test('i18n - Traditional Chinese uses BCP 47 zh-Hant strictly (zero zh-TW / zh_T
   assert.equal(LOCALE_META['zh-Hant'].hreflang, 'zh-Hant');
   assert.equal(LOCALE_META['zh-Hant'].htmlLang, 'zh-Hant');
   assert.equal(localePath('zh-Hant', '/'), '/zh-hant/');
-  assert.equal(localePath('zh-Hant', '/guide'), '/zh-hant/guide');
+  assert.equal(localePath('zh-Hant', '/guide'), '/zh-hant/guide/');
+  assert.equal(localePath('en', '/guide#badge'), '/guide/#badge');
+  assert.equal(localePath('ja', '/faq'), '/ja/faq/');
   assert.equal(stripLocalePrefix('/zh-hant/guide'), '/guide');
   assert.equal(stripLocalePrefix('/zh-hant/'), '/');
   assert.equal(stripLocalePrefix('/zh/faq'), '/faq');

@@ -200,10 +200,27 @@ test('API Worker - POST /api/pageview returns 204 and records real browser subpa
   assert.ok(queries.some((sql) => sql.includes('daily_visits')), 'subpage POST /api/pageview should update daily_visits');
 });
 
-test('API Worker - /zh-Hant/ normalizes via 301 redirect to lowercase /zh-hant/', async () => {
+test('API Worker - /zh-Hant/ normalizes via 301 redirect to lowercase /zh-hant/ with trailing slash', async () => {
   const env = { DB: createFakeDb([]), IP_HASH_SALT: 'test-salt' };
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const res = await worker.fetch(new Request('https://reset-antigravity.com/zh-Hant/guide'), env, ctx);
   assert.equal(res.status, 301);
-  assert.equal(res.headers.get('Location'), 'https://reset-antigravity.com/zh-hant/guide');
+  assert.equal(res.headers.get('Location'), 'https://reset-antigravity.com/zh-hant/guide/');
+});
+
+test('API Worker - non-trailing-slash pages and workers.dev host permanently 301 redirect to canonical URLs', async () => {
+  const env = { DB: createFakeDb([]), IP_HASH_SALT: 'test-salt' };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+  const noSlashGuide = await worker.fetch(new Request('https://reset-antigravity.com/guide'), env, ctx);
+  assert.equal(noSlashGuide.status, 301);
+  assert.equal(noSlashGuide.headers.get('Location'), 'https://reset-antigravity.com/guide/');
+
+  const noSlashZh = await worker.fetch(new Request('https://reset-antigravity.com/zh'), env, ctx);
+  assert.equal(noSlashZh.status, 301);
+  assert.equal(noSlashZh.headers.get('Location'), 'https://reset-antigravity.com/zh/');
+
+  const workersDev = await worker.fetch(new Request('https://antigravity-resets-web.demo.workers.dev/ja/'), env, ctx);
+  assert.equal(workersDev.status, 301);
+  assert.equal(workersDev.headers.get('Location'), 'https://reset-antigravity.com/ja/');
 });

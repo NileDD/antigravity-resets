@@ -49,7 +49,7 @@ const medianInterval = intervals.length === 0
       <CountdownModule locale="en" latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
     </div>
     <div class="h-full">
-      <PersonalTimerBar locale="en" stacked />
+      <TapButton locale="en" />
     </div>
   </section>
 
@@ -69,9 +69,9 @@ const medianInterval = intervals.length === 0
     <EventHistoryTable locale="en" events={events} />
   </section>
 
-  <!-- Community easter egg: kept below the verified evidence so authority comes first -->
+  <!-- Personal 5h / 7d rolling timer (compact bar below timeline) -->
   <section>
-    <TapButton locale="en" />
+    <PersonalTimerBar locale="en" />
   </section>
 
   <!-- Tier 6: SEO-Friendly Minimalist FAQ -->

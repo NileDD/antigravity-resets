@@ -1,8 +1,22 @@
 /**
  * Unified Telemetry Client Layer
  * Coordinates real-time D1 API queries across the site.
- * Ensures exactly 1 request to /api/resets and 1 request to /api/tap on page load.
+ * Ensures exactly 1 request to /api/resets and 1 request to /api/tap on homepage load,
+ * and 1 lightweight POST /api/pageview on public subpages (/guide, /faq, /privacy, /terms).
  */
+
+export type ClientLocale = 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko';
+
+export function normalizeClientLocale(input?: string | boolean | null): ClientLocale {
+  if (input === true) return 'zh';
+  if (input === false || !input) return 'en';
+  const low = input.trim().toLowerCase();
+  if (low === 'zh' || low === 'zh-cn' || low === 'zh-hans') return 'zh';
+  if (low === 'zh-hant') return 'zh-Hant';
+  if (low === 'ja' || low === 'ja-jp') return 'ja';
+  if (low === 'ko' || low === 'ko-kr') return 'ko';
+  return 'en';
+}
 
 export interface ResetItem {
   id: number;
@@ -38,78 +52,159 @@ export interface TelemetryResponse {
 }
 
 export interface ScopePresentation {
+  label: string;
   labelEn: string;
   labelZh: string;
   badgeClass: string;
 }
 
-export function formatScope(scope: string, isZh = true): ScopePresentation {
+const SCOPE_LABELS: Record<'all' | 'pro' | 'global', Record<ClientLocale, string>> = {
+  all: {
+    en: 'ALL TIERS FULL RESET',
+    zh: '全层级全量重置',
+    'zh-Hant': '全層級全量重置',
+    ja: '全プラン一斉リセット',
+    ko: '전체 플랜 일괄 리셋'
+  },
+  pro: {
+    en: 'PRO TIER BANKED',
+    zh: 'Pro 专属存量配额',
+    'zh-Hant': 'Pro 專屬存量配額',
+    ja: 'Pro プラン限定リセット',
+    ko: 'Pro 플랜 전용 리셋'
+  },
+  global: {
+    en: 'GLOBAL QUOTA RESET',
+    zh: '全球通用配额重置',
+    'zh-Hant': '全球通用配額重置',
+    ja: 'グローバルクォータリセット',
+    ko: '글로벌 쿼터 리셋'
+  }
+};
+
+export function formatScope(scope: string, localeOrIsZh: ClientLocale | boolean = 'zh'): ScopePresentation {
+  const loc = normalizeClientLocale(localeOrIsZh);
   const s = (scope || '').toLowerCase();
   if (s === 'all_tiers' || s === 'all') {
     return {
-      labelEn: 'ALL TIERS FULL RESET',
-      labelZh: '全层级全量重置',
+      label: SCOPE_LABELS.all[loc],
+      labelEn: SCOPE_LABELS.all.en,
+      labelZh: SCOPE_LABELS.all.zh,
       badgeClass: 'bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30'
     };
   }
   if (s === 'pro_tier' || s === 'pro') {
     return {
-      labelEn: 'PRO TIER BANKED',
-      labelZh: 'Pro 专属存量配额',
+      label: SCOPE_LABELS.pro[loc],
+      labelEn: SCOPE_LABELS.pro.en,
+      labelZh: SCOPE_LABELS.pro.zh,
       badgeClass: 'bg-purple-500/12 text-purple-700 dark:text-purple-400 border-purple-500/30'
     };
   }
   return {
-    labelEn: 'GLOBAL QUOTA RESET',
-    labelZh: '全球通用配额重置',
+    label: SCOPE_LABELS.global[loc],
+    labelEn: SCOPE_LABELS.global.en,
+    labelZh: SCOPE_LABELS.global.zh,
     badgeClass: 'bg-cyan-500/12 text-cyan-700 dark:text-cyan-400 border-cyan-500/30'
   };
 }
 
-export function formatConfidence(confidence: string, isZh = true): string {
+const CONFIDENCE_LABELS: Record<'high' | 'manual' | 'low', Record<ClientLocale, string>> = {
+  high: {
+    en: 'VERIFIED OFFICIAL',
+    zh: '官方实锤认证',
+    'zh-Hant': '官方實證確認',
+    ja: '公式確認済み',
+    ko: '공식 확인됨'
+  },
+  manual: {
+    en: 'MANUAL VERIFIED',
+    zh: '人工实测确认',
+    'zh-Hant': '人工實測確認',
+    ja: '手動確認済み',
+    ko: '수동 확인됨'
+  },
+  low: {
+    en: 'UNCONFIRMED SIGNAL',
+    zh: '社区待核实',
+    'zh-Hant': '社群待核實',
+    ja: '未確認シグナル',
+    ko: '미확인 신호'
+  }
+};
+
+export function formatConfidence(confidence: string, localeOrIsZh: ClientLocale | boolean = 'zh'): string {
+  const loc = normalizeClientLocale(localeOrIsZh);
   const c = (confidence || '').toLowerCase();
-  if (c === 'high') {
-    return isZh ? '官方实锤认证' : 'VERIFIED OFFICIAL';
-  }
-  if (c === 'manual') {
-    return isZh ? '人工实测确认' : 'MANUAL VERIFIED';
-  }
-  return isZh ? '社区待核实' : 'UNCONFIRMED SIGNAL';
+  if (c === 'high') return CONFIDENCE_LABELS.high[loc];
+  if (c === 'manual') return CONFIDENCE_LABELS.manual[loc];
+  return CONFIDENCE_LABELS.low[loc];
 }
 
-export function formatSourceType(sourceType: string, isZh = true): string {
-  return formatSourceBadge(sourceType, isZh).label;
+const SOURCE_LABELS: Record<'x' | 'tracker' | 'manual', Record<ClientLocale, string>> = {
+  x: {
+    en: 'OFFICIAL X POST',
+    zh: 'X 官方直证',
+    'zh-Hant': 'X 官方直證',
+    ja: '公式 X 投稿',
+    ko: '공식 X 게시물'
+  },
+  tracker: {
+    en: 'TRACKER RELAY',
+    zh: '第三方追踪转述',
+    'zh-Hant': '第三方追蹤轉述',
+    ja: '外部トラッカー経由',
+    ko: '외부 트래커 경유'
+  },
+  manual: {
+    en: 'MANUAL VERIFIED',
+    zh: '人工核验录入',
+    'zh-Hant': '人工核驗登錄',
+    ja: '手動検証済み',
+    ko: '수동 검증됨'
+  }
+};
+
+export function formatSourceType(sourceType: string, localeOrIsZh: ClientLocale | boolean = 'zh'): string {
+  return formatSourceBadge(sourceType, localeOrIsZh).label;
 }
 
 export function formatSourceBadge(
   sourceType: string,
-  isZh = true
+  localeOrIsZh: ClientLocale | boolean = 'zh'
 ): { label: string; badgeClass: string } {
+  const loc = normalizeClientLocale(localeOrIsZh);
   const s = (sourceType || '').toLowerCase();
   if (s === 'x_rss' || s === 'x' || s === 'twitter' || s === 'socialdata') {
     return {
-      label: isZh ? 'X 官方直证' : 'OFFICIAL X POST',
+      label: SOURCE_LABELS.x[loc],
       badgeClass: 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/25'
     };
   }
   if (s === 'primary_tracker') {
     return {
-      label: isZh ? '第三方追踪转述' : 'TRACKER RELAY',
+      label: SOURCE_LABELS.tracker[loc],
       badgeClass: 'bg-amber-500/10 text-amber-700 dark:text-amber-300 border-amber-500/25'
     };
   }
   return {
-    label: isZh ? '人工核验录入' : 'MANUAL VERIFIED',
+    label: SOURCE_LABELS.manual[loc],
     badgeClass: 'bg-zinc-500/10 text-[var(--text-secondary)] border-[var(--border-subtle)]'
   };
 }
 
-// Global cached telemetry promise to prevent duplicated network calls
-let telemetryPromise: Promise<TelemetryResponse | null> | null = null;
+export function pickEventSummary(
+  evt: Pick<ResetItem, 'summary_en' | 'summary_zh'>,
+  localeOrIsZh: ClientLocale | boolean
+): string {
+  const loc = normalizeClientLocale(localeOrIsZh);
+  if (loc === 'zh' || loc === 'zh-Hant') {
+    return evt.summary_zh || evt.summary_en || '';
+  }
+  return evt.summary_en || evt.summary_zh || '';
+}
 
-export function fetchTelemetry(): Promise<TelemetryResponse | null> {
-  if (telemetryPromise) return telemetryPromise;
-
+function buildPageviewHeaders(): Record<string, string> {
   let sid = '';
   let adminToken = '';
   let refSource = '';
@@ -142,9 +237,17 @@ export function fetchTelemetry(): Promise<TelemetryResponse | null> {
   if (sid) headers['X-Agy-Sid'] = sid;
   if (adminToken) headers['X-Agy-Admin'] = adminToken;
   if (refSource) headers['X-Agy-Ref'] = refSource;
+  return headers;
+}
+
+// Global cached telemetry promise to prevent duplicated network calls
+let telemetryPromise: Promise<TelemetryResponse | null> | null = null;
+
+export function fetchTelemetry(): Promise<TelemetryResponse | null> {
+  if (telemetryPromise) return telemetryPromise;
 
   telemetryPromise = fetch('/api/resets?limit=100', {
-    headers
+    headers: buildPageviewHeaders()
   })
     .then((res) => (res.ok ? res.json() : null))
     .catch((err) => {
@@ -153,6 +256,22 @@ export function fetchTelemetry(): Promise<TelemetryResponse | null> {
     });
 
   return telemetryPromise;
+}
+
+// Lightweight subpage pageview ping for /guide, /faq, /privacy, /terms (and localized routes)
+let subpageTracked = false;
+
+export function trackSubpageVisit(): void {
+  if (subpageTracked) return;
+  subpageTracked = true;
+
+  fetch('/api/pageview', {
+    method: 'POST',
+    headers: buildPageviewHeaders(),
+    keepalive: true
+  }).catch(() => {
+    // Non-blocking telemetry
+  });
 }
 
 // Global cached tap stats promise

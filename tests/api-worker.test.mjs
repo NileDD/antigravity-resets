@@ -170,3 +170,40 @@ test('Security - resolveIpHashSalt fails closed in production if no secret is se
   );
   assert.equal(resolveIpHashSalt({ DB: {} }, 'tap'), 'dev-tap-salt');
 });
+
+test('API Worker - POST /api/pageview returns 204 and records real browser subpage visits', async () => {
+  const queries = [];
+  const env = { DB: createFakeDb(queries), IP_HASH_SALT: 'test-salt' };
+  const waitUntilPromises = [];
+  const ctx = {
+    waitUntil(p) {
+      waitUntilPromises.push(p);
+    },
+    passThroughOnException() {}
+  };
+
+  const res = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/pageview', {
+      method: 'POST',
+      headers: {
+        'X-Agy-Pageview': '1',
+        'X-Agy-Ref': 'www.google.com',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 Chrome/125.0.0.0 Safari/537.36'
+      }
+    }),
+    env,
+    ctx
+  );
+  await Promise.all(waitUntilPromises);
+
+  assert.equal(res.status, 204);
+  assert.ok(queries.some((sql) => sql.includes('daily_visits')), 'subpage POST /api/pageview should update daily_visits');
+});
+
+test('API Worker - /zh-Hant/ normalizes via 301 redirect to lowercase /zh-hant/', async () => {
+  const env = { DB: createFakeDb([]), IP_HASH_SALT: 'test-salt' };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const res = await worker.fetch(new Request('https://reset-antigravity.com/zh-Hant/guide'), env, ctx);
+  assert.equal(res.status, 301);
+  assert.equal(res.headers.get('Location'), 'https://reset-antigravity.com/zh-hant/guide');
+});

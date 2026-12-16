@@ -40,6 +40,12 @@ export default {
       return Response.redirect(url.toString(), 301);
     }
 
+    // 0.1 Normalize mixed-case /zh-Hant URLs to lowercase canonical /zh-hant
+    if (pathname === '/zh-Hant' || pathname.startsWith('/zh-Hant/')) {
+      url.pathname = `/zh-hant${pathname.slice('/zh-Hant'.length)}`;
+      return Response.redirect(url.toString(), 301);
+    }
+
     // Handle global CORS preflight with strict whitelist
     if (request.method === 'OPTIONS') {
       const origin = request.headers.get('Origin') || '';
@@ -86,6 +92,15 @@ export default {
         if (pathname === '/api/resets' && request.method === 'GET') {
           ctx.waitUntil(recordPageVisit(request, env));
           return await handleGetResets(request, env);
+        }
+
+        // Subpage pageview beacon (/guide, /faq, /privacy, /terms, localized pages)
+        if (pathname === '/api/pageview' && request.method === 'POST') {
+          ctx.waitUntil(recordPageVisit(request, env));
+          return new Response(null, {
+            status: 204,
+            headers: { 'Cache-Control': 'no-store' }
+          });
         }
 
         // Tap endpoints

@@ -1,83 +1,82 @@
 ---
-import { translations, type Locale } from '../i18n/translations';
+import { translations, localePath, type Locale } from '../i18n/translations';
 
 interface Props {
   locale?: Locale;
 }
 
 const { locale = 'en' } = Astro.props;
-const t = translations[locale];
-const isZh = locale === 'zh';
+const ui = translations[locale].tapUi;
+const shareUrl = `https://reset-antigravity.com${localePath(locale, '/')}`;
+
+const clientI18n = {
+  praiseList: ui.praiseList,
+  shareTextTemplate: ui.shareTextTemplate,
+  shareUrl,
+};
 ---
 
-<div 
-  id="wooden-fish" 
+<div
+  id="wooden-fish"
   class="openstatus-card relative overflow-hidden p-5 sm:p-6 h-full flex flex-col justify-between space-y-4 transition-all duration-300"
   data-locale={locale}
+  data-i18n={JSON.stringify(clientI18n)}
 >
-  <!-- Card-wide golden Buddha-light aura wash on tap -->
-  <div 
-    id="tap-card-aura" 
-    class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300" 
+  <div
+    id="tap-card-aura"
+    class="absolute inset-0 pointer-events-none opacity-0 transition-opacity duration-300"
     style="background: radial-gradient(circle at 24% 52%, rgba(245, 158, 11, 0.32), transparent 68%);"
   ></div>
 
-  <!-- Card Header -->
   <div class="relative z-10 flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
     <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-700 dark:text-amber-400 tracking-wide">
       <span>☀️</span>
-      <span>{isZh ? '拜 Saint Varun 求重置' : 'Pray to Saint Varun'}</span>
+      <span>{ui.cardTitle}</span>
     </div>
-    
+
     <div id="tap-sync-status" class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
       <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-      <span id="tap-sync-text">{isZh ? '已同步' : 'Synced'}</span>
+      <span id="tap-sync-text">{ui.synced}</span>
     </div>
   </div>
 
-  <!-- Middle Interactive Section: Saint Varun Tarot Card + 2 Clean Public Metrics -->
   <div class="relative z-10 flex items-center justify-between gap-5 my-auto py-1 select-none">
-    <!-- Floating blessing texts container -->
     <div id="floating-praise-container" class="absolute inset-0 pointer-events-none overflow-visible z-30"></div>
 
-    <!-- Interactive Saint Varun Card Button -->
     <div class="relative flex items-center justify-center shrink-0">
-      <!-- Rotating Buddha-light Rays -->
       <div class="divine-rays absolute -inset-10 rounded-full opacity-20 transition-opacity duration-300 pointer-events-none"></div>
-      <!-- Expanding Golden Burst Container -->
       <div id="tap-burst-container" class="absolute inset-0 pointer-events-none"></div>
 
-      <button 
+      <button
         id="btn-strike-fish"
         type="button"
         class="group relative z-10 w-[92px] sm:w-[100px] aspect-[2/3] rounded-xl p-[2px] bg-gradient-to-b from-amber-400 via-yellow-300 to-amber-600 shadow-[0_6px_22px_rgba(245,158,11,0.30)] hover:shadow-[0_8px_32px_rgba(245,158,11,0.60)] hover:-translate-y-0.5 active:scale-95 transition-all duration-150 cursor-pointer focus:outline-none focus:ring-2 focus:ring-amber-400"
-        aria-label={isZh ? '点我重置额度：祈愿 +1' : 'Pray +1: tap to pray for a quota reset'}
-        title={isZh ? '点击 Saint Varun 祈愿降额度' : 'Tap Saint Varun to pray for a reset'}
+        aria-label={ui.buttonAria}
+        title={ui.buttonTitle}
       >
-        <img 
-          src="/saint-varun.jpg" 
-          alt="Saint Varun - Giver of Quota, Resetter of Limits" 
+        <img
+          src="/saint-varun.jpg"
+          alt="Saint Varun - Giver of Quota, Resetter of Limits"
           class="w-full h-full object-cover rounded-[10px]"
-          loading="eager"
+          loading="lazy"
         />
         <span class="absolute -bottom-2.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-amber-500 text-stone-950 shadow-md whitespace-nowrap group-hover:bg-amber-400 transition-colors">
-          {isZh ? '点我重置额度' : 'Pray +1'}
+          {ui.buttonBadge}
         </span>
       </button>
     </div>
 
-    <!-- Clean 2 Public D1 Counts (No personal count) -->
     <div class="flex-1 flex flex-col justify-center space-y-4">
       <div class="grid grid-cols-2 gap-4">
         <div class="space-y-1">
-          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{isZh ? '全球累计祈愿' : 'Global Prayers'}</div>
+          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{ui.globalPrayers}</div>
           <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
             <span id="tap-stat-total">—</span>
           </div>
         </div>
 
         <div class="space-y-1">
-          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{isZh ? '近 1 小时' : 'Past Hour'}</div>
+          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{ui.pastHour}</div>
           <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400">
             <span id="tap-stat-hour">—</span>
           </div>
@@ -85,38 +84,37 @@ const isZh = locale === 'zh';
       </div>
 
       <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
-        {isZh ? '点击左侧 Saint Varun 圣像，佛光普照全卡祈愿重置 ⚡' : 'Tap Saint Varun to radiate quota blessings & pray for a reset ⚡'}
+        {ui.description}
       </p>
     </div>
   </div>
 
-  <!-- Bottom bar: Rate limit note + Share / Copy viral loop -->
   <div class="relative z-10 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
     <div id="tap-default-note" class="truncate">
-      {isZh ? '支持连点祈愿 · 实时同步全网数据 (20次/分)' : 'Rapid prayers supported · Real-time sync (20/min)'}
+      {ui.defaultNote}
     </div>
     <div id="tap-notice-box" class="hidden text-amber-600 dark:text-amber-400 font-medium">
-      {isZh ? '冷却中，请稍后再试' : 'Cooldown active'}
+      {ui.cooldownNote}
     </div>
 
     <div class="flex items-center gap-2 shrink-0">
       <button
         id="btn-copy-prayer"
         type="button"
-        data-default-label={isZh ? '复制祈愿文案' : 'Copy'}
-        data-copied-label={isZh ? '已复制 ✓' : 'Copied ✓'}
+        data-default-label={ui.copyBtn}
+        data-copied-label={ui.copiedBtn}
         class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-medium transition-colors cursor-pointer"
       >
-        {isZh ? '复制祈愿文案' : 'Copy'}
+        {ui.copyBtn}
       </button>
       <a
         id="btn-share-prayer-x"
-        href="https://twitter.com/intent/tweet?text=Praying%20to%20Saint%20Varun%20for%20a%20Google%20Antigravity%20quota%20reset!%20%E2%9A%A1%F0%9F%99%8F&url=https%3A%2F%2Freset-antigravity.com"
+        href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(ui.shareTextTemplate.replace('{total}', '1,400+'))}&url=${encodeURIComponent(shareUrl)}`}
         target="_blank"
         rel="noopener noreferrer"
         class="px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium transition-colors inline-flex items-center gap-1"
       >
-        <span>{isZh ? '发 X 攒人品 ↗' : 'Share on X ↗'}</span>
+        <span>{ui.shareX}</span>
       </a>
     </div>
   </div>
@@ -125,21 +123,6 @@ const isZh = locale === 'zh';
 <!-- Pure Script (NO define:vars!) -->
 <script>
   import { fetchTapStats } from '../lib/telemetry-client';
-
-  const praiseListZh = [
-    '佛光普照 · 配额 +1 ☀️',
-    'Saint Varun 显灵 🙏',
-    '大慈大悲重置额度 ⚡',
-    '限流退散 ✨',
-    '算力回满 🔋'
-  ];
-  const praiseListEn = [
-    'Quota Blessed +1 ☀️',
-    'Saint Varun Hears You 🙏',
-    'Resetter of Limits ⚡',
-    'Limit Lifted ✨',
-    'Full Refill 🔋'
-  ];
 
   function initTapModule() {
     const rootEl = document.getElementById('wooden-fish');
@@ -156,8 +139,12 @@ const isZh = locale === 'zh';
 
     if (!rootEl || !btn || !totalEl || !hourEl) return;
 
-    const isZh = (rootEl.getAttribute('data-locale') || 'en') === 'zh';
-    const praiseList = isZh ? praiseListZh : praiseListEn;
+    const i18n = JSON.parse(rootEl.getAttribute('data-i18n') || '{}');
+    const praiseList: string[] = Array.isArray(i18n.praiseList) && i18n.praiseList.length > 0
+      ? i18n.praiseList
+      : ['Quota Blessed +1 ☀️'];
+    const shareUrl: string = i18n.shareUrl || 'https://reset-antigravity.com/';
+    const shareTpl: string = i18n.shareTextTemplate || 'Praying to Saint Varun ({total}) ⚡🙏';
 
     let localTotal = 0;
     let localHour = 0;
@@ -166,22 +153,17 @@ const isZh = locale === 'zh';
     let auraTimer: any = null;
 
     function buildShareText() {
-      const countStr = localTotal > 0 ? Number(localTotal).toLocaleString() : '350+';
-      return isZh
-        ? `我正在「拜 Saint Varun 求重置」攒人品 ⚡🙏 全网已累计祈愿 ${countStr} 次！实时查看 Google Antigravity 配额重置：`
-        : `Just prayed to Saint Varun (Giver of Quota, Resetter of Limits) 🙏⚡ ${countStr} global prayers so far! Track Google Antigravity quota resets live:`;
+      const countStr = localTotal > 0 ? Number(localTotal).toLocaleString() : '1,400+';
+      return shareTpl.replace('{total}', countStr);
     }
 
     function updateShareHref() {
       if (!shareXLink) return;
-      const text = encodeURIComponent(buildShareText());
-      const url = encodeURIComponent(isZh ? 'https://reset-antigravity.com/zh/' : 'https://reset-antigravity.com');
-      shareXLink.href = `https://twitter.com/intent/tweet?text=${text}&url=${url}`;
+      shareXLink.href = `https://twitter.com/intent/tweet?text=${encodeURIComponent(buildShareText())}&url=${encodeURIComponent(shareUrl)}`;
     }
 
     if (copyPrayerBtn) {
       copyPrayerBtn.addEventListener('click', async () => {
-        const shareUrl = isZh ? 'https://reset-antigravity.com/zh/' : 'https://reset-antigravity.com';
         const fullText = `${buildShareText()} ${shareUrl}`;
         const copiedLabel = copyPrayerBtn.getAttribute('data-copied-label') || 'Copied ✓';
         const defaultLabel = copyPrayerBtn.getAttribute('data-default-label') || 'Copy';
@@ -195,7 +177,6 @@ const isZh = locale === 'zh';
       });
     }
 
-    // Fetch real initial stats from D1 API via shared client
     fetchTapStats().then((data) => {
       if (data && typeof data.total === 'number') {
         localTotal = data.total;
@@ -210,7 +191,6 @@ const isZh = locale === 'zh';
     });
 
     function triggerBuddhaLight(e: MouseEvent) {
-      // 1. Card-wide golden aura + rotating rays
       rootEl.classList.add('is-blessed');
       if (cardAura) cardAura.style.opacity = '1';
       clearTimeout(auraTimer);
@@ -219,7 +199,6 @@ const isZh = locale === 'zh';
         rootEl.classList.remove('is-blessed');
       }, 750);
 
-      // 2. Expanding golden burst ring
       if (burstContainer) {
         const ring = document.createElement('div');
         ring.className = 'animate-divine-burst absolute inset-0 rounded-xl border-2 border-amber-400 shadow-[0_0_24px_rgba(245,158,11,0.8)]';
@@ -227,7 +206,6 @@ const isZh = locale === 'zh';
         setTimeout(() => ring.remove(), 680);
       }
 
-      // 3. Floating blessing text
       if (container) {
         const floatEl = document.createElement('div');
         const text = praiseList[Math.floor(Math.random() * praiseList.length)];
@@ -255,7 +233,7 @@ const isZh = locale === 'zh';
       fetch('/api/tap', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ count })
+        body: JSON.stringify({ count }),
       })
         .then((res) => {
           if (res.status === 429) {

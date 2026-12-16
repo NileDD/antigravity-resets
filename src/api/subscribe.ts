@@ -5,13 +5,16 @@ const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
 export async function handleSubscribe(request: Request, env: Env): Promise<Response> {
   let email = '';
-  let locale: 'en' | 'zh' = 'en';
+  let locale: 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko' = 'en';
 
   try {
     const body = await request.json() as { email?: string; locale?: string };
     email = (body.email || '').trim().toLowerCase();
-    if (body.locale === 'zh') {
-      locale = 'zh';
+    const rawLocale = (body.locale || '').trim();
+    if (rawLocale === 'zh' || rawLocale === 'zh-Hant' || rawLocale === 'ja' || rawLocale === 'ko') {
+      locale = rawLocale;
+    } else if (rawLocale.toLowerCase() === 'zh-hant') {
+      locale = 'zh-Hant';
     }
   } catch {
     return jsonResponse({ error: 'Invalid JSON request body' }, 400);
@@ -68,32 +71,59 @@ export async function handleSubscribe(request: Request, env: Env): Promise<Respo
     );
   }
 
-  const isZh = locale === 'zh';
-  const subject = isZh
-    ? '请确认订阅 Google Antigravity 额度重置提醒'
-    : 'Confirm your subscription to Google Antigravity Reset Alerts';
-
-  const htmlContent = isZh
-    ? `
+  const verifyCopy: Record<typeof locale, { subject: string; h2: string; p1: string; p2: string; cta: string; foot: string }> = {
+    zh: {
+      subject: '请确认订阅 Google Antigravity 额度重置提醒',
+      h2: '确认您的订阅',
+      p1: '您好！您正在订阅 Google Antigravity 配额重置秒级邮件告警。',
+      p2: '请点击下方按钮完成邮箱验证：',
+      cta: '确认订阅',
+      foot: '此链接 24 小时内有效。如非本人操作，请忽略此邮件。'
+    },
+    'zh-Hant': {
+      subject: '請確認訂閱 Google Antigravity 配額重置通知',
+      h2: '確認您的訂閱',
+      p1: '您好！您正在訂閱 Google Antigravity 全球配額重置即時郵件通知。',
+      p2: '請點擊下方按鈕完成電子郵件驗證：',
+      cta: '確認訂閱',
+      foot: '此連結 24 小時內有效。若非本人操作，請忽略此信件。'
+    },
+    ja: {
+      subject: 'Google Antigravity クォータリセット通知の登録確認',
+      h2: 'メール通知の登録を確認してください',
+      p1: 'Google Antigravity グローバルクォータリセットの即時メール通知にお申し込みいただきありがとうございます。',
+      p2: '以下のボタンをクリックしてメールアドレスの確認を完了してください：',
+      cta: '登録を確定する',
+      foot: 'このリンクの有効期限は 24 時間です。心当たりがない場合はこのメールを無視してください。'
+    },
+    ko: {
+      subject: 'Google Antigravity 쿼터 리셋 알림 구독 확인',
+      h2: '이메일 구독을 확인해 주세요',
+      p1: 'Google Antigravity 글로벌 쿼터 리셋 실시간 이메일 알림을 신청해 주셨습니다.',
+      p2: '아래 버튼을 클릭해 이메일 인증을 완료해 주세요:',
+      cta: '구독 확인',
+      foot: '이 링크는 24시간 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.'
+    },
+    en: {
+      subject: 'Confirm your subscription to Google Antigravity Reset Alerts',
+      h2: 'Confirm Your Subscription',
+      p1: 'You requested real-time email alerts for Google Antigravity global quota resets.',
+      p2: 'Please click the button below to confirm your email:',
+      cta: 'Confirm Subscription',
+      foot: 'This link expires in 24 hours. If you did not request this, you can safely ignore this email.'
+    }
+  };
+  const copy = verifyCopy[locale];
+  const subject = copy.subject;
+  const htmlContent = `
       <div style="background-color: #09090b; color: #fafafa; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">
-        <h2 style="color: #06b6d4;">确认您的订阅</h2>
-        <p>您好！您正在订阅 Google Antigravity 配额重置秒级邮件告警。</p>
-        <p>请点击下方按钮完成邮箱验证：</p>
+        <h2 style="color: #06b6d4;">${copy.h2}</h2>
+        <p>${copy.p1}</p>
+        <p>${copy.p2}</p>
         <p style="margin: 24px 0;">
-          <a href="${verifyUrl}" style="background: #fafafa; color: #09090b; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; display: inline-block;">确认订阅</a>
+          <a href="${verifyUrl}" style="background: #fafafa; color: #09090b; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; display: inline-block;">${copy.cta}</a>
         </p>
-        <p style="font-size: 12px; color: #71717a;">此链接 24 小时内有效。如非本人操作，请忽略此邮件。</p>
-      </div>
-    `
-    : `
-      <div style="background-color: #09090b; color: #fafafa; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">
-        <h2 style="color: #06b6d4;">Confirm Your Subscription</h2>
-        <p>You requested real-time email alerts for Google Antigravity global quota resets.</p>
-        <p>Please click the button below to confirm your email:</p>
-        <p style="margin: 24px 0;">
-          <a href="${verifyUrl}" style="background: #fafafa; color: #09090b; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; display: inline-block;">Confirm Subscription</a>
-        </p>
-        <p style="font-size: 12px; color: #71717a;">This link expires in 24 hours. If you did not request this, you can safely ignore this email.</p>
+        <p style="font-size: 12px; color: #71717a;">${copy.foot}</p>
       </div>
     `;
 

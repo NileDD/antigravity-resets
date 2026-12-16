@@ -1,6 +1,6 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
-import { formatScope, formatSourceBadge, type ResetItem } from '../lib/telemetry-client';
+import { formatScope, formatSourceBadge, pickEventSummary, type ResetItem } from '../lib/telemetry-client';
 
 interface Props {
   locale?: Locale;
@@ -9,21 +9,26 @@ interface Props {
 
 const { locale = 'en', events = [] } = Astro.props;
 const t = translations[locale];
-const isZh = locale === 'zh';
+const ui = t.timelineUi;
 
-// Sort in descending order by reset_at
 const sortedEvents = [...events].sort((a, b) => {
   return new Date(b.reset_at).getTime() - new Date(a.reset_at).getTime();
 });
 
 const globalCount = sortedEvents.filter(e => e.scope === 'global' || e.scope === 'all_tiers').length;
 const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
+
+const clientI18n = {
+  latestBadge: ui.latestBadge,
+  gapTemplate: ui.gapTemplate,
+};
 ---
 
-<section 
-  id="history" 
+<section
+  id="history"
   class="pt-2 space-y-6"
   data-locale={locale}
+  data-i18n={JSON.stringify(clientI18n)}
 >
   <!-- Top Bar: Title + Scope Filter Pills -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
@@ -32,7 +37,7 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
-        <span>{isZh ? '实锤时间线' : 'Evidence Timeline'}</span>
+        <span>{ui.kicker}</span>
       </div>
       <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight">
         {t.history.title}
@@ -41,28 +46,28 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
 
     <!-- Filter Buttons with Real Counts -->
     <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)]">
-      <button 
-        type="button" 
-        class="timeline-filter-btn active px-3 py-1.5 rounded-md font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center" 
+      <button
+        type="button"
+        class="timeline-filter-btn active px-3 py-1.5 rounded-md font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center"
         data-filter="all"
       >
-        <span>{isZh ? '全部' : 'All'}</span>
+        <span>{ui.filterAll}</span>
         <span id="filter-count-all" class="ml-1 text-xs font-mono text-[var(--text-muted)] font-normal">({sortedEvents.length})</span>
       </button>
-      <button 
-        type="button" 
-        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center" 
+      <button
+        type="button"
+        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center"
         data-filter="global"
       >
-        <span>{isZh ? '全层级全员' : 'Global / All'}</span>
+        <span>{ui.filterGlobal}</span>
         <span id="filter-count-global" class="ml-1 text-xs font-mono text-[var(--text-muted)] font-normal">({globalCount})</span>
       </button>
-      <button 
-        type="button" 
-        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center" 
+      <button
+        type="button"
+        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center"
         data-filter="pro_tier"
       >
-        <span>{isZh ? 'Pro 专属' : 'Pro Tier'}</span>
+        <span>{ui.filterPro}</span>
         <span id="filter-count-pro" class="ml-1 text-xs font-mono text-[var(--text-muted)] font-normal">({proCount})</span>
       </button>
     </div>
@@ -71,9 +76,9 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
   <!-- Quote-Tweet Signal Cards Timeline -->
   <div id="timeline-list" class="space-y-3.5">
     {sortedEvents.map((evt, idx) => {
-      const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
-      const scopeInfo = formatScope(evt.scope, isZh);
-      const sourceBadge = formatSourceBadge(evt.source_type, isZh);
+      const summary = pickEventSummary(evt, locale);
+      const scopeInfo = formatScope(evt.scope, locale);
+      const sourceBadge = formatSourceBadge(evt.source_type, locale);
       const isXUrl = /(?:x|twitter)\.com\//i.test(evt.source_url || '');
       const authorLabel = evt.source_author || (evt.source_type === 'primary_tracker' ? 'Tracker' : 'Ops');
       const prevEvt = sortedEvents[idx + 1];
@@ -83,51 +88,45 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
       const isLatest = idx === 0;
 
       return (
-        <article 
+        <article
           class={`timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5`}
           data-scope={evt.scope}
         >
-          <!-- Top Meta Row -->
           <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono">
             <div class="flex flex-wrap items-center gap-2">
               {isLatest && (
                 <span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
-                  {isZh ? '最新确认' : 'LATEST'}
+                  {ui.latestBadge}
                 </span>
               )}
 
-              <!-- Local Time (Client converted) -->
               <span class="font-bold text-[var(--text-primary)] local-time-val" data-utc={evt.reset_at}>
                 {evt.reset_at.slice(0, 10)} {evt.reset_at.slice(11, 16)}
               </span>
 
-              <!-- UTC reference -->
               <span class="text-[var(--text-muted)] text-xs">
                 (UTC {evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')})
               </span>
 
-              <!-- Scope Badge -->
               <span class={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}`}>
-                {isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
+                {scopeInfo.label}
               </span>
 
-              <!-- Source Provenance Badge -->
               <span class={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${sourceBadge.badgeClass}`}>
                 {sourceBadge.label}
               </span>
 
               {gapDays && Number(gapDays) > 0 && (
                 <span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
-                  {isZh ? `间隔 ${gapDays} 天` : `+${gapDays}d gap`}
+                  {ui.gapTemplate.replace('{days}', gapDays)}
                 </span>
               )}
             </div>
 
-            <!-- Prominent Source Pill -->
-            <a 
-              href={evt.source_url} 
-              target="_blank" 
-              rel="noopener noreferrer" 
+            <a
+              href={evt.source_url}
+              target="_blank"
+              rel="noopener noreferrer"
               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
               <span>{isXUrl ? '𝕏' : '↗'}</span>
@@ -136,7 +135,6 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
             </a>
           </div>
 
-          <!-- Highlighted Tweet Summary Body -->
           <p class="text-sm sm:text-base font-medium text-[var(--text-primary)] font-sans leading-relaxed">
             “{summary}”
           </p>
@@ -148,7 +146,15 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
 
 <!-- Pure Script (NO define:vars! NO is:inline!) -->
 <script>
-  import { fetchTelemetry, formatScope, formatSourceBadge, type ResetItem } from '../lib/telemetry-client';
+  import {
+    fetchTelemetry,
+    formatScope,
+    formatSourceBadge,
+    pickEventSummary,
+    normalizeClientLocale,
+    type ClientLocale,
+    type ResetItem,
+  } from '../lib/telemetry-client';
 
   function escapeHtml(str: string): string {
     return str
@@ -167,20 +173,24 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
         day: '2-digit',
         hour: '2-digit',
         minute: '2-digit',
-        hour12: false
+        hour12: false,
       });
     } catch {
       return utcStr.slice(0, 16).replace('T', ' ');
     }
   }
 
-  function renderTimelineItems(events: ResetItem[], isZh: boolean, activeFilter: string) {
+  function renderTimelineItems(
+    events: ResetItem[],
+    locale: ClientLocale,
+    i18n: { latestBadge?: string; gapTemplate?: string },
+    activeFilter: string
+  ) {
     const listEl = document.getElementById('timeline-list');
     if (!listEl) return;
 
     const sorted = [...events].sort((a, b) => new Date(b.reset_at).getTime() - new Date(a.reset_at).getTime());
 
-    // Update filter counts
     const globalCount = sorted.filter(e => e.scope === 'global' || e.scope === 'all_tiers').length;
     const proCount = sorted.filter(e => e.scope === 'pro_tier').length;
 
@@ -192,9 +202,9 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
     if (countPro) countPro.textContent = `(${proCount})`;
 
     const html = sorted.map((evt, idx) => {
-      const summary = isZh ? (evt.summary_zh || evt.summary_en) : (evt.summary_en || evt.summary_zh);
-      const scopeInfo = formatScope(evt.scope, isZh);
-      const sourceBadge = formatSourceBadge(evt.source_type, isZh);
+      const summary = pickEventSummary(evt, locale);
+      const scopeInfo = formatScope(evt.scope, locale);
+      const sourceBadge = formatSourceBadge(evt.source_type, locale);
       const localTime = formatLocalTime(evt.reset_at);
       const cleanUtc = evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '');
       const isXUrl = /(?:x|twitter)\.com\//i.test(evt.source_url || '');
@@ -204,12 +214,13 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
       const gapDaysNum = prevEvt
         ? (new Date(evt.reset_at).getTime() - new Date(prevEvt.reset_at).getTime()) / 86400000
         : 0;
+      const gapText = String(i18n.gapTemplate || '+{days}d gap').replace('{days}', gapDaysNum.toFixed(1));
       const gapBadge = gapDaysNum > 0
-        ? `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">${isZh ? `间隔 ${gapDaysNum.toFixed(1)} 天` : `+${gapDaysNum.toFixed(1)}d gap`}</span>`
+        ? `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">${escapeHtml(gapText)}</span>`
         : '';
       const isLatest = idx === 0;
       const latestBadge = isLatest
-        ? `<span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${isZh ? '最新确认' : 'LATEST'}</span>`
+        ? `<span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${escapeHtml(i18n.latestBadge || 'LATEST')}</span>`
         : '';
 
       let displayStyle = '';
@@ -220,8 +231,8 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
       }
 
       return `
-        <article 
-          class="timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5" 
+        <article
+          class="timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5"
           data-scope="${escapeHtml(evt.scope)}"
           style="${displayStyle}"
         >
@@ -235,17 +246,17 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
                 (UTC ${escapeHtml(cleanUtc)})
               </span>
               <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}">
-                ${isZh ? scopeInfo.labelZh : scopeInfo.labelEn}
+                ${escapeHtml(scopeInfo.label)}
               </span>
               <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${sourceBadge.badgeClass}">
                 ${escapeHtml(sourceBadge.label)}
               </span>
               ${gapBadge}
             </div>
-            <a 
-              href="${escapeHtml(safeUrl)}" 
-              target="_blank" 
-              rel="noopener noreferrer" 
+            <a
+              href="${escapeHtml(safeUrl)}"
+              target="_blank"
+              rel="noopener noreferrer"
               class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
               <span>${isXUrl ? '𝕏' : '↗'}</span>
@@ -265,20 +276,16 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
 
   function initTimeline() {
     const historySection = document.getElementById('history');
-    const locale = historySection?.getAttribute('data-locale') || 'en';
-    const isZh = locale === 'zh';
+    const locale = normalizeClientLocale(historySection?.getAttribute('data-locale'));
+    const i18n = JSON.parse(historySection?.getAttribute('data-i18n') || '{}');
     let currentFilter = 'all';
 
-    // 1. Immediately convert static SSR timestamps to client's local timezone
     const timeCells = document.querySelectorAll('.local-time-val');
     timeCells.forEach(cell => {
       const utcStr = cell.getAttribute('data-utc');
-      if (utcStr) {
-        cell.textContent = formatLocalTime(utcStr);
-      }
+      if (utcStr) cell.textContent = formatLocalTime(utcStr);
     });
 
-    // 2. Interactive Filter Buttons
     const filterBtns = document.querySelectorAll('.timeline-filter-btn');
     filterBtns.forEach(btn => {
       btn.addEventListener('click', () => {
@@ -304,15 +311,12 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
       });
     });
 
-    // 3. Client-side telemetry fetch to hydrate any newly published resets without full re-deploy
     fetchTelemetry().then(telemetry => {
       const items = telemetry?.items;
       if (items && items.length > 0) {
-        renderTimelineItems(items, isZh, currentFilter);
+        renderTimelineItems(items, locale, i18n, currentFilter);
       }
-    }).catch(() => {
-      // Keep static SSR rendered list on error
-    });
+    }).catch(() => {});
   }
 
   if (document.readyState === 'loading') {

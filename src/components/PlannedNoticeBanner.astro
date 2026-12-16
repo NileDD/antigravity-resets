@@ -1,22 +1,26 @@
 ---
+import { translations, LOCALE_META, type Locale } from '../i18n/translations';
+
 interface Props {
-  locale: 'en' | 'zh';
+  locale: Locale;
 }
 
 const { locale } = Astro.props;
-const isZh = locale === 'zh';
+const t = translations[locale].banner;
+const dateLocale = LOCALE_META[locale].dateLocale;
 ---
 
 <div
   id="planned-notice-banner"
   data-locale={locale}
+  data-date-locale={dateLocale}
   class="hidden mb-4 rounded-xl border border-amber-500/35 bg-amber-500/[0.06] dark:bg-amber-500/[0.08] px-4 py-3 transition-all"
 >
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
     <div class="flex items-start sm:items-center gap-2.5 min-w-0">
       <span class="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-md text-xs font-mono font-semibold tracking-wide bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/30">
         <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
-        {isZh ? '官方预告 · PLANNED' : 'OFFICIAL NOTICE · PLANNED'}
+        {t.plannedTag}
       </span>
       <p
         id="planned-notice-summary"
@@ -33,7 +37,7 @@ const isZh = locale === 'zh';
         rel="noopener noreferrer"
         class="text-amber-700 dark:text-amber-300 hover:underline font-medium"
       >
-        {isZh ? '查看原帖 ↗' : 'Source ↗'}
+        {t.sourceLink}
       </a>
     </div>
   </div>
@@ -48,12 +52,10 @@ const isZh = locale === 'zh';
     <div class="flex items-start sm:items-center gap-2.5 min-w-0">
       <span class="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-md text-xs font-mono font-semibold tracking-wide bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
         <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
-        {isZh ? '热点观察 · 重置卡' : 'WATCH · BANKED RESET'}
+        {t.watchTag}
       </span>
       <p class="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
-        {isZh
-          ? '部分用户已见到「Gemini 重置卡（Banked Reset）」灰度界面，是否意味着即将全网清零？注意：个人卡会消耗次数，官方全员重置仍以 X 公告为准。'
-          : 'Seeing "Use 1 banked reset" in Antigravity? Personal banked resets spend your own credit, separate from server-wide Global Resets—still awaiting official X word.'}
+        {t.watchBody}
       </p>
     </div>
 
@@ -62,12 +64,12 @@ const isZh = locale === 'zh';
         href="#faq"
         class="text-cyan-700 dark:text-cyan-300 hover:underline font-semibold whitespace-nowrap"
       >
-        {isZh ? '查看区别 ↓' : 'Read FAQ ↓'}
+        {t.watchFaqLink}
       </a>
       <button
         type="button"
         id="community-watch-close"
-        aria-label={isZh ? '关闭提示' : 'Dismiss'}
+        aria-label={t.dismissAria}
         class="text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer px-1"
       >
         ✕
@@ -77,7 +79,7 @@ const isZh = locale === 'zh';
 </div>
 
 <script>
-  import { fetchTelemetry } from '../lib/telemetry-client';
+  import { fetchTelemetry, pickEventSummary, normalizeClientLocale } from '../lib/telemetry-client';
 
   function initPlannedBanner() {
     const banner = document.getElementById('planned-notice-banner');
@@ -97,7 +99,8 @@ const isZh = locale === 'zh';
       });
     }
 
-    const isZh = banner.getAttribute('data-locale') === 'zh';
+    const locale = normalizeClientLocale(banner.getAttribute('data-locale'));
+    const dateLocale = banner.getAttribute('data-date-locale') || 'en-US';
     const summaryEl = document.getElementById('planned-notice-summary');
     const timeEl = document.getElementById('planned-notice-time');
     const linkEl = document.getElementById('planned-notice-link') as HTMLAnchorElement | null;
@@ -111,19 +114,16 @@ const isZh = locale === 'zh';
         }
         watchBanner?.classList.add('hidden');
 
-        const summary = isZh
-          ? planned.summary_zh || planned.summary_en
-          : planned.summary_en || planned.summary_zh;
-        if (summaryEl) summaryEl.textContent = summary || '';
+        if (summaryEl) summaryEl.textContent = pickEventSummary(planned, locale);
 
         if (timeEl && planned.reset_at) {
           const d = new Date(planned.reset_at);
           if (!isNaN(d.getTime())) {
-            timeEl.textContent = d.toLocaleString(isZh ? 'zh-CN' : 'en-US', {
+            timeEl.textContent = d.toLocaleString(dateLocale, {
               month: 'short',
               day: 'numeric',
               hour: '2-digit',
-              minute: '2-digit'
+              minute: '2-digit',
             });
           }
         }

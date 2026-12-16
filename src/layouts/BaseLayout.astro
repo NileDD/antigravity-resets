@@ -1,6 +1,13 @@
 ---
 import '../styles/global.css';
-import { translations, type Locale } from '../i18n/translations';
+import {
+  translations,
+  SUPPORTED_LOCALES,
+  LOCALE_META,
+  localePath,
+  stripLocalePrefix,
+  type Locale,
+} from '../i18n/translations';
 
 interface Props {
   title?: string;
@@ -8,34 +15,41 @@ interface Props {
   locale?: Locale;
   ogImage?: string;
   noindex?: boolean;
+  trackSubpage?: boolean;
   extraStructuredData?: Record<string, unknown>[];
 }
 
-const { 
+const {
   locale = 'en',
   title,
   description,
   ogImage,
   noindex = false,
-  extraStructuredData = []
+  trackSubpage = true,
+  extraStructuredData = [],
 } = Astro.props;
 
 const t = translations[locale];
-const isZh = locale === 'zh';
+const meta = LOCALE_META[locale];
 
 const pageTitle = title ? `${title} | ${t.siteTitle}` : `${t.siteTitle} · ${t.siteSubtitle}`;
 const pageDesc = description || t.siteSubtitle;
 const canonicalUrl = new URL(Astro.url.pathname, 'https://reset-antigravity.com').toString();
 
 const currentPath = Astro.url.pathname;
-const enPath = isZh 
-  ? (currentPath.startsWith('/zh') ? currentPath.replace(/^\/zh/, '') || '/' : currentPath) 
-  : currentPath;
-const zhPath = isZh 
-  ? currentPath 
-  : (currentPath.startsWith('/admin') ? '/zh/' : (currentPath === '/' ? '/zh/' : `/zh${currentPath}`));
+const logicalSubPath = currentPath.startsWith('/admin') ? '/' : stripLocalePrefix(currentPath);
+const alternateLinks = SUPPORTED_LOCALES.map((loc) => ({
+  locale: loc,
+  hreflang: LOCALE_META[loc].hreflang,
+  label: LOCALE_META[loc].nativeLabel,
+  shortLabel: LOCALE_META[loc].shortLabel,
+  path: localePath(loc, logicalSubPath),
+  href: `https://reset-antigravity.com${localePath(loc, logicalSubPath)}`,
+}));
+const defaultHref = `https://reset-antigravity.com${localePath('en', logicalSubPath)}`;
+const homeHref = localePath(locale, '/');
 
-const socialImage = ogImage || (isZh ? '/og-zh.png' : '/og-en.png');
+const socialImage = ogImage || meta.ogImage;
 const fullOgImageUrl = new URL(socialImage, 'https://reset-antigravity.com').toString();
 const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN;
 
@@ -46,16 +60,14 @@ const structuredData = [
     name: 'Antigravity Resets',
     alternateName: ['反重力额度重置', 'Antigravity Quota Reset Observatory'],
     url: 'https://reset-antigravity.com',
-    inLanguage: ['en', 'zh-CN'],
+    inLanguage: ['en', 'zh-Hans', 'zh-Hant', 'ja', 'ko'],
     description: pageDesc,
   },
   {
     '@context': 'https://schema.org',
     '@type': 'Dataset',
-    name: isZh ? 'Google Antigravity 全球配额重置历史实锤数据集' : 'Google Antigravity Global Quota Reset Empirical Dataset',
-    description: isZh
-      ? '收录并核验 Google Antigravity 全球配额重置时间戳、影响范围与官方团队原始推文证据链。'
-      : 'Verified historical timestamps, scope, and official source evidence for Google Antigravity global quota resets.',
+    name: t.layout.datasetName,
+    description: t.layout.datasetDesc,
     url: canonicalUrl,
     license: 'https://creativecommons.org/licenses/by/4.0/',
     isAccessibleForFree: true,
@@ -66,10 +78,12 @@ const structuredData = [
     },
   },
 ];
+
+const shouldTrackSubpage = trackSubpage && !noindex;
 ---
 
 <!doctype html>
-<html lang={locale} class="dark scroll-smooth">
+<html lang={meta.htmlLang} class="dark scroll-smooth">
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
@@ -111,7 +125,7 @@ const structuredData = [
     <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
-    <meta property="og:locale" content={isZh ? 'zh_CN' : 'en_US'} />
+    <meta property="og:locale" content={meta.ogLocale} />
     <meta property="og:site_name" content={t.siteTitle} />
 
     <!-- Twitter / X -->
@@ -121,23 +135,27 @@ const structuredData = [
     <meta name="twitter:description" content={pageDesc} />
     <meta name="twitter:image" content={fullOgImageUrl} />
 
-    <!-- Hreflang alternates -->
-    <link rel="alternate" hreflang="en" href={`https://reset-antigravity.com${enPath}`} />
-    <link rel="alternate" hreflang="zh" href={`https://reset-antigravity.com${zhPath}`} />
-    <link rel="alternate" hreflang="x-default" href={`https://reset-antigravity.com${enPath}`} />
-    <link rel="alternate" type="application/rss+xml" title="Antigravity Resets RSS" href={isZh ? 'https://reset-antigravity.com/zh/feed.xml' : 'https://reset-antigravity.com/feed.xml'} />
+    <!-- Hreflang alternates (en, zh-Hans, zh-Hant, ja, ko + x-default) -->
+    {alternateLinks.map((alt) => (
+      <link rel="alternate" hreflang={alt.hreflang} href={alt.href} />
+    ))}
+    <link rel="alternate" hreflang="x-default" href={defaultHref} />
+    <link rel="alternate" type="application/rss+xml" title="Antigravity Resets RSS" href={`https://reset-antigravity.com${meta.rssPath}`} />
 
     {!noindex && [...structuredData, ...extraStructuredData].map((schema) => (
       <script type="application/ld+json" set:html={JSON.stringify(schema)} />
     ))}
   </head>
 
-  <body class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400">
+  <body
+    class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400"
+    data-track-subpage={shouldTrackSubpage ? '1' : '0'}
+  >
     <!-- Header (Aligned to max-w-[1020px]) -->
     <header class="sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
       <div class="max-w-[1020px] mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
         <!-- Left: Logo + Title + Capsule -->
-        <a href={isZh ? '/zh/' : '/'} class="flex items-center gap-2.5 group focus:outline-none focus:ring-1 focus:ring-zinc-400 rounded-lg py-1 min-h-[44px]">
+        <a href={homeHref} class="flex items-center gap-2.5 group focus:outline-none focus:ring-1 focus:ring-zinc-400 rounded-lg py-1 min-h-[44px]">
           <div class="relative w-6 h-6 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 flex items-center justify-center">
             <img src="/logo.svg" alt="Antigravity Resets" class="w-full h-full object-contain" />
           </div>
@@ -145,31 +163,31 @@ const structuredData = [
             Antigravity Resets
           </span>
           <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
-            {isZh ? '非官方社区追踪' : 'Unofficial'}
+            {t.layout.unofficialBadge}
           </span>
         </a>
 
         <!-- Right Navigation & Tools -->
         <div class="flex items-center gap-1.5 sm:gap-4 text-xs font-mono">
           <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-[var(--text-secondary)]" aria-label="Quick Nav">
-            <a href="#heatmap" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
-              {isZh ? '周期脉搏' : 'Pulse'}
+            <a href={`${homeHref}#heatmap`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+              {t.layout.navPulse}
             </a>
-            <a href="#history" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
-              {isZh ? '实锤时间线' : 'Timeline'}
+            <a href={`${homeHref}#history`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+              {t.layout.navTimeline}
             </a>
-            <a href="#subscribe" class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center text-emerald-500 font-medium">
-              {isZh ? '订阅提醒' : 'Alerts'}
+            <a href={`${homeHref}#subscribe`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center text-emerald-500 font-medium">
+              {t.layout.navAlerts}
             </a>
           </nav>
 
-          <!-- Theme Toggle Button (min 44x44px touch) -->
-          <button 
+          <!-- Theme Toggle Button (min 40x40px touch) -->
+          <button
             id="theme-toggle-btn"
-            type="button" 
+            type="button"
             class="w-10 h-10 min-w-[40px] rounded-lg border border-[var(--border-subtle)] bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-[var(--text-secondary)] hover:text-[var(--text-primary)] flex items-center justify-center transition-colors cursor-pointer"
-            aria-label="Toggle dark/light theme"
-            title="Toggle theme"
+            aria-label={t.layout.toggleThemeAria}
+            title={t.layout.toggleThemeAria}
           >
             <!-- Sun icon (shown in dark mode) -->
             <svg id="theme-icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -181,23 +199,34 @@ const structuredData = [
             </svg>
           </button>
 
-          <!-- Language Switcher -->
-          <div class="flex items-center bg-[var(--bg-surface)] border border-[var(--border-subtle)] rounded-lg p-0.5 text-xs font-mono">
-            <a 
-              href={enPath} 
-              class={`px-2.5 py-1 rounded min-h-[36px] flex items-center justify-center transition-all ${!isZh ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
-              title="English"
+          <!-- 5-Locale Switcher Dropdown (progressive enhancement, works without JS) -->
+          <details id="lang-switcher" class="relative">
+            <summary
+              class="list-none flex items-center gap-1.5 px-2.5 py-1.5 min-h-[40px] rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] cursor-pointer select-none"
+              aria-label={t.nav.languageSwitch}
             >
-              EN
-            </a>
-            <a 
-              href={zhPath} 
-              class={`px-2.5 py-1 rounded min-h-[36px] flex items-center justify-center transition-all ${isZh ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold' : 'text-[var(--text-muted)] hover:text-[var(--text-primary)]'}`}
-              title="简体中文"
-            >
-              中文
-            </a>
-          </div>
+              <span>{meta.shortLabel}</span>
+              <svg class="w-3 h-3 text-[var(--text-muted)]" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+              </svg>
+            </summary>
+            <div class="absolute right-0 mt-1.5 w-36 rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-surface)] shadow-xl p-1 z-50">
+              {alternateLinks.map((alt) => (
+                <a
+                  href={alt.path}
+                  hreflang={alt.hreflang}
+                  class={`flex items-center justify-between px-2.5 py-2 rounded-lg text-xs transition-colors ${
+                    alt.locale === locale
+                      ? 'bg-[var(--bg-subtle)] text-[var(--text-primary)] font-bold'
+                      : 'text-[var(--text-secondary)] hover:bg-[var(--bg-surface-hover)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  <span>{alt.label}</span>
+                  {alt.locale === locale && <span class="text-emerald-500">✓</span>}
+                </a>
+              ))}
+            </div>
+          </details>
         </div>
       </div>
     </header>
@@ -213,7 +242,7 @@ const structuredData = [
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
-            <span>{isZh ? '非 Google 官方项目 · CC BY 4.0 署名共享' : 'Unofficial community telemetry · CC BY 4.0'}</span>
+            <span>{t.layout.footerBadge}</span>
           </div>
 
           <div class="flex flex-wrap items-center gap-3 sm:gap-4 text-[var(--text-muted)]">
@@ -221,34 +250,34 @@ const structuredData = [
               GitHub
             </a>
             <span>·</span>
-            <a href={isZh ? '/zh/feed.xml' : '/feed.xml'} class="hover:text-[var(--text-primary)] transition-colors">
+            <a href={meta.rssPath} class="hover:text-[var(--text-primary)] transition-colors">
               RSS
             </a>
             <span>·</span>
             <button
               id="btn-copy-badge"
               type="button"
-              data-copied-label={isZh ? '已复制 Markdown ✓' : 'Copied Markdown ✓'}
-              data-default-label={isZh ? '复制徽章代码' : 'Badge'}
-              title={isZh ? '点击复制 GitHub README 动态徽章 Markdown' : 'Copy GitHub README live badge Markdown'}
+              data-copied-label={t.layout.copyBadgeCopied}
+              data-default-label={t.layout.copyBadgeDefault}
+              title={t.layout.copyBadgeTitle}
               class="hover:text-[var(--text-primary)] transition-colors cursor-pointer"
             >
-              {isZh ? '复制徽章代码' : 'Badge'}
+              {t.layout.copyBadgeDefault}
             </button>
             <span>·</span>
-            <a href={isZh ? '/zh/faq' : '/faq'} class="hover:text-[var(--text-primary)] transition-colors">
-              {isZh ? '常见问题' : 'FAQ'}
+            <a href={localePath(locale, '/faq')} class="hover:text-[var(--text-primary)] transition-colors">
+              {t.layout.footerFaq}
             </a>
             <span>·</span>
-            <a href={isZh ? '/zh/guide' : '/guide'} class="hover:text-[var(--text-primary)] transition-colors">
-              {isZh ? '使用指南' : 'Guide'}
+            <a href={localePath(locale, '/guide')} class="hover:text-[var(--text-primary)] transition-colors">
+              {t.layout.footerGuide}
             </a>
             <span>·</span>
-            <a href={isZh ? '/zh/privacy' : '/privacy'} class="hover:text-[var(--text-primary)] transition-colors">
+            <a href={localePath(locale, '/privacy')} class="hover:text-[var(--text-primary)] transition-colors">
               {t.legal.privacyTab}
             </a>
             <span>·</span>
-            <a href={isZh ? '/zh/terms' : '/terms'} class="hover:text-[var(--text-primary)] transition-colors">
+            <a href={localePath(locale, '/terms')} class="hover:text-[var(--text-primary)] transition-colors">
               {t.legal.disclaimerTab}
             </a>
             <span>·</span>
@@ -265,24 +294,39 @@ const structuredData = [
       </div>
     </footer>
 
-    <!-- Theme Toggle Handler (Pure Script, No define:vars!) -->
+    <!-- Theme Toggle, Language Menu Outside-Click & Subpage Telemetry (Pure ES Module, No define:vars!) -->
     <script>
-      function initThemeToggle() {
-        const btn = document.getElementById('theme-toggle-btn');
-        if (!btn) return;
+      import { trackSubpageVisit } from '../lib/telemetry-client';
 
-        btn.addEventListener('click', () => {
-          const isDark = document.documentElement.classList.contains('dark');
-          if (isDark) {
-            document.documentElement.classList.remove('dark');
-            document.documentElement.classList.add('light');
-            try { localStorage.setItem('agy-theme', 'light'); } catch (e) {}
-          } else {
-            document.documentElement.classList.remove('light');
-            document.documentElement.classList.add('dark');
-            try { localStorage.setItem('agy-theme', 'dark'); } catch (e) {}
-          }
-        });
+      function initBaseLayout() {
+        if (document.body.getAttribute('data-track-subpage') === '1') {
+          trackSubpageVisit();
+        }
+
+        const langDetails = document.getElementById('lang-switcher') as HTMLDetailsElement | null;
+        if (langDetails) {
+          document.addEventListener('click', (e) => {
+            if (langDetails.open && !langDetails.contains(e.target as Node)) {
+              langDetails.open = false;
+            }
+          });
+        }
+
+        const btn = document.getElementById('theme-toggle-btn');
+        if (btn) {
+          btn.addEventListener('click', () => {
+            const isDark = document.documentElement.classList.contains('dark');
+            if (isDark) {
+              document.documentElement.classList.remove('dark');
+              document.documentElement.classList.add('light');
+              try { localStorage.setItem('agy-theme', 'light'); } catch (e) {}
+            } else {
+              document.documentElement.classList.remove('light');
+              document.documentElement.classList.add('dark');
+              try { localStorage.setItem('agy-theme', 'dark'); } catch (e) {}
+            }
+          });
+        }
 
         const copyBadgeBtn = document.getElementById('btn-copy-badge');
         if (copyBadgeBtn) {
@@ -304,9 +348,9 @@ const structuredData = [
       }
 
       if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', initThemeToggle);
+        document.addEventListener('DOMContentLoaded', initBaseLayout);
       } else {
-        initThemeToggle();
+        initBaseLayout();
       }
     </script>
 

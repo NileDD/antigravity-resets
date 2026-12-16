@@ -8,27 +8,28 @@ interface Props {
   medianIntervalSeconds?: number;
 }
 
-const { 
-  locale = 'en', 
+const {
+  locale = 'en',
   latestEvent,
-  medianIntervalSeconds = 333420 // ~3.9 days default
+  medianIntervalSeconds = 333420,
 } = Astro.props;
 
-const t = translations[locale];
-const isZh = locale === 'zh';
+const c = translations[locale].countdownUi;
 // Zero-fabrication: no invented fallback timestamp
 if (!latestEvent?.reset_at) {
   throw new Error('CountdownModule requires a latestEvent from data/historical-resets.json');
 }
 const lastResetIso = latestEvent.reset_at;
+const initialMedianDays = (medianIntervalSeconds / 86400).toFixed(1);
 ---
 
-<div 
-  id="countdown" 
+<div
+  id="countdown"
   class="openstatus-card p-5 sm:p-6 h-full flex flex-col justify-between space-y-4"
   data-last-reset={lastResetIso}
   data-median-interval={medianIntervalSeconds}
   data-locale={locale}
+  data-i18n={JSON.stringify(c)}
 >
   <!-- Card Header -->
   <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
@@ -36,52 +37,52 @@ const lastResetIso = latestEvent.reset_at;
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
       </svg>
-      <span>{isZh ? '参考重置窗口' : 'Projected Window'}</span>
+      <span>{c.cardTitle}</span>
     </div>
-    
+
     <div id="countdown-status-badge" class="px-2.5 py-0.5 rounded text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30">
-      <span id="countdown-status-text">{isZh ? '计算中...' : 'Calculating...'}</span>
+      <span id="countdown-status-text">{c.calculating}</span>
     </div>
   </div>
 
-  <!-- Countdown Body: Positive time remaining ONLY (NO negative sign!) -->
+  <!-- Countdown Body -->
   <div class="space-y-3.5 my-auto">
     <div id="countdown-label-text" class="text-sm text-[var(--text-secondary)]">
-      {isZh ? '预计下次触发窗口剩余时间' : 'Estimated Time to Next Cadence Window'}
+      {c.remainingLabel}
     </div>
 
     <div class="font-mono-telemetry text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
       <span id="target-countdown-display">--:--:--</span>
     </div>
 
-    <!-- 3px Slim Progress Bar -->
+    <!-- Slim Progress Bar -->
     <div class="space-y-1.5 pt-1">
       <div class="flex items-center justify-between text-xs sm:text-sm text-[var(--text-secondary)]">
-        <span>{isZh ? '推进进度' : 'Cycle Progress'}: <span id="progress-percent" class="text-amber-600 dark:text-amber-400 font-mono font-semibold">--%</span></span>
-        <span id="progress-median-label" class="font-mono">{isZh ? '中位 ~5.1 天' : 'Median ~5.1d'}</span>
+        <span>{c.progressLabel}: <span id="progress-percent" class="text-amber-600 dark:text-amber-400 font-mono font-semibold">--%</span></span>
+        <span id="progress-median-label" class="font-mono">{c.medianTemplate.replace('{days}', initialMedianDays)}</span>
       </div>
       <div class="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden relative">
-        <div 
-          id="window-progress-bar" 
-          class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-cyan-500 rounded-full transition-all duration-500" 
-          style="width: 0%"
+        <div
+          id="countdown-progress-bar"
+          class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-cyan-400 rounded-full transition-all duration-500"
+          style="width: 0%;"
         ></div>
       </div>
     </div>
   </div>
 
-  <!-- Two-Line Clean Disclaimer (Zero Orphan Characters) -->
-  <div class="pt-3 border-t border-[var(--border-subtle)] text-xs sm:text-sm space-y-1.5">
-    <div class="flex items-center justify-between text-[var(--text-secondary)]">
-      <span class="text-[var(--text-muted)]">{isZh ? '预计窗口:' : 'Projected Window:'}</span>
-      <span id="estimated-range-text" class="font-mono text-[var(--text-primary)]">-- ~ --</span>
+  <!-- Footer Range & Disclaimer -->
+  <div class="pt-3 border-t border-[var(--border-subtle)] space-y-1.5 text-xs text-[var(--text-muted)]">
+    <div class="flex items-center justify-between gap-2">
+      <span>{c.projectedRangeLabel}</span>
+      <span id="estimated-range-text" class="font-mono text-[var(--text-primary)] font-medium">--</span>
     </div>
-    <div class="flex items-center justify-between gap-2 text-[var(--text-secondary)]">
-      <span class="text-[var(--text-muted)] shrink-0">{isZh ? '7天周对齐:' : '7d Rollover:'}</span>
-      <span id="weekly-rollover-text" class="font-mono text-emerald-600 dark:text-emerald-400 text-right truncate">--</span>
+    <div class="flex items-center justify-between gap-2">
+      <span>{c.weeklyRolloverLabel}</span>
+      <span id="weekly-rollover-text" class="font-mono text-emerald-600 dark:text-emerald-400 font-medium">--</span>
     </div>
-    <div class="text-[var(--text-muted)] text-xs">
-      {isZh ? '基于历史实测推算 · 非官方承诺' : 'Statistical estimate · Not an official SLA'}
+    <div class="text-[11px] opacity-80">
+      {c.footnote}
     </div>
   </div>
 </div>
@@ -91,50 +92,51 @@ const lastResetIso = latestEvent.reset_at;
   import { fetchTelemetry } from '../lib/telemetry-client';
 
   function initCountdownModule() {
-    const container = document.getElementById('countdown');
-    if (!container) return;
+    const rootEl = document.getElementById('countdown');
+    if (!rootEl) return;
 
-    const lastResetIso = container.getAttribute('data-last-reset') || '';
-    let medianSec = parseFloat(container.getAttribute('data-median-interval') || '333420');
-    const locale = container.getAttribute('data-locale') || 'en';
-    const isZh = locale === 'zh';
+    const i18n = JSON.parse(rootEl.getAttribute('data-i18n') || '{}');
+    const lastResetAttr = rootEl.getAttribute('data-last-reset') || '';
+    const medianAttr = Number(rootEl.getAttribute('data-median-interval') || '333420');
 
-    let lastResetMs = new Date(lastResetIso).getTime();
+    let lastResetMs = new Date(lastResetAttr).getTime();
+    let medianSec = medianAttr > 0 ? medianAttr : 333420;
     let medianMs = medianSec * 1000;
     let targetWindowMs = lastResetMs + medianMs;
 
     const targetDisplay = document.getElementById('target-countdown-display');
-    const progressBar = document.getElementById('window-progress-bar');
+    const labelEl = document.getElementById('countdown-label-text');
+    const progressBar = document.getElementById('countdown-progress-bar');
     const progressPercent = document.getElementById('progress-percent');
     const statusBadge = document.getElementById('countdown-status-badge');
     const statusText = document.getElementById('countdown-status-text');
     const estimatedRangeText = document.getElementById('estimated-range-text');
-    const weeklyRolloverText = document.getElementById('weekly-rollover-text');
     const medianLabel = document.getElementById('progress-median-label');
-
-    const labelEl = document.getElementById('countdown-label-text');
+    const weeklyRolloverText = document.getElementById('weekly-rollover-text');
 
     function formatDateClean(d: Date) {
-      const month = String(d.getMonth() + 1).padStart(2, '0');
-      const day = String(d.getDate()).padStart(2, '0');
-      const hours = String(d.getHours()).padStart(2, '0');
-      const mins = String(d.getMinutes()).padStart(2, '0');
-      return `${month}/${day} ${hours}:${mins}`;
+      return d.toLocaleString(undefined, {
+        month: '2-digit',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
     }
 
     function updateRangeDisplay() {
-      if (estimatedRangeText && targetWindowMs > 0) {
+      if (estimatedRangeText && lastResetMs > 0) {
         try {
           const startTarget = new Date(targetWindowMs - 8 * 3600 * 1000);
           const endTarget = new Date(targetWindowMs + 8 * 3600 * 1000);
           estimatedRangeText.textContent = `${formatDateClean(startTarget)} ~ ${formatDateClean(endTarget)}`;
         } catch {
-          estimatedRangeText.textContent = 'Approx. 3.9 days from last reset';
+          estimatedRangeText.textContent = '—';
         }
       }
       if (medianLabel) {
         const days = (medianSec / 86400).toFixed(1);
-        medianLabel.textContent = isZh ? `中位 ~${days} 天` : `Median ~${days}d`;
+        medianLabel.textContent = String(i18n.medianTemplate || 'Median ~{days}d').replace('{days}', days);
       }
       if (weeklyRolloverText && lastResetMs > 0) {
         const weekMs = 7 * 86400 * 1000;
@@ -142,13 +144,13 @@ const lastResetIso = latestEvent.reset_at;
         const nextRollover = new Date(lastResetMs + (cycles + 1) * weekMs);
         if (cycles >= 1) {
           const lastRollover = new Date(lastResetMs + cycles * weekMs);
-          weeklyRolloverText.textContent = isZh
-            ? `第${cycles}轮 ${formatDateClean(lastRollover)} · 下轮 ${formatDateClean(nextRollover).slice(0, 5)}`
-            : `Cycle #${cycles} (${formatDateClean(lastRollover)}) · Next ${formatDateClean(nextRollover).slice(0, 5)}`;
+          weeklyRolloverText.textContent = String(i18n.rolloverCycleTemplate || '')
+            .replace('{cycles}', String(cycles))
+            .replace('{last}', formatDateClean(lastRollover))
+            .replace('{next}', formatDateClean(nextRollover).slice(0, 5));
         } else {
-          weeklyRolloverText.textContent = isZh
-            ? `第1轮将于 ${formatDateClean(nextRollover)} 到达`
-            : `Cycle #1 on ${formatDateClean(nextRollover)}`;
+          weeklyRolloverText.textContent = String(i18n.rolloverFirstTemplate || '')
+            .replace('{next}', formatDateClean(nextRollover));
         }
       }
     }
@@ -162,7 +164,7 @@ const lastResetIso = latestEvent.reset_at;
 
       const timeStr = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
       if (d > 0) {
-        return `${d}${isZh ? '天 ' : 'd '}${timeStr}`;
+        return `${d}${i18n.dayUnit || 'd '}${timeStr}`;
       }
       return timeStr;
     }
@@ -181,43 +183,35 @@ const lastResetIso = latestEvent.reset_at;
         progressPercent.textContent = `${percentage}%`;
       }
 
-      // Positive countdown only: NO negative signs!
       if (remainingMs > 0) {
         const remainingSec = Math.floor(remainingMs / 1000);
-        if (targetDisplay) {
-          targetDisplay.textContent = formatDHMS(remainingSec);
-        }
-        if (labelEl) {
-          labelEl.textContent = isZh ? '预计下次触发窗口剩余时间' : 'Estimated Time to Next Cadence Window';
-        }
+        if (targetDisplay) targetDisplay.textContent = formatDHMS(remainingSec);
+        if (labelEl) labelEl.textContent = i18n.remainingLabel || '';
         if (statusBadge && statusText) {
           if (progressRatio < 0.8) {
             statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
-            statusText.textContent = isZh ? '常规消耗期' : 'Quota Active';
+            statusText.textContent = i18n.statusActive || 'Quota Active';
           } else {
             statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30';
-            statusText.textContent = isZh ? '临近窗口' : 'Window Imminent';
+            statusText.textContent = i18n.statusImminent || 'Window Imminent';
           }
         }
       } else {
         const overtimeSec = Math.floor(Math.abs(remainingMs) / 1000);
-        if (targetDisplay) {
-          targetDisplay.textContent = `+${formatDHMS(overtimeSec)}`;
-        }
-        // The displayed estimate range is target +/- 8h; beyond it the projection has lapsed.
+        if (targetDisplay) targetDisplay.textContent = `+${formatDHMS(overtimeSec)}`;
         const windowLapsed = Date.now() > targetWindowMs + 8 * 3600 * 1000;
         if (labelEl) {
           labelEl.textContent = windowLapsed
-            ? (isZh ? '已超出预测窗口（统计估算，非官方承诺）' : 'Past Projected Window (statistical estimate, not a promise)')
-            : (isZh ? '已进入参考窗口时长' : 'Elapsed Inside Cadence Window');
+            ? (i18n.pastWindowLabel || '')
+            : (i18n.insideWindowLabel || '');
         }
         if (statusBadge && statusText) {
           if (windowLapsed) {
             statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30';
-            statusText.textContent = isZh ? '已超预测窗口' : 'Past Window';
+            statusText.textContent = i18n.statusPastWindow || 'Past Window';
           } else {
             statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-cyan-500/12 text-cyan-700 dark:text-cyan-400 border-cyan-500/30';
-            statusText.textContent = isZh ? '已进入窗口' : 'Window Open';
+            statusText.textContent = i18n.statusWindowOpen || 'Window Open';
           }
         }
       }
@@ -226,14 +220,11 @@ const lastResetIso = latestEvent.reset_at;
     tick();
     setInterval(tick, 1000);
 
-    // Live Hydration from single shared telemetry request
     fetchTelemetry().then((data) => {
       if (!data) return;
       if (data.latest && data.latest.reset_at) {
         const liveTs = new Date(data.latest.reset_at).getTime();
-        if (liveTs > 0) {
-          lastResetMs = liveTs;
-        }
+        if (liveTs > 0) lastResetMs = liveTs;
       }
       if (data.stats && data.stats.medianIntervalSeconds > 0) {
         medianSec = data.stats.medianIntervalSeconds;

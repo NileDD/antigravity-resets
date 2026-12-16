@@ -1,5 +1,5 @@
 ---
-import { translations, type Locale } from '../i18n/translations';
+import { translations, LOCALE_META, localePath, type Locale } from '../i18n/translations';
 
 interface Props {
   locale?: Locale;
@@ -7,7 +7,24 @@ interface Props {
 
 const { locale = 'en' } = Astro.props;
 const t = translations[locale];
-const isZh = locale === 'zh';
+const s = t.subscribeUi;
+const rssHref = LOCALE_META[locale].rssPath;
+const badgeGuideHref = `${localePath(locale, '/guide')}#badge`;
+
+const clientI18n = {
+  submitButton: t.subscription.submitButton,
+  submitting: t.subscription.submitting,
+  verifiedSuccess: s.verifiedSuccess,
+  invalidEmail: s.invalidEmail,
+  confirmTitle: s.confirmTitle,
+  confirmBodyHtml: s.confirmBodyHtml,
+  serviceUnavailable: s.serviceUnavailable,
+  networkTimeout: s.networkTimeout,
+  nudgeBtn: s.nudgeBtn,
+  nudgeSending: s.nudgeSending,
+  nudgeSent: s.nudgeSent,
+  nudgeFailed: s.nudgeFailed,
+};
 ---
 
 <section id="subscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
@@ -18,7 +35,7 @@ const isZh = locale === 'zh';
         <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
         </svg>
-        <span>{isZh ? '邮件秒级预警' : 'Email Dispatch Channel'}</span>
+        <span>{s.emailKicker}</span>
       </div>
       <h2 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
         {t.subscription.title}
@@ -28,8 +45,8 @@ const isZh = locale === 'zh';
       </p>
     </div>
 
-    <!-- Form Container (novalidate to suppress native browser English bubbles) -->
-    <form id="subscribe-form" class="space-y-3" novalidate data-locale={locale}>
+    <!-- Form Container (novalidate to suppress native browser bubbles) -->
+    <form id="subscribe-form" class="space-y-3" novalidate data-locale={locale} data-i18n={JSON.stringify(clientI18n)}>
       <div class="flex flex-col sm:flex-row gap-2.5">
         <div class="relative flex-grow">
           <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-muted)]">
@@ -37,8 +54,8 @@ const isZh = locale === 'zh';
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
             </svg>
           </div>
-          <input 
-            type="email" 
+          <input
+            type="email"
             id="subscribe-email-input"
             name="email"
             placeholder={t.subscription.inputPlaceholder}
@@ -46,8 +63,8 @@ const isZh = locale === 'zh';
           />
         </div>
 
-        <button 
-          type="submit" 
+        <button
+          type="submit"
           id="subscribe-submit-btn"
           class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono font-bold text-xs sm:text-sm hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 min-h-[44px]"
         >
@@ -59,10 +76,8 @@ const isZh = locale === 'zh';
         </button>
       </div>
 
-      <!-- Alert / Status Feedback Box -->
       <div id="subscribe-feedback" class="hidden p-3.5 rounded-lg text-xs font-mono transition-all duration-200"></div>
 
-      <!-- Compliance Note -->
       <div class="pt-1 space-y-1.5 text-xs sm:text-sm text-[var(--text-muted)]">
         <div class="flex items-center gap-1.5 text-[var(--text-secondary)]">
           <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -84,24 +99,22 @@ const isZh = locale === 'zh';
         <svg class="w-4 h-4 text-[var(--text-primary)]" fill="currentColor" viewBox="0 0 24 24">
           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
-        <span>{isZh ? '社交实时广播源' : 'Social Broadcast'}</span>
+        <span>{s.socialKicker}</span>
       </div>
       <h3 class="text-xl font-bold text-[var(--text-primary)] tracking-tight">
-        {isZh ? '关注官方推文直达预警' : 'Follow Official X Alerts'}
+        {s.socialTitle}
       </h3>
       <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
-        {isZh 
-          ? 'Google Antigravity 团队的配额刷新多由主创工程师在 X 突发宣布。关注并开启小铃铛，第一时间获取算力补满信号。' 
-          : 'Antigravity quota replenishments are usually announced first on X by core engineers. Follow and turn on the bell icon.'}
+        {s.socialDesc}
       </p>
     </div>
 
     <!-- Official accounts ribbon -->
     <div class="space-y-2.5">
-      <a 
-        href="https://x.com/_mohansolo" 
-        target="_blank" 
-        rel="noopener noreferrer" 
+      <a
+        href="https://x.com/_mohansolo"
+        target="_blank"
+        rel="noopener noreferrer"
         class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
       >
         <div class="flex items-center gap-3">
@@ -116,10 +129,10 @@ const isZh = locale === 'zh';
         <span class="text-sm font-mono text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform">↗</span>
       </a>
 
-      <a 
-        href="https://x.com/kevinhou22" 
-        target="_blank" 
-        rel="noopener noreferrer" 
+      <a
+        href="https://x.com/kevinhou22"
+        target="_blank"
+        rel="noopener noreferrer"
         class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
       >
         <div class="flex items-center gap-3">
@@ -137,9 +150,9 @@ const isZh = locale === 'zh';
 
     <!-- Developer Feed & Badge Links -->
     <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-wrap items-center gap-2 text-xs font-mono">
-      <span class="text-[var(--text-muted)]">{isZh ? '自动化订阅:' : 'Feeds:'}</span>
+      <span class="text-[var(--text-muted)]">{s.feedsLabel}</span>
       <a
-        href={isZh ? '/zh/feed.xml' : '/feed.xml'}
+        href={rssHref}
         class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
       >
         RSS 2.0
@@ -151,10 +164,10 @@ const isZh = locale === 'zh';
         JSON API
       </a>
       <a
-        href={isZh ? '/zh/guide/#badge' : '/guide/#badge'}
+        href={badgeGuideHref}
         class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
       >
-        {isZh ? 'README 徽章' : 'SVG Badge'}
+        {s.badgeLinkLabel}
       </a>
     </div>
   </div>
@@ -166,22 +179,21 @@ const isZh = locale === 'zh';
   aria-live="polite"
   class="hidden fixed bottom-4 right-4 z-50 w-[calc(100vw-2rem)] max-w-sm openstatus-card p-4 shadow-2xl border-cyan-500/35 bg-[var(--bg-surface)]/95 backdrop-blur-md space-y-3"
   data-locale={locale}
+  data-i18n={JSON.stringify(clientI18n)}
 >
   <div class="flex items-start justify-between gap-2">
     <div class="space-y-1">
       <div class="text-xs font-mono font-bold text-cyan-600 dark:text-cyan-400">
-        {isZh ? '⚡ 已经来查过好几次重置了？' : '⚡ Checking for resets often?'}
+        {s.nudgeTitle}
       </div>
       <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-        {isZh
-          ? '绑定一次邮箱，官方一触发全网清零就秒发提醒，不用每次手动刷新。'
-          : 'Bind your email once to get instant alerts the moment a global reset goes live.'}
+        {s.nudgeBody}
       </p>
     </div>
     <button
       type="button"
       id="nudge-close-btn"
-      aria-label={isZh ? '关闭提醒' : 'Dismiss reminder'}
+      aria-label={s.nudgeCloseAria}
       class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer text-sm font-mono"
     >
       ✕
@@ -193,7 +205,7 @@ const isZh = locale === 'zh';
       <input
         type="email"
         id="nudge-email-input"
-        placeholder={isZh ? '输入接收提醒的邮箱...' : 'Enter email for alerts...'}
+        placeholder={s.nudgePlaceholder}
         class="flex-1 min-w-0 px-3 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-cyan-500 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs font-mono outline-none"
       />
       <button
@@ -201,7 +213,7 @@ const isZh = locale === 'zh';
         id="nudge-submit-btn"
         class="shrink-0 px-3.5 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono font-bold text-xs hover:opacity-90 cursor-pointer disabled:opacity-50"
       >
-        {isZh ? '订阅' : 'Notify'}
+        {s.nudgeBtn}
       </button>
     </div>
     <div id="nudge-feedback" class="hidden text-[11px] font-mono leading-relaxed rounded-md p-2"></div>
@@ -220,14 +232,12 @@ const isZh = locale === 'zh';
     if (!form || !input || !btn || !btnText || !spinner || !feedback) return;
 
     const locale = form.getAttribute('data-locale') || 'en';
-    const isZh = locale === 'zh';
+    const i18n = JSON.parse(form.getAttribute('data-i18n') || '{}');
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('subscribed') === '1') {
       feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-600 dark:text-emerald-400';
-      feedback.innerHTML = isZh 
-        ? '✓ 邮箱验证成功！您已正式加入反重力配额预警通道。' 
-        : '✓ Email verified successfully! You are now subscribed to instant quota alerts.';
+      feedback.textContent = i18n.verifiedSuccess || '✓ Email verified!';
       feedback.classList.remove('hidden');
     }
 
@@ -235,11 +245,10 @@ const isZh = locale === 'zh';
       e.preventDefault();
       const email = input.value.trim();
 
-      // Custom validation
       const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
       if (!email || !emailRegex.test(email)) {
         feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
-        feedback.textContent = isZh ? '请输入规范的有效电子邮箱地址。' : 'Please enter a valid email address.';
+        feedback.textContent = i18n.invalidEmail || 'Please enter a valid email address.';
         feedback.classList.remove('hidden');
         input.focus();
         return;
@@ -247,14 +256,14 @@ const isZh = locale === 'zh';
 
       feedback.classList.add('hidden');
       btn.disabled = true;
-      btnText.textContent = isZh ? '正在登记...' : 'Registering...';
+      btnText.textContent = i18n.submitting || 'Registering...';
       spinner.classList.remove('hidden');
 
       try {
         const res = await fetch('/api/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, locale })
+          body: JSON.stringify({ email, locale }),
         });
 
         const data = await res.json().catch(() => ({}));
@@ -265,27 +274,23 @@ const isZh = locale === 'zh';
           }
           feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300 space-y-1.5';
           feedback.innerHTML = `
-            <div class="font-bold">${isZh ? '⏳ 还差最后一步：请点击邮件中的确认链接' : '⏳ One Last Step: Click the Confirmation Link'}</div>
-            <div class="text-[var(--text-secondary)] text-[11px] leading-relaxed">
-              ${isZh 
-                ? '确认信已发往您的邮箱。<strong>未点击激活前不会收到重置通知</strong>；若 1 分钟内收件箱未见，请检查「垃圾邮件 / 推广邮件」文件夹。' 
-                : 'A confirmation email has been sent. <strong>Alerts will not be delivered until you click the link</strong>. If not in your inbox within 1 minute, please check Spam / Promotions.'}
-            </div>
+            <div class="font-bold">${i18n.confirmTitle || ''}</div>
+            <div class="text-[var(--text-secondary)] text-[11px] leading-relaxed">${i18n.confirmBodyHtml || ''}</div>
           `;
           feedback.classList.remove('hidden');
           input.value = '';
         } else {
           feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
-          feedback.textContent = data.error || (isZh ? '订阅服务暂时不可用，请稍后重试。' : 'Subscription service unavailable. Please retry later.');
+          feedback.textContent = data.error || i18n.serviceUnavailable || 'Unavailable.';
           feedback.classList.remove('hidden');
         }
       } catch {
         feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
-        feedback.textContent = isZh ? '网络请求超时，请检查连接后重试。' : 'Network timeout. Please check your connection and retry.';
+        feedback.textContent = i18n.networkTimeout || 'Network timeout.';
         feedback.classList.remove('hidden');
       } finally {
         btn.disabled = false;
-        btnText.textContent = isZh ? '订阅重置提醒' : 'Subscribe to Alerts';
+        btnText.textContent = i18n.submitButton || 'Subscribe';
         spinner.classList.add('hidden');
       }
     });
@@ -301,7 +306,7 @@ const isZh = locale === 'zh';
     if (!card || !closeBtn || !nudgeForm || !nudgeInput || !nudgeBtn || !nudgeFeedback) return;
 
     const locale = card.getAttribute('data-locale') || 'en';
-    const isZh = locale === 'zh';
+    const i18n = JSON.parse(card.getAttribute('data-i18n') || '{}');
 
     try {
       const visits = Number(localStorage.getItem('agy_visit_count') || '0') + 1;
@@ -331,19 +336,19 @@ const isZh = locale === 'zh';
       const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
       if (!email || !emailRegex.test(email)) {
         nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
-        nudgeFeedback.textContent = isZh ? '请输入有效的电子邮箱地址。' : 'Please enter a valid email address.';
+        nudgeFeedback.textContent = i18n.invalidEmail || 'Invalid email.';
         nudgeFeedback.classList.remove('hidden');
         nudgeInput.focus();
         return;
       }
 
       nudgeBtn.disabled = true;
-      nudgeBtn.textContent = isZh ? '发送中...' : 'Sending...';
+      nudgeBtn.textContent = i18n.nudgeSending || 'Sending...';
       try {
         const res = await fetch('/api/subscribe', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email, locale })
+          body: JSON.stringify({ email, locale }),
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok) {
@@ -351,23 +356,21 @@ const isZh = locale === 'zh';
             try { localStorage.setItem('agy_sid', String(data.sid)); } catch {}
           }
           nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300';
-          nudgeFeedback.textContent = isZh
-            ? '⏳ 确认信已发出！请去邮箱（含垃圾箱）点击激活链接，未激活前不会收到通知。'
-            : '⏳ Confirmation sent! Click the link in your inbox (or Spam) to activate alerts.';
+          nudgeFeedback.textContent = i18n.nudgeSent || 'Confirmation sent!';
           nudgeFeedback.classList.remove('hidden');
           nudgeInput.value = '';
         } else {
           nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
-          nudgeFeedback.textContent = data.error || (isZh ? '提交失败，请稍后重试。' : 'Failed. Please retry later.');
+          nudgeFeedback.textContent = data.error || i18n.nudgeFailed || 'Failed.';
           nudgeFeedback.classList.remove('hidden');
         }
       } catch {
         nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-red-500/10 border border-red-500/30 text-red-700 dark:text-red-300';
-        nudgeFeedback.textContent = isZh ? '网络超时，请重试。' : 'Network timeout. Please retry.';
+        nudgeFeedback.textContent = i18n.networkTimeout || 'Network error.';
         nudgeFeedback.classList.remove('hidden');
       } finally {
         nudgeBtn.disabled = false;
-        nudgeBtn.textContent = isZh ? '订阅' : 'Notify';
+        nudgeBtn.textContent = i18n.nudgeBtn || 'Notify';
       }
     });
   }

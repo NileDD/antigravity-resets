@@ -1,6 +1,6 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
-import { formatScope, type ResetItem } from '../lib/telemetry-client';
+import { pickEventSummary, type ResetItem } from '../lib/telemetry-client';
 
 interface Props {
   locale?: Locale;
@@ -8,8 +8,7 @@ interface Props {
 }
 
 const { locale = 'en', events = [] } = Astro.props;
-const t = translations[locale];
-const isZh = locale === 'zh';
+const ui = translations[locale].heatmapUi;
 
 // Base date: TODAY (UTC)
 const now = new Date();
@@ -91,8 +90,6 @@ for (let i = 0; i < 182; i++) {
 }
 
 // Month labels for the 26 columns
-const monthNamesZh = ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'];
-const monthNamesEn = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const monthLabels: Array<{ col: number; text: string }> = [];
 
 let lastMonth = -1;
@@ -102,7 +99,7 @@ calendarWeeks.forEach((week, wIdx) => {
   if (m !== lastMonth) {
     monthLabels.push({
       col: wIdx,
-      text: isZh ? monthNamesZh[m] : monthNamesEn[m]
+      text: ui.months[m] || String(m + 1)
     });
     lastMonth = m;
   }
@@ -112,9 +109,9 @@ const totalResetsCount = events.length;
 const totalDaysWithResets = Object.keys(eventMap).length;
 const latestResetEvent = events.length > 0 ? events[events.length - 1] : null;
 const initialSelectedDate = latestResetEvent ? latestResetEvent.reset_at.slice(0, 10) : todayUtcStr;
-const initialSummary = latestResetEvent 
-  ? (isZh ? latestResetEvent.summary_zh : latestResetEvent.summary_en)
-  : (isZh ? '当日无确认重置记录' : 'No verified reset events on this date');
+const initialSummary = latestResetEvent
+  ? pickEventSummary(latestResetEvent, locale)
+  : ui.noResetDay;
 const initialAuthor = latestResetEvent ? (latestResetEvent.source_author || '@antigravity') : '';
 const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 ---
@@ -123,6 +120,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
   id="heatmap" 
   class="openstatus-card p-5 sm:p-7 space-y-5"
   data-locale={locale}
+  data-i18n={JSON.stringify(ui)}
   data-initial-date={initialSelectedDate}
   data-total-count={totalResetsCount}
   data-active-days={totalDaysWithResets}
@@ -132,15 +130,15 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
     <div class="space-y-1">
       <div class="flex flex-wrap items-center gap-2">
         <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight">
-          {isZh ? '重置周期脉搏' : 'Reset Cadence Pulse'}
+          {ui.title}
         </h2>
         <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
         <div class="flex items-center gap-2 text-xs sm:text-sm font-mono text-[var(--text-secondary)]">
-          <span id="heatmap-total-stat">{isZh ? `共 ${totalResetsCount} 次实锤` : `${totalResetsCount} events`}</span>
+          <span id="heatmap-total-stat">{ui.eventsCountTemplate.replace('{n}', String(totalResetsCount))}</span>
           <span>·</span>
-          <span id="heatmap-days-stat">{isZh ? `活跃 ${totalDaysWithResets} 天` : `${totalDaysWithResets} active days`}</span>
+          <span id="heatmap-days-stat">{ui.activeDaysTemplate.replace('{n}', String(totalDaysWithResets))}</span>
           <span>·</span>
-          <span id="heatmap-median-stat" class="text-amber-600 dark:text-amber-400 font-semibold">{isZh ? '中位 ~3.9 天' : 'Median ~3.9d'}</span>
+          <span id="heatmap-median-stat" class="text-amber-600 dark:text-amber-400 font-semibold">{ui.medianTemplate.replace('{days}', '3.9')}</span>
         </div>
       </div>
     </div>
@@ -154,14 +152,14 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           id="tab-view-pulse"
           class="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer"
         >
-          {isZh ? '90天脉搏' : '90d Pulse'}
+          {ui.tab90d}
         </button>
         <button 
           type="button" 
           id="tab-view-calendar"
           class="px-3 py-1.5 min-h-[44px] sm:min-h-[36px] flex items-center justify-center rounded font-medium transition-colors text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
         >
-          {isZh ? '26周日历' : '26w Grid'}
+          {ui.tab26w}
         </button>
       </div>
 
@@ -170,12 +168,12 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         id="btn-export-poster" 
         type="button"
         class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs font-mono font-medium transition-colors cursor-pointer min-h-[44px] sm:min-h-[36px]"
-        title="Export shareable PNG card"
+        title={ui.exportCard}
       >
         <svg class="w-3.5 h-3.5 text-cyan-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
         </svg>
-        <span id="export-btn-label">{isZh ? '导出海报' : 'Export Card'}</span>
+        <span id="export-btn-label">{ui.exportCard}</span>
       </button>
     </div>
   </div>
@@ -193,7 +191,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           barClass = 'bg-cyan-400 hover:brightness-125';
         }
 
-        const summaryText = day.events.map(e => `${e.source_author || '@antigravity'}: ${isZh ? e.summary_zh : e.summary_en}`).join(' | ');
+        const summaryText = day.events.map(e => `${e.source_author || '@antigravity'}: ${pickEventSummary(e, locale)}`).join(' | ');
         const firstEvt = day.events[0];
 
         return (
@@ -201,7 +199,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
             class={`flex-1 rounded-xs transition-all duration-100 cursor-pointer pulse-bar-cell ${barClass}`}
             data-date={day.dateStr}
             data-count={day.count}
-            data-summary={summaryText || (isZh ? '当日无确认重置记录' : 'No verified reset events on this date')}
+            data-summary={summaryText || ui.noResetDay}
             data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : ''}
             data-url={firstEvt ? firstEvt.source_url : ''}
             data-scope={firstEvt ? firstEvt.scope : ''}
@@ -212,10 +210,10 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 
     <!-- Bottom edge labels -->
     <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-0.5">
-      <span>{isZh ? '90 天前' : '90 days ago'}</span>
+      <span>{ui.days90Ago}</span>
       <div class="flex items-center gap-1.5">
         <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
-        <span class="text-emerald-500 font-medium">{isZh ? '今天' : 'Today'}</span>
+        <span class="text-emerald-500 font-medium">{ui.today}</span>
       </div>
     </div>
   </div>
@@ -266,7 +264,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
                     bg = 'bg-cyan-400 hover:brightness-125';
                   }
 
-                  const summaryText = day.events.map(e => `${e.source_author || '@antigravity'}: ${isZh ? e.summary_zh : e.summary_en}`).join(' | ');
+                  const summaryText = day.events.map(e => `${e.source_author || '@antigravity'}: ${pickEventSummary(e, locale)}`).join(' | ');
                   const firstEvt = day.events[0];
 
                   return (
@@ -274,7 +272,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
                       class={`w-[15px] h-[15px] rounded-xs transition-all duration-100 cursor-pointer calendar-grid-cell ${bg}`}
                       data-date={day.dateStr}
                       data-count={day.count}
-                      data-summary={summaryText || (isZh ? '当日无确认重置记录' : 'No verified reset events on this date')}
+                      data-summary={summaryText || ui.noResetDay}
                       data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : ''}
                       data-url={firstEvt ? firstEvt.source_url : ''}
                       data-scope={firstEvt ? firstEvt.scope : ''}
@@ -290,19 +288,19 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 
     <!-- Calendar Legend -->
     <div class="flex items-center justify-between text-[11px] font-mono text-[var(--text-muted)] pt-1 max-w-[480px] mx-auto">
-      <span>{isZh ? '← 26 周前' : '← 26 weeks ago'}</span>
+      <span>{ui.weeks26Ago}</span>
       <div class="flex items-center gap-1.5">
-        <span>{isZh ? '少' : 'Less'}</span>
+        <span>{ui.less}</span>
         <div class="w-2.5 h-2.5 rounded-xs bg-[var(--pulse-bar-empty)]"></div>
         <div class="w-2.5 h-2.5 rounded-xs bg-emerald-500"></div>
         <div class="w-2.5 h-2.5 rounded-xs bg-cyan-400"></div>
-        <span>{isZh ? '多' : 'More'}</span>
+        <span>{ui.more}</span>
       </div>
-      <span>{isZh ? '今天 →' : 'Today →'}</span>
+      <span>{ui.todayArrow}</span>
     </div>
   </div>
 
-  <!-- Single-Line Live Inspector Strip (Default shows LATEST VERIFIED RESET DAY!) -->
+  <!-- Single-Line Live Inspector Strip -->
   <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 text-xs sm:text-sm">
     <div class="flex items-center gap-2 min-w-0">
       <span id="detail-dot" class="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></span>
@@ -310,7 +308,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         {initialSelectedDate}
       </span>
       <span id="detail-badge" class="px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shrink-0">
-        {events.length > 0 ? (isZh ? '最新重置' : 'Latest Reset') : ''}
+        {events.length > 0 ? ui.latestResetBadge : ''}
       </span>
       <span id="detail-summary" class="text-[var(--text-secondary)] truncate font-sans text-xs sm:text-sm">
         "{initialSummary}"
@@ -329,7 +327,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         class="text-cyan-600 dark:text-cyan-400 hover:underline inline-flex items-center gap-1 min-h-[36px]"
         style={initialUrl ? 'display: inline-flex;' : 'display: none;'}
       >
-        <span>{isZh ? '查看凭据' : 'Inspect'}</span>
+        <span>{ui.inspectLink}</span>
         <span>↗</span>
       </a>
     </div>
@@ -338,13 +336,14 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 
 <!-- Pure Script (NO define:vars! NO is:inline!) -->
 <script>
-  import { fetchTelemetry, formatScope, type ResetItem } from '../lib/telemetry-client';
+  import { fetchTelemetry, formatScope, pickEventSummary, normalizeClientLocale, type ResetItem } from '../lib/telemetry-client';
 
   function initHeatmap() {
     const rootEl = document.getElementById('heatmap');
     if (!rootEl) return;
 
-    const isZh = (rootEl.getAttribute('data-locale') || 'en') === 'zh';
+    const locale = normalizeClientLocale(rootEl.getAttribute('data-locale'));
+    const i18n = JSON.parse(rootEl.getAttribute('data-i18n') || '{}');
     const tabPulse = document.getElementById('tab-view-pulse');
     const tabCalendar = document.getElementById('tab-view-calendar');
     const viewPulse = document.getElementById('container-view-pulse');
@@ -400,12 +399,12 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
       // Update Badge
       if (detailBadge) {
         if (count > 0) {
-          const scopeInfo = formatScope(scope || 'global', isZh);
+          const scopeInfo = formatScope(scope || 'global', locale);
           detailBadge.className = 'px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shrink-0';
-          detailBadge.textContent = `${count} ${isZh ? '次重置' : 'Reset'} · ${isZh ? scopeInfo.labelZh : scopeInfo.labelEn}`;
+          detailBadge.textContent = `${count} ${i18n.resetUnit || 'Reset'} · ${scopeInfo.label}`;
         } else {
           detailBadge.className = 'px-1.5 py-0.5 rounded text-[10px] bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)] shrink-0';
-          detailBadge.textContent = isZh ? '无重置' : 'No Reset';
+          detailBadge.textContent = i18n.noResetBadge || 'No Reset';
         }
       }
 
@@ -445,7 +444,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         liveMedianDaysStr = (data.stats.medianIntervalSeconds / 86400).toFixed(1);
         const medianEl = document.getElementById('heatmap-median-stat');
         if (medianEl) {
-          medianEl.textContent = isZh ? `中位 ~${liveMedianDaysStr} 天` : `Median ~${liveMedianDaysStr}d`;
+          medianEl.textContent = String(i18n.medianTemplate || 'Median ~{days}d').replace('{days}', liveMedianDaysStr);
         }
       }
 
@@ -470,11 +469,11 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 
         const totalStatEl = document.getElementById('heatmap-total-stat');
         if (totalStatEl) {
-          totalStatEl.textContent = isZh ? `共 ${totalResets} 次实锤` : `${totalResets} events`;
+          totalStatEl.textContent = String(i18n.eventsCountTemplate || '{n} events').replace('{n}', String(totalResets));
         }
         const daysStatEl = document.getElementById('heatmap-days-stat');
         if (daysStatEl) {
-          daysStatEl.textContent = isZh ? `活跃 ${totalDays} 天` : `${totalDays} active days`;
+          daysStatEl.textContent = String(i18n.activeDaysTemplate || '{n} active days').replace('{n}', String(totalDays));
         }
 
         // Update Pulse Bars and Calendar Cells
@@ -489,7 +488,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 
           if (count > 0) {
             const firstEvt = evts[0];
-            const summaryText = evts.map(e => `${e.source_author || '@antigravity'}: ${isZh ? e.summary_zh : e.summary_en}`).join(' | ');
+            const summaryText = evts.map(e => `${e.source_author || '@antigravity'}: ${pickEventSummary(e, locale)}`).join(' | ');
             cell.setAttribute('data-summary', summaryText);
             cell.setAttribute('data-author', firstEvt.source_author || '@antigravity');
             cell.setAttribute('data-url', firstEvt.source_url || '');
@@ -521,8 +520,8 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
         if (latest) {
           const lDate = latest.reset_at.slice(0, 10);
           if (detailDate) detailDate.textContent = lDate;
-          if (detailSummary) detailSummary.textContent = `"${isZh ? latest.summary_zh : latest.summary_en}"`;
-          if (detailAuthor) detailAuthor.textContent = latest.source_author || '@_mohansolo';
+          if (detailSummary) detailSummary.textContent = `"${pickEventSummary(latest, locale)}"`;
+          if (detailAuthor) detailAuthor.textContent = latest.source_author || 'Ops';
           if (detailLink) {
             detailLink.href = latest.source_url;
             detailLink.style.display = 'inline-flex';
@@ -530,7 +529,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           if (detailDot) detailDot.className = 'w-2 h-2 rounded-full bg-emerald-500 shrink-0';
           if (detailBadge) {
             detailBadge.className = 'px-2 py-0.5 rounded text-xs font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border border-emerald-500/25 shrink-0';
-            detailBadge.textContent = isZh ? '最新重置' : 'Latest Reset';
+            detailBadge.textContent = i18n.latestResetBadge || 'Latest Reset';
           }
         }
       }
@@ -542,7 +541,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
     if (exportBtn) {
       exportBtn.addEventListener('click', () => {
         const originalText = exportLabel ? exportLabel.textContent : '';
-        if (exportLabel) exportLabel.textContent = isZh ? '生成中...' : 'Generating...';
+        if (exportLabel) exportLabel.textContent = i18n.generating || 'Generating...';
 
         try {
           const canvas = document.createElement('canvas');
@@ -571,15 +570,15 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           // Header
           ctx.fillStyle = '#10b981';
           ctx.font = 'bold 15px ui-monospace, monospace';
-          ctx.fillText(isZh ? '● GOOGLE ANTIGRAVITY 全球额度重置脉搏' : '● GOOGLE ANTIGRAVITY QUOTA RESET CADENCE', 60, 75);
+          ctx.fillText(i18n.posterKicker || '● GOOGLE ANTIGRAVITY QUOTA RESET CADENCE', 60, 75);
 
           ctx.fillStyle = '#fafafa';
           ctx.font = 'bold 36px -apple-system, sans-serif';
-          ctx.fillText(isZh ? '近 90 天官方实锤重置状态脉搏' : '90-Day Verified Quota Reset Telemetry', 60, 125);
+          ctx.fillText(i18n.posterTitle || '90-Day Verified Quota Reset Telemetry', 60, 125);
 
           ctx.fillStyle = '#71717a';
           ctx.font = '15px ui-monospace, monospace';
-          ctx.fillText(isZh ? '多方交叉核验 · 官方团队推文实锤 · reset-antigravity.com' : 'Official Verified Proof · Real-time Status · reset-antigravity.com', 60, 160);
+          ctx.fillText(i18n.posterSub || 'Official Verified Proof · reset-antigravity.com', 60, 160);
 
           // Draw 90 pulse bars
           const pulseCells = document.querySelectorAll('.pulse-bar-cell');
@@ -604,21 +603,18 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           // Labels under bars
           ctx.fillStyle = '#71717a';
           ctx.font = '12px ui-monospace, monospace';
-          ctx.fillText(isZh ? '90 天前' : '90 days ago', 60, 315);
-          ctx.fillText(isZh ? '今天 (最新)' : 'Today (Latest)', 1060, 315);
+          ctx.fillText(i18n.days90Ago || '90 days ago', 60, 315);
+          ctx.fillText(i18n.posterToday || 'Today (Latest)', 1060, 315);
 
           // 3 Stats Boxes
           const statY = 360;
-          const totalCount = rootEl.getAttribute('data-total-count') || '8';
+          const totalCount = rootEl.getAttribute('data-total-count') || '10';
+          const activeDays = rootEl.getAttribute('data-active-days') || '10';
 
-          const statBoxes = isZh ? [
-            { label: '监测时间跨度', val: '90 天 / 近26周' },
-            { label: '官方确认重置', val: `${totalCount} 次实锤` },
-            { label: '中位重置间隔', val: `~${liveMedianDaysStr} 天 / 次` }
-          ] : [
-            { label: 'MONITORED WINDOW', val: '90 Days / 26 Weeks' },
-            { label: 'VERIFIED RESETS', val: `${totalCount} Events` },
-            { label: 'MEDIAN INTERVAL', val: `~${liveMedianDaysStr} Days` }
+          const statBoxes = [
+            { label: i18n.posterStatTotal || 'VERIFIED RESETS', val: String(i18n.eventsCountTemplate || '{n} events').replace('{n}', totalCount) },
+            { label: i18n.posterStatMedian || 'MEDIAN INTERVAL', val: String(i18n.medianTemplate || 'Median ~{days}d').replace('{days}', liveMedianDaysStr) },
+            { label: i18n.posterStatDays || 'ACTIVE DAYS', val: String(i18n.activeDaysTemplate || '{n} active days').replace('{n}', activeDays) }
           ];
 
           statBoxes.forEach((box, i) => {
@@ -653,7 +649,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           a.click();
           a.remove();
 
-          if (exportLabel) exportLabel.textContent = isZh ? '已导出海报' : 'Exported!';
+          if (exportLabel) exportLabel.textContent = i18n.exported || 'Exported!';
           setTimeout(() => {
             if (exportLabel) exportLabel.textContent = originalText;
           }, 3000);

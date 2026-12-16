@@ -1,0 +1,81 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import HeroStatus, { type ResetEvent } from '../HeroStatus.astro';
+import PlannedNoticeBanner from '../PlannedNoticeBanner.astro';
+import CountdownModule from '../CountdownModule.astro';
+import PersonalTimerBar from '../PersonalTimerBar.astro';
+import Heatmap26Weeks from '../Heatmap26Weeks.astro';
+import TapButton from '../TapButton.astro';
+import SubscribeBox from '../SubscribeBox.astro';
+import EventHistoryTable from '../EventHistoryTable.astro';
+import FaqSection from '../FaqSection.astro';
+import rawEvents from '../../../data/historical-resets.json';
+import { translations, type Locale } from '../../i18n/translations';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const p = translations[locale].pages;
+
+const events: ResetEvent[] = (rawEvents as ResetEvent[]) || [];
+const latestEvent = events.length > 0 ? events[events.length - 1] : undefined;
+
+const intervals: number[] = [];
+for (let i = 1; i < events.length; i++) {
+  const prev = new Date(events[i - 1].reset_at).getTime();
+  const curr = new Date(events[i].reset_at).getTime();
+  const diffSec = Math.floor((curr - prev) / 1000);
+  if (diffSec > 0) intervals.push(diffSec);
+}
+intervals.sort((a, b) => a - b);
+const mid = Math.floor(intervals.length / 2);
+const medianInterval = intervals.length === 0
+  ? 333420
+  : (intervals.length % 2 !== 0
+      ? intervals[mid]
+      : Math.round((intervals[mid - 1] + intervals[mid]) / 2));
+---
+
+<BaseLayout
+  locale={locale}
+  title={p.homeTitle}
+  description={p.homeDesc}
+  trackSubpage={false}
+>
+  <PlannedNoticeBanner locale={locale} />
+
+  <section>
+    <HeroStatus locale={locale} latestEvent={latestEvent} />
+  </section>
+
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
+    <div class="h-full">
+      <CountdownModule locale={locale} latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
+    </div>
+    <div class="h-full">
+      <PersonalTimerBar locale={locale} stacked />
+    </div>
+  </section>
+
+  <section>
+    <Heatmap26Weeks locale={locale} events={events} />
+  </section>
+
+  <section>
+    <SubscribeBox locale={locale} />
+  </section>
+
+  <section>
+    <EventHistoryTable locale={locale} events={events} />
+  </section>
+
+  <section>
+    <TapButton locale={locale} />
+  </section>
+
+  <section>
+    <FaqSection locale={locale} />
+  </section>
+</BaseLayout>

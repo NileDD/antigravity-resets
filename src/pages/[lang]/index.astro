@@ -1,0 +1,17 @@
+---
+import HomePageView from '../../components/pages/HomePageView.astro';
+import { PREFIXED_LOCALE_PATHS, type Locale } from '../../i18n/translations';
+
+export function getStaticPaths() {
+  return PREFIXED_LOCALE_PATHS.map(({ slug, locale }) => ({
+    params: { lang: slug },
+    props: { locale },
+  }));
+}
+
+interface Props {
+  locale: Locale;
+}
+const { locale } = Astro.props;
+---
+<HomePageView locale={locale} />

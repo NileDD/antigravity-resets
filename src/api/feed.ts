@@ -65,7 +65,9 @@ ${itemsXml}
     headers: {
       'Content-Type': 'application/rss+xml; charset=utf-8',
       'Cache-Control': 'public, max-age=120',
-      'Access-Control-Allow-Origin': '*'
+      'Access-Control-Allow-Origin': '*',
+      'X-Robots-Tag': 'noindex, follow',
+      'Link': `<${feedSelf}>; rel="canonical"`
     }
   });
 }

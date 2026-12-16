@@ -34,32 +34,39 @@ export default {
     const url = new URL(request.url);
     const { pathname, hostname } = url;
 
-    // 0. Redirect www and *.workers.dev to canonical apex domain (301)
+    // 0. Canonical host (apex), protocol (HTTPS), /zh-Hant case, and trailing-slash normalization
+    // Consolidated into a single 301 hop (requires [assets].run_worker_first = true in wrangler.toml).
+    const isProdHost =
+      hostname === 'reset-antigravity.com' ||
+      hostname === 'www.reset-antigravity.com' ||
+      hostname.endsWith('.workers.dev');
+
+    let needsCanonicalRedirect = false;
     if (hostname === 'www.reset-antigravity.com' || hostname.endsWith('.workers.dev')) {
       url.hostname = 'reset-antigravity.com';
       url.protocol = 'https:';
-      return Response.redirect(url.toString(), 301);
+      needsCanonicalRedirect = true;
+    } else if (isProdHost && url.protocol === 'http:') {
+      url.protocol = 'https:';
+      needsCanonicalRedirect = true;
     }
 
-    // 0.1 Normalize mixed-case /zh-Hant URLs to lowercase canonical /zh-hant
     if (pathname === '/zh-Hant' || pathname.startsWith('/zh-Hant/')) {
       const rest = pathname.slice('/zh-Hant'.length);
       const suffix = rest === '' ? '/' : (rest.endsWith('/') || /\.[a-z0-9]+$/i.test(rest) ? rest : `${rest}/`);
       url.pathname = `/zh-hant${suffix}`;
-      return Response.redirect(url.toString(), 301);
-    }
-
-    // 0.2 Permanent 301 trailing-slash normalization for extensionless static page routes
-    // (avoids Cloudflare auto-trailing-slash issuing temporary 307 redirects on /guide, /faq, /zh, etc.)
-    if (
+      needsCanonicalRedirect = true;
+    } else if (
       (request.method === 'GET' || request.method === 'HEAD') &&
       pathname !== '/' &&
       !pathname.endsWith('/') &&
-      !pathname.startsWith('/api/') &&
-      !pathname.startsWith('/_astro/') &&
-      !/\.[a-z0-9]+$/i.test(pathname)
+      /^(\/(zh|zh-hant|ja|ko))?(\/(guide|faq|privacy|terms))?$|^\/admin$/.test(pathname)
     ) {
       url.pathname = `${pathname}/`;
+      needsCanonicalRedirect = true;
+    }
+
+    if (needsCanonicalRedirect) {
       return Response.redirect(url.toString(), 301);
     }
 

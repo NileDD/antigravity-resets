@@ -49,7 +49,7 @@ const medianInterval = intervals.length === 0
       <CountdownModule locale="zh" latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
     </div>
     <div class="h-full">
-      <PersonalTimerBar locale="zh" stacked />
+      <TapButton locale="zh" />
     </div>
   </section>
 
@@ -69,9 +69,9 @@ const medianInterval = intervals.length === 0
     <EventHistoryTable locale="zh" events={events} />
   </section>
 
-  <!-- Community easter egg: kept below the verified evidence so authority comes first -->
+  <!-- 个人 5h / 7d 滚动周期辅助计时条（置于时间线下方） -->
   <section>
-    <TapButton locale="zh" />
+    <PersonalTimerBar locale="zh" />
   </section>
 
   <!-- 第 6 段：极简折叠双语 FAQ 专区 -->

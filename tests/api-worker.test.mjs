@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import worker from '../src/api/index.ts';
 import { handleGetResets, purgeResetsEdgeCache } from '../src/api/resets.ts';
 import { resolveIpHashSalt } from '../src/api/types.ts';
@@ -223,4 +224,56 @@ test('API Worker - non-trailing-slash pages and workers.dev host permanently 301
   const workersDev = await worker.fetch(new Request('https://antigravity-resets-web.demo.workers.dev/ja/'), env, ctx);
   assert.equal(workersDev.status, 301);
   assert.equal(workersDev.headers.get('Location'), 'https://reset-antigravity.com/ja/');
+
+  const httpApex = await worker.fetch(new Request('http://reset-antigravity.com/'), env, ctx);
+  assert.equal(httpApex.status, 301);
+  assert.equal(httpApex.headers.get('Location'), 'https://reset-antigravity.com/');
+
+  // Single-hop combined redirect: http + www + missing trailing slash -> canonical https apex with slash
+  const singleHop = await worker.fetch(new Request('http://www.reset-antigravity.com/zh/terms'), env, ctx);
+  assert.equal(singleHop.status, 301);
+  assert.equal(singleHop.headers.get('Location'), 'https://reset-antigravity.com/zh/terms/');
+
+  const wwwHome = await worker.fetch(new Request('https://www.reset-antigravity.com/zh/'), env, ctx);
+  assert.equal(wwwHome.status, 301);
+  assert.equal(wwwHome.headers.get('Location'), 'https://reset-antigravity.com/zh/');
+
+  const httpFeed = await worker.fetch(new Request('http://reset-antigravity.com/zh/feed.xml'), env, ctx);
+  assert.equal(httpFeed.status, 301);
+  assert.equal(httpFeed.headers.get('Location'), 'https://reset-antigravity.com/zh/feed.xml');
+
+  // Local dev http://localhost should never redirect to https
+  const localDev = await worker.fetch(new Request('http://localhost:8787/'), env, ctx);
+  assert.equal(localDev.status, 200);
+
+  // Unknown paths should not receive a wasted trailing-slash 301 redirect
+  const fakeAssets = {
+    async fetch() {
+      return new Response('Not Found', { status: 404 });
+    }
+  };
+  const unknownRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/does-not-exist'),
+    { ...env, ASSETS: fakeAssets },
+    ctx
+  );
+  assert.equal(unknownRes.status, 404);
+});
+
+test('SEO - RSS feeds send X-Robots-Tag noindex and canonical Link header, and wrangler.toml runs Worker first', async () => {
+  const env = { DB: createFakeDb([]), IP_HASH_SALT: 'test-salt' };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+  const feedRes = await worker.fetch(new Request('https://reset-antigravity.com/feed.xml'), env, ctx);
+  assert.equal(feedRes.status, 200);
+  assert.equal(feedRes.headers.get('X-Robots-Tag'), 'noindex, follow');
+  assert.equal(feedRes.headers.get('Link'), '<https://reset-antigravity.com/feed.xml>; rel="canonical"');
+
+  const zhFeedRes = await worker.fetch(new Request('https://reset-antigravity.com/zh/feed.xml'), env, ctx);
+  assert.equal(zhFeedRes.status, 200);
+  assert.equal(zhFeedRes.headers.get('X-Robots-Tag'), 'noindex, follow');
+  assert.equal(zhFeedRes.headers.get('Link'), '<https://reset-antigravity.com/zh/feed.xml>; rel="canonical"');
+
+  const wranglerToml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
+  assert.match(wranglerToml, /^\s*run_worker_first\s*=\s*true\s*$/m);
 });

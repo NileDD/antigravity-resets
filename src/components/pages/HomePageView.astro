@@ -8,6 +8,7 @@ import Heatmap26Weeks from '../Heatmap26Weeks.astro';
 import TapButton from '../TapButton.astro';
 import SubscribeBox from '../SubscribeBox.astro';
 import EventHistoryTable from '../EventHistoryTable.astro';
+import HeliumQuotaGuide from '../HeliumQuotaGuide.astro';
 import FaqSection from '../FaqSection.astro';
 import rawEvents from '../../../data/historical-resets.json';
 import { translations, type Locale } from '../../i18n/translations';
@@ -73,6 +74,10 @@ const medianInterval = intervals.length === 0
 
   <section>
     <PersonalTimerBar locale={locale} />
+  </section>
+
+  <section>
+    <HeliumQuotaGuide locale={locale} />
   </section>
 
   <section>

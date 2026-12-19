@@ -335,6 +335,38 @@ export interface Translations {
     items: FaqEntry[];
   };
 
+  heliumGuide: {
+    kicker: string;
+    statusPill: string;
+    heading: string;
+    subtitle: string;
+    compareHeading: string;
+    colModel: string;
+    colCost: string;
+    colThinking: string;
+    colEfficiency: string;
+    colBestFor: string;
+    models: Array<{
+      id: 'flash-lite' | 'helium' | 'hydrogen' | 'neon' | 'carbon';
+      name: string;
+      tag: string;
+      cost: string;
+      costSub: string;
+      thinking: string;
+      efficiency: string;
+      bestFor: string;
+    }>;
+    tableFootnote: string;
+    tipsHeading: string;
+    tips: Array<{
+      badge: string;
+      title: string;
+      body: string;
+    }>;
+    fullGuideCta: string;
+    sourceNote: string;
+  };
+
   guideContent: {
     s1Title: string;
     s1BodyHtml: string;

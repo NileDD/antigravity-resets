@@ -1,5 +1,6 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import HeliumQuotaGuide from '../HeliumQuotaGuide.astro';
 import { translations, localePath, type Locale } from '../../i18n/translations';
 
 interface Props {
@@ -97,6 +98,8 @@ const articleJsonLd = {
         GET https://reset-antigravity.com/api/resets?limit=20
       </div>
     </section>
+
+    <HeliumQuotaGuide locale={locale} id="gemini-helium" inGuide={true} />
 
     <section class="openstatus-card p-6 sm:p-8 space-y-3">
       <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s5Title}</h2>

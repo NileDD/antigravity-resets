@@ -61,7 +61,7 @@ const dateLocale = LOCALE_META[locale].dateLocale;
 
     <div class="flex items-center gap-3 shrink-0 text-xs font-mono">
       <a
-        href="#faq"
+        href="#helium-guide"
         class="text-cyan-700 dark:text-cyan-300 hover:underline font-semibold whitespace-nowrap"
       >
         {t.watchFaqLink}
@@ -89,13 +89,13 @@ const dateLocale = LOCALE_META[locale].dateLocale;
 
     if (watchBanner) {
       try {
-        if (localStorage.getItem('agy_watch_banked_dismissed') === '1') {
+        if (localStorage.getItem('agy_watch_helium_dismissed') === '1') {
           watchBanner.classList.add('hidden');
         }
       } catch {}
       watchClose?.addEventListener('click', () => {
         watchBanner.classList.add('hidden');
-        try { localStorage.setItem('agy_watch_banked_dismissed', '1'); } catch {}
+        try { localStorage.setItem('agy_watch_helium_dismissed', '1'); } catch {}
       });
     }
 

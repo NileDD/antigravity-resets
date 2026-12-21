@@ -176,10 +176,22 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             <a href={`${homeHref}#history`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
               {t.layout.navTimeline}
             </a>
+            <a href={localePath(locale, '/guide')} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+              {t.layout.navGuide}
+            </a>
             <a href={`${homeHref}#subscribe`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center text-emerald-500 font-medium">
               {t.layout.navAlerts}
             </a>
           </nav>
+
+          <!-- Mobile Quick Subscribe CTA -->
+          <a
+            href={`${homeHref}#subscribe`}
+            class="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] whitespace-nowrap hover:bg-emerald-500/20 transition-colors"
+          >
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <span>{t.layout.navAlerts}</span>
+          </a>
 
           <!-- Theme Toggle Button (min 40x40px touch) -->
           <button

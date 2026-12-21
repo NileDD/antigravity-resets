@@ -250,6 +250,8 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     is_admin: number;
     last_seen_at: string;
   }> = [];
+  let recentLocaleBreakdown: Array<{ locale: string; pv: number }> = [];
+  let recentTopPages: Array<{ page_path: string; locale: string; pv: number }> = [];
 
   try {
     const todayVisitRow = await env.DB.prepare(
@@ -286,6 +288,34 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
       last_seen_at: string;
     }>();
     recentVisitors = visitorRows || [];
+
+    try {
+      const sevenDaysAgo = new Date(hktNow.getTime() - 6 * 24 * 3600 * 1000).toISOString().slice(0, 10);
+      const { results: locRows } = await env.DB.prepare(
+        `SELECT locale, SUM(pv) as pv
+         FROM daily_page_views
+         WHERE day >= ?
+         GROUP BY locale
+         ORDER BY pv DESC`
+      )
+        .bind(sevenDaysAgo)
+        .all<{ locale: string; pv: number }>();
+      recentLocaleBreakdown = locRows || [];
+
+      const { results: pageRows } = await env.DB.prepare(
+        `SELECT page_path, locale, SUM(pv) as pv
+         FROM daily_page_views
+         WHERE day >= ?
+         GROUP BY page_path, locale
+         ORDER BY pv DESC
+         LIMIT 12`
+      )
+        .bind(sevenDaysAgo)
+        .all<{ page_path: string; locale: string; pv: number }>();
+      recentTopPages = pageRows || [];
+    } catch {
+      // Graceful fallback before 0011 migration is applied
+    }
   } catch {
     // Graceful fallback if table is not yet populated
   }
@@ -301,7 +331,9 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     todayAdminPv,
     totalPv,
     recentVisits,
-    recentVisitors
+    recentVisitors,
+    recentLocaleBreakdown,
+    recentTopPages
   });
 }
 

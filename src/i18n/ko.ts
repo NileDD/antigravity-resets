@@ -144,6 +144,7 @@ export const ko: Translations = {
     unofficialBadge: '비공식 트래커',
     navPulse: '주기 펄스',
     navTimeline: '공식 이력',
+    navGuide: '절약 가이드',
     navAlerts: '알림 구독',
     footerBadge: '비공식 커뮤니티 추적 · CC BY 4.0',
     copyBadgeDefault: '배지 복사',
@@ -287,6 +288,9 @@ export const ko: Translations = {
     networkTimeout: '네트워크 시간이 초과되었습니다. 연결을 확인 후 다시 시도해 주세요.',
     nudgeSent: '⏳ 인증 메일이 발송되었습니다! 메일함(또는 스팸함)의 링크를 클릭해 활성화해 주세요.',
     nudgeFailed: '전송에 실패했습니다. 잠시 후 다시 시도해 주세요.',
+    activeCountTemplate: '{n}+명 개발자 구독 중',
+    alreadySubscribed: '✓ 이미 구독이 활성화된 이메일입니다(재인증 불필요)!',
+    siteXRole: '@Antigravity_res · 본 사이트 실시간 알림 봇',
   },
 
   timelineUi: {

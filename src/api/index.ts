@@ -80,7 +80,7 @@ export default {
 
       const preflightHeaders: Record<string, string> = {
         'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
-        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token, X-Agy-Admin',
+        'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token, X-Agy-Admin, X-Agy-Pageview, X-Agy-Path, X-Agy-Ref, X-Agy-Sid',
         'Access-Control-Max-Age': '86400',
         'Vary': 'Origin'
       };
@@ -207,7 +207,25 @@ export default {
 
     // 2. Non-/api/* requests fallback to Cloudflare Pages/Worker static assets
     if (env.ASSETS) {
-      return env.ASSETS.fetch(request);
+      const assetRes = await env.ASSETS.fetch(request);
+      if (assetRes.status === 200) {
+        let cacheControl = '';
+        if (pathname.startsWith('/_astro/')) {
+          cacheControl = 'public, max-age=31536000, immutable';
+        } else if (/\.(?:jpg|jpeg|png|webp|gif|svg|ico|woff2?)$/i.test(pathname)) {
+          cacheControl = 'public, max-age=604800, stale-while-revalidate=86400';
+        }
+        if (cacheControl) {
+          const headers = new Headers(assetRes.headers);
+          headers.set('Cache-Control', cacheControl);
+          return new Response(assetRes.body, {
+            status: assetRes.status,
+            statusText: assetRes.statusText,
+            headers
+          });
+        }
+      }
+      return assetRes;
     }
 
     return new Response('Antigravity Resets Telemetry API is running.', {

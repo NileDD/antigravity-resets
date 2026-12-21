@@ -144,6 +144,7 @@ export const zhHant: Translations = {
     unofficialBadge: '非官方社群追蹤',
     navPulse: '週期脈搏',
     navTimeline: '實證時間軸',
+    navGuide: '省額度指南',
     navAlerts: '訂閱通知',
     footerBadge: '非 Google 官方專案 · CC BY 4.0 開放共享',
     copyBadgeDefault: '複製徽章代碼',
@@ -287,6 +288,9 @@ export const zhHant: Translations = {
     networkTimeout: '網路連線逾時，請檢查連線後重試。',
     nudgeSent: '⏳ 驗證信已寄出！請到信箱（含垃圾信件匣）點擊啟用連結。',
     nudgeFailed: '送出失敗，請稍後再試。',
+    activeCountTemplate: '已有 {n}+ 開發者訂閱',
+    alreadySubscribed: '✓ 此信箱已在訂閱名單中，無需重複驗證！',
+    siteXRole: '@Antigravity_res · 本站即時播報與省額度快訊',
   },
 
   timelineUi: {

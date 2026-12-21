@@ -9,10 +9,42 @@ function escapeXml(str: string): string {
     .replace(/'/g, '&apos;');
 }
 
+const FEED_EDGE_TTL_SECONDS = 60;
+
+function getEdgeCache(): Cache | null {
+  try {
+    return typeof caches !== 'undefined' ? ((caches as unknown as { default: Cache }).default ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function handleGetRssFeed(request: Request, env: Env, forceLang?: 'en' | 'zh'): Promise<Response> {
   const url = new URL(request.url);
   const langParam = forceLang || (url.searchParams.get('lang') === 'zh' ? 'zh' : 'en');
   const isZh = langParam === 'zh';
+  const feedSelf = isZh ? 'https://reset-antigravity.com/zh/feed.xml' : 'https://reset-antigravity.com/feed.xml';
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/rss+xml; charset=utf-8',
+    'Cache-Control': `public, max-age=120, s-maxage=${FEED_EDGE_TTL_SECONDS}`,
+    'Access-Control-Allow-Origin': '*',
+    'X-Robots-Tag': 'noindex, follow',
+    'Link': `<${feedSelf}>; rel="canonical"`
+  };
+
+  const edgeCache = getEdgeCache();
+  const cacheKey = new Request(`${url.origin}/__edge-cache/feed.xml?lang=${langParam}`);
+  if (edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        return new Response(await hit.text(), { status: 200, headers });
+      }
+    } catch {
+      // Fall through to D1
+    }
+  }
 
   const { results } = await env.DB.prepare(
     `SELECT * FROM resets WHERE status = 'published' ORDER BY reset_at DESC LIMIT 20`
@@ -20,7 +52,6 @@ export async function handleGetRssFeed(request: Request, env: Env, forceLang?: '
 
   const items = results || [];
   const siteLink = isZh ? 'https://reset-antigravity.com/zh/' : 'https://reset-antigravity.com/';
-  const feedSelf = isZh ? 'https://reset-antigravity.com/zh/feed.xml' : 'https://reset-antigravity.com/feed.xml';
   const lastBuildDate = items.length > 0
     ? new Date(items[0].reset_at).toUTCString()
     : new Date().toUTCString();
@@ -60,14 +91,16 @@ ${itemsXml}
   </channel>
 </rss>`;
 
-  return new Response(xml, {
-    status: 200,
-    headers: {
-      'Content-Type': 'application/rss+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=120',
-      'Access-Control-Allow-Origin': '*',
-      'X-Robots-Tag': 'noindex, follow',
-      'Link': `<${feedSelf}>; rel="canonical"`
+  if (edgeCache) {
+    try {
+      await edgeCache.put(
+        cacheKey,
+        new Response(xml, { headers: { 'Content-Type': 'application/rss+xml; charset=utf-8', 'Cache-Control': `public, max-age=${FEED_EDGE_TTL_SECONDS}` } })
+      );
+    } catch {
+      // best-effort
     }
-  });
+  }
+
+  return new Response(xml, { status: 200, headers });
 }

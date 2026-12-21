@@ -144,6 +144,7 @@ export const zh: Translations = {
     unofficialBadge: '非官方社区追踪',
     navPulse: '周期脉搏',
     navTimeline: '实锤时间线',
+    navGuide: '省额度指南',
     navAlerts: '订阅提醒',
     footerBadge: '非 Google 官方项目 · CC BY 4.0 署名共享',
     copyBadgeDefault: '复制徽章代码',
@@ -287,6 +288,9 @@ export const zh: Translations = {
     networkTimeout: '网络请求超时，请检查连接后重试。',
     nudgeSent: '⏳ 确认信已发出！请去邮箱（含垃圾箱）点击激活链接，未激活前不会收到通知。',
     nudgeFailed: '提交失败，请稍后重试。',
+    activeCountTemplate: '已有 {n}+ 开发者订阅',
+    alreadySubscribed: '✓ 该邮箱已在订阅名单中，无需重复确认！',
+    siteXRole: '@Antigravity_res · 本站实时播报与省额度快讯',
   },
 
   timelineUi: {

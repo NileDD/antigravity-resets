@@ -20,11 +20,13 @@ export async function purgeResetsEdgeCache(origin: string): Promise<void> {
   const edgeCache = getEdgeCache();
   if (!edgeCache) return;
   const limits = [1, 20, 50, 100];
-  await Promise.allSettled(
-    limits.map((limit) =>
-      edgeCache.delete(new Request(`${origin}/__edge-cache/api/resets?limit=${limit}&offset=0`))
-    )
-  );
+  const keys = [
+    ...limits.map((limit) => `${origin}/__edge-cache/api/resets?limit=${limit}&offset=0`),
+    `${origin}/__edge-cache/feed.xml?lang=en`,
+    `${origin}/__edge-cache/feed.xml?lang=zh`,
+    `${origin}/__edge-cache/api/badge.svg?label=Antigravity%20Reset`,
+  ];
+  await Promise.allSettled(keys.map((url) => edgeCache.delete(new Request(url))));
 }
 
 export async function handleGetResets(request: Request, env: Env): Promise<Response> {
@@ -195,6 +197,16 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
     }
   }
 
+  let activeSubscribers = 0;
+  try {
+    const subRow = await env.DB.prepare(
+      `SELECT COUNT(*) as cnt FROM subscribers WHERE status = 'active'`
+    ).first<{ cnt: number }>();
+    activeSubscribers = Number(subRow?.cnt || 0);
+  } catch {
+    activeSubscribers = 0;
+  }
+
   const body = JSON.stringify({
     items: items || [],
     latest: latestItem,
@@ -203,6 +215,7 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
       totalCount: allTimestamps ? allTimestamps.length : 0,
       averageIntervalSeconds,
       medianIntervalSeconds,
+      activeSubscribers,
       predictedNextWindow
     },
     heatmap
@@ -360,6 +373,47 @@ export async function recordPageVisit(request: Request, env: Env): Promise<void>
       )
         .bind(day, isNewExternalVisitor)
         .run();
+
+      // Record per-path / per-locale PV breakdown (non-blocking if migration not yet applied)
+      try {
+        const rawPath = (request.headers.get('x-agy-path') || '').trim().toLowerCase();
+        let pagePath = '/';
+        if (rawPath && /^\/[a-z0-9/_-]{0,79}$/.test(rawPath)) {
+          pagePath = rawPath === '/' ? '/' : (rawPath.endsWith('/') ? rawPath : `${rawPath}/`);
+        } else {
+          const refHeader = request.headers.get('referer') || '';
+          if (refHeader) {
+            try {
+              const refUrl = new URL(refHeader);
+              if (refUrl.hostname.includes('reset-antigravity.com')) {
+                const p = refUrl.pathname.toLowerCase();
+                if (/^\/[a-z0-9/_-]{0,79}$/.test(p)) {
+                  pagePath = p === '/' ? '/' : (p.endsWith('/') ? p : `${p}/`);
+                }
+              }
+            } catch {}
+          }
+        }
+        const pathLocale = pagePath.startsWith('/zh-hant/')
+          ? 'zh-Hant'
+          : pagePath.startsWith('/zh/')
+          ? 'zh'
+          : pagePath.startsWith('/ja/')
+          ? 'ja'
+          : pagePath.startsWith('/ko/')
+          ? 'ko'
+          : 'en';
+
+        await env.DB.prepare(
+          `INSERT INTO daily_page_views (day, page_path, locale, pv)
+           VALUES (?, ?, ?, 1)
+           ON CONFLICT(day, page_path) DO UPDATE SET pv = daily_page_views.pv + 1`
+        )
+          .bind(day, pagePath, pathLocale)
+          .run();
+      } catch {
+        // Ignore if daily_page_views table does not exist yet
+      }
     }
 
     // Associate visit with subscriber via sid (localStorage / email link) or bound IP hash

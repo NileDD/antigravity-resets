@@ -72,4 +72,9 @@ jobs:
         run: |
           curl -fsS -o /dev/null --retry 3 --retry-delay 3 https://reset-antigravity.com/
           curl -fsS --retry 3 --retry-delay 3 https://reset-antigravity.com/api/resets?limit=1 | grep -q '"items"'
+          curl -fsS --retry 3 --retry-delay 3 https://reset-antigravity.com/a9f3e7c24b1d8065e4c9a1b2f7d0385e.txt | grep -q 'a9f3e7c24b1d8065e4c9a1b2f7d0385e'
           echo "✅ Production smoke check passed"
+
+      - name: Notify IndexNow (Bing / Yandex / Naver)
+        continue-on-error: true
+        run: node scripts/ping-indexnow.mjs

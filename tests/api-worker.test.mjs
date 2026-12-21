@@ -277,3 +277,144 @@ test('SEO - RSS feeds send X-Robots-Tag noindex and canonical Link header, and w
   const wranglerToml = fs.readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
   assert.match(wranglerToml, /^\s*run_worker_first\s*=\s*true\s*$/m);
 });
+
+test('Cache - static assets receive long Cache-Control while HTML stays revalidated', async () => {
+  const env = {
+    DB: createFakeDb([]),
+    IP_HASH_SALT: 'test-salt',
+    ASSETS: {
+      async fetch(req) {
+        return new Response('asset-body', {
+          status: 200,
+          headers: { 'Cache-Control': 'public, max-age=0, must-revalidate' }
+        });
+      }
+    }
+  };
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+  const astroJs = await worker.fetch(new Request('https://reset-antigravity.com/_astro/index.abc123.js'), env, ctx);
+  assert.equal(astroJs.headers.get('Cache-Control'), 'public, max-age=31536000, immutable');
+
+  const img = await worker.fetch(new Request('https://reset-antigravity.com/saint-varun.jpg'), env, ctx);
+  assert.equal(img.headers.get('Cache-Control'), 'public, max-age=604800, stale-while-revalidate=86400');
+
+  const html = await worker.fetch(new Request('https://reset-antigravity.com/zh/'), env, ctx);
+  assert.equal(html.headers.get('Cache-Control'), 'public, max-age=0, must-revalidate');
+});
+
+test('Cache - /feed.xml and /api/badge.svg cache in edge cache and skip D1 on hit', async () => {
+  const prevCaches = globalThis.caches;
+  const fakeCache = createFakeCache();
+  globalThis.caches = { default: fakeCache };
+
+  try {
+    const ctx = { waitUntil() {}, passThroughOnException() {} };
+    const q1 = [];
+    const res1 = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/badge.svg'),
+      { DB: createFakeDb(q1), IP_HASH_SALT: 'test-salt' },
+      ctx
+    );
+    assert.equal(res1.status, 200);
+    assert.ok(q1.length > 0, 'first badge call queries D1');
+
+    const q2 = [];
+    const res2 = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/badge.svg'),
+      { DB: createFakeDb(q2), IP_HASH_SALT: 'test-salt' },
+      ctx
+    );
+    assert.equal(res2.status, 200);
+    assert.equal(q2.length, 0, 'cached badge call skips D1');
+
+    const f1 = [];
+    await worker.fetch(
+      new Request('https://reset-antigravity.com/feed.xml'),
+      { DB: createFakeDb(f1), IP_HASH_SALT: 'test-salt' },
+      ctx
+    );
+    assert.ok(f1.length > 0, 'first feed call queries D1');
+
+    const f2 = [];
+    await worker.fetch(
+      new Request('https://reset-antigravity.com/feed.xml'),
+      { DB: createFakeDb(f2), IP_HASH_SALT: 'test-salt' },
+      ctx
+    );
+    assert.equal(f2.length, 0, 'cached feed call skips D1');
+  } finally {
+    globalThis.caches = prevCaches;
+  }
+});
+
+test('Subscribe & Analytics - active subscriber dedupes without email & X-Agy-Path writes daily_page_views', async () => {
+  const queries = [];
+  const bindings = [];
+  const db = {
+    prepare(sql) {
+      queries.push(sql);
+      return {
+        bind(...args) {
+          bindings.push({ sql, args });
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM subscribers WHERE email = ?')) {
+            return { status: 'active', unsub_token_hash: 'abcdef1234567890abcd' };
+          }
+          return null;
+        },
+        async all() {
+          return { results: [] };
+        },
+        async run() {
+          return { meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+
+  const waitUntilPromises = [];
+  const ctx = {
+    waitUntil(p) {
+      waitUntilPromises.push(p);
+    },
+    passThroughOnException() {}
+  };
+
+  // Already-active subscriber returns alreadyActive=true even without RESEND_API_KEY
+  const subRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/subscribe', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: 'active@example.com', locale: 'zh' })
+    }),
+    { DB: db, IP_HASH_SALT: 'test-salt' },
+    ctx
+  );
+  assert.equal(subRes.status, 200);
+  const subBody = await subRes.json();
+  assert.equal(subBody.alreadyActive, true);
+  assert.equal(subBody.sid, 'abcdef1234567890');
+
+  // X-Agy-Path writes normalized path + locale into daily_page_views
+  const pvRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/pageview', {
+      method: 'POST',
+      headers: {
+        'X-Agy-Pageview': '1',
+        'X-Agy-Path': '/ja/guide',
+        'User-Agent': 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Chrome/125.0.0.0 Safari/537.36'
+      }
+    }),
+    { DB: db, IP_HASH_SALT: 'test-salt' },
+    ctx
+  );
+  await Promise.all(waitUntilPromises);
+  assert.equal(pvRes.status, 204);
+  const pathInsert = bindings.find((b) => b.sql.includes('INSERT INTO daily_page_views'));
+  assert.ok(pathInsert, 'daily_page_views should be updated');
+  assert.equal(pathInsert.args[1], '/ja/guide/');
+  assert.equal(pathInsert.args[2], 'ja');
+});

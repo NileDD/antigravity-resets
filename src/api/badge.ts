@@ -23,9 +23,38 @@ function formatElapsedBadge(resetAtIso: string | null): string {
   return `${days}d ago`;
 }
 
+const BADGE_EDGE_TTL_SECONDS = 60;
+
+function getEdgeCache(): Cache | null {
+  try {
+    return typeof caches !== 'undefined' ? ((caches as unknown as { default: Cache }).default ?? null) : null;
+  } catch {
+    return null;
+  }
+}
+
 export async function handleGetBadgeSvg(request: Request, env: Env): Promise<Response> {
   const url = new URL(request.url);
   const label = (url.searchParams.get('label') || 'Antigravity Reset').slice(0, 32);
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'image/svg+xml; charset=utf-8',
+    'Cache-Control': `public, max-age=60, s-maxage=${BADGE_EDGE_TTL_SECONDS}`,
+    'Access-Control-Allow-Origin': '*'
+  };
+
+  const edgeCache = getEdgeCache();
+  const cacheKey = new Request(`${url.origin}/__edge-cache/api/badge.svg?label=${encodeURIComponent(label)}`);
+  if (edgeCache) {
+    try {
+      const hit = await edgeCache.match(cacheKey);
+      if (hit) {
+        return new Response(await hit.text(), { status: 200, headers });
+      }
+    } catch {
+      // Fall through to D1
+    }
+  }
 
   let latestResetAt: string | null = null;
   try {
@@ -66,12 +95,16 @@ export async function handleGetBadgeSvg(request: Request, env: Env): Promise<Res
   </g>
 </svg>`;
 
-  return new Response(svg, {
-    status: 200,
-    headers: {
-      'Content-Type': 'image/svg+xml; charset=utf-8',
-      'Cache-Control': 'public, max-age=60',
-      'Access-Control-Allow-Origin': '*'
+  if (edgeCache) {
+    try {
+      await edgeCache.put(
+        cacheKey,
+        new Response(svg, { headers: { 'Content-Type': 'image/svg+xml; charset=utf-8', 'Cache-Control': `public, max-age=${BADGE_EDGE_TTL_SECONDS}` } })
+      );
+    } catch {
+      // best-effort
     }
-  });
+  }
+
+  return new Response(svg, { status: 200, headers });
 }

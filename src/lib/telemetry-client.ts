@@ -43,6 +43,7 @@ export interface TelemetryResponse {
     totalCount: number;
     averageIntervalSeconds: number;
     medianIntervalSeconds: number;
+    activeSubscribers?: number;
     predictedNextWindow?: {
       minResetAt: string;
       maxResetAt: string;
@@ -234,6 +235,12 @@ function buildPageviewHeaders(): Record<string, string> {
   const headers: Record<string, string> = {
     'X-Agy-Pageview': '1'
   };
+  try {
+    const rawPath = (window.location.pathname || '/').trim().toLowerCase();
+    if (/^\/[a-z0-9/_-]{0,79}$/.test(rawPath)) {
+      headers['X-Agy-Path'] = rawPath;
+    }
+  } catch {}
   if (sid) headers['X-Agy-Sid'] = sid;
   if (adminToken) headers['X-Agy-Admin'] = adminToken;
   if (refSource) headers['X-Agy-Ref'] = refSource;

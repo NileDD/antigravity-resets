@@ -144,6 +144,7 @@ export const ja: Translations = {
     unofficialBadge: '非公式トラッカー',
     navPulse: '周期パルス',
     navTimeline: '公式履歴',
+    navGuide: '節約ガイド',
     navAlerts: '通知登録',
     footerBadge: '非公式コミュニティ監視 · CC BY 4.0',
     copyBadgeDefault: 'バッジをコピー',
@@ -287,6 +288,9 @@ export const ja: Translations = {
     networkTimeout: '通信がタイムアウトしました。接続を確認して再試行してください。',
     nudgeSent: '⏳ 確認メールを送信しました！受信トレイ（または迷惑メール）のリンクをクリックしてください。',
     nudgeFailed: '送信に失敗しました。後ほど再試行してください。',
+    activeCountTemplate: '{n}人以上が購読中',
+    alreadySubscribed: '✓ このメールアドレスはすでに登録済みです（再確認不要）！',
+    siteXRole: '@Antigravity_res · 当サイト公式ボット & 速報',
   },
 
   timelineUi: {

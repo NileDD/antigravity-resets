@@ -35,6 +35,31 @@ export async function handleSubscribe(request: Request, env: Env): Promise<Respo
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
   const ipHash = await computeClientIpHash(request, env).catch(() => '');
 
+  // If already active, keep subscription intact without re-sending verification email
+  const currentRow = await env.DB.prepare(
+    `SELECT status, unsub_token_hash FROM subscribers WHERE email = ? LIMIT 1`
+  )
+    .bind(email)
+    .first<{ status: string; unsub_token_hash: string }>();
+
+  if (currentRow && currentRow.status === 'active') {
+    await env.DB.prepare(
+      `UPDATE subscribers
+       SET locale = ?,
+           last_ip_hash = CASE WHEN ? != '' THEN ? ELSE last_ip_hash END
+       WHERE email = ?`
+    )
+      .bind(locale, ipHash, ipHash, email)
+      .run();
+
+    const sid = (currentRow.unsub_token_hash || unsubTokenHash).slice(0, 16);
+    return jsonResponse({
+      success: true,
+      alreadyActive: true,
+      sid
+    });
+  }
+
   // Upsert subscriber
   await env.DB.prepare(
     `INSERT INTO subscribers (

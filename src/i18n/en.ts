@@ -144,6 +144,7 @@ export const en: Translations = {
     unofficialBadge: 'Unofficial',
     navPulse: 'Pulse',
     navTimeline: 'Timeline',
+    navGuide: 'Guide',
     navAlerts: 'Alerts',
     footerBadge: 'Unofficial community telemetry · CC BY 4.0',
     copyBadgeDefault: 'Badge',
@@ -287,6 +288,9 @@ export const en: Translations = {
     networkTimeout: 'Network timeout. Please check your connection and retry.',
     nudgeSent: '⏳ Confirmation sent! Click the link in your inbox (or Spam) to activate alerts.',
     nudgeFailed: 'Failed. Please retry later.',
+    activeCountTemplate: '{n}+ devs subscribed',
+    alreadySubscribed: '✓ This email is already subscribed and active—no need to re-verify!',
+    siteXRole: '@Antigravity_res · Live Reset Bot & Tips',
   },
 
   timelineUi: {

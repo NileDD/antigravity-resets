@@ -24,6 +24,8 @@ const clientI18n = {
   nudgeSending: s.nudgeSending,
   nudgeSent: s.nudgeSent,
   nudgeFailed: s.nudgeFailed,
+  activeCountTemplate: s.activeCountTemplate,
+  alreadySubscribed: s.alreadySubscribed,
 };
 ---
 
@@ -31,11 +33,17 @@ const clientI18n = {
   <!-- Left Card (Col 7): Email Subscription with Double Opt-In -->
   <div class="lg:col-span-7 openstatus-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
     <div class="space-y-2">
-      <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-cyan-600 dark:text-cyan-400 tracking-wide">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-        </svg>
-        <span>{s.emailKicker}</span>
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-cyan-600 dark:text-cyan-400 tracking-wide">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+          </svg>
+          <span>{s.emailKicker}</span>
+        </div>
+        <span
+          id="subscribe-social-proof"
+          class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+        ></span>
       </div>
       <h2 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
         {t.subscription.title}
@@ -111,6 +119,24 @@ const clientI18n = {
 
     <!-- Official accounts ribbon -->
     <div class="space-y-2.5">
+      <a
+        href="https://x.com/Antigravity_res"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="flex items-center justify-between p-3.5 rounded-xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-500/30 transition-colors group"
+      >
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-700 dark:text-amber-300 font-mono text-xs font-bold">
+            ⚡
+          </div>
+          <div>
+            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">Antigravity Resets</div>
+            <div class="text-xs font-mono text-[var(--text-muted)]">{s.siteXRole}</div>
+          </div>
+        </div>
+        <span class="text-sm font-mono text-amber-600 dark:text-amber-300 group-hover:translate-x-0.5 transition-transform">↗</span>
+      </a>
+
       <a
         href="https://x.com/_mohansolo"
         target="_blank"
@@ -221,6 +247,8 @@ const clientI18n = {
 </aside>
 
 <script>
+  import { fetchTelemetry } from '../lib/telemetry-client';
+
   function initSubscribeForm() {
     const form = document.getElementById('subscribe-form');
     const input = document.getElementById('subscribe-email-input') as HTMLInputElement | null;
@@ -228,11 +256,24 @@ const clientI18n = {
     const btnText = document.getElementById('subscribe-btn-text');
     const spinner = document.getElementById('subscribe-spinner');
     const feedback = document.getElementById('subscribe-feedback');
+    const proofEl = document.getElementById('subscribe-social-proof');
 
     if (!form || !input || !btn || !btnText || !spinner || !feedback) return;
 
     const locale = form.getAttribute('data-locale') || 'en';
     const i18n = JSON.parse(form.getAttribute('data-i18n') || '{}');
+
+    if (proofEl && i18n.activeCountTemplate) {
+      fetchTelemetry()
+        .then((telemetry) => {
+          const count = Number(telemetry?.stats?.activeSubscribers || 0);
+          if (count >= 10) {
+            proofEl.textContent = String(i18n.activeCountTemplate).replace('{n}', String(count));
+            proofEl.classList.remove('hidden');
+          }
+        })
+        .catch(() => {});
+    }
 
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.get('subscribed') === '1') {
@@ -272,11 +313,16 @@ const clientI18n = {
           if (data?.sid) {
             try { localStorage.setItem('agy_sid', String(data.sid)); } catch {}
           }
-          feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300 space-y-1.5';
-          feedback.innerHTML = `
-            <div class="font-bold">${i18n.confirmTitle || ''}</div>
-            <div class="text-[var(--text-secondary)] text-[11px] leading-relaxed">${i18n.confirmBodyHtml || ''}</div>
-          `;
+          if (data?.alreadyActive) {
+            feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+            feedback.textContent = i18n.alreadySubscribed || '✓ Already subscribed!';
+          } else {
+            feedback.className = 'p-3.5 rounded-lg text-xs font-mono bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300 space-y-1.5';
+            feedback.innerHTML = `
+              <div class="font-bold">${i18n.confirmTitle || ''}</div>
+              <div class="text-[var(--text-secondary)] text-[11px] leading-relaxed">${i18n.confirmBodyHtml || ''}</div>
+            `;
+          }
           feedback.classList.remove('hidden');
           input.value = '';
         } else {
@@ -355,8 +401,13 @@ const clientI18n = {
           if (data?.sid) {
             try { localStorage.setItem('agy_sid', String(data.sid)); } catch {}
           }
-          nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300';
-          nudgeFeedback.textContent = i18n.nudgeSent || 'Confirmation sent!';
+          if (data?.alreadyActive) {
+            nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+            nudgeFeedback.textContent = i18n.alreadySubscribed || '✓ Already subscribed!';
+          } else {
+            nudgeFeedback.className = 'text-[11px] font-mono leading-relaxed rounded-md p-2 bg-amber-500/10 border border-amber-500/35 text-amber-700 dark:text-amber-300';
+            nudgeFeedback.textContent = i18n.nudgeSent || 'Confirmation sent!';
+          }
           nudgeFeedback.classList.remove('hidden');
           nudgeInput.value = '';
         } else {

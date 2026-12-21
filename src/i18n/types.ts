@@ -154,6 +154,7 @@ export interface Translations {
     unofficialBadge: string;
     navPulse: string;
     navTimeline: string;
+    navGuide: string;
     navAlerts: string;
     footerBadge: string;
     copyBadgeDefault: string;
@@ -297,6 +298,9 @@ export interface Translations {
     networkTimeout: string;
     nudgeSent: string;
     nudgeFailed: string;
+    activeCountTemplate: string; // {n}
+    alreadySubscribed: string;
+    siteXRole: string;
   };
 
   timelineUi: {

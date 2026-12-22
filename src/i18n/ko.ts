@@ -180,9 +180,9 @@ export const ko: Translations = {
   banner: {
     plannedTag: '공식 예고 · PLANNED',
     sourceLink: '원문 보기 ↗',
-    watchTag: '신규 모델 · GEMINI HELIUM',
-    watchBody: 'Antigravity v2.42에 Gemini Helium이 출시되었습니다(출력 토큰 40%+ 절감, Orchestrator 실행 지원). 단, 아직 공식 글로벌 리셋은 없었습니다. 아래에서 모델 비교와 쿼터 절약 팁을 확인하세요.',
-    watchFaqLink: '모델 비교·절약 팁 ↓',
+    watchTag: '인기 · HELIUM & 서브에이전트 절약',
+    watchBody: '유행하는 "10개 이상 서브에이전트 / /swarm"을 무거운 모델로 돌리면 주간 쿼터가 순식간에 소진됩니다(공식 글로벌 리셋은 아직 미발동). 아래에서 5대 에이전트 패턴 비교와 절약 가이드를 확인하세요.',
+    watchFaqLink: '서브에이전트 절약 비교 ↓',
     dismissAria: '닫기',
   },
 
@@ -366,6 +366,10 @@ export const ko: Translations = {
         a: '아니요. Gemini Helium(Antigravity v2.42)은 전체 플랜에 배포되었지만 아직 글로벌 쿼터 리셋은 함께 발동되지 않았습니다. 대신 Hydrogen 대비 출력 토큰 40% 이상·반복 파일 읽기 54%를 줄이며, Orchestrator(Neon/Carbon 계획 + Helium 실행) 조합으로 5시간 및 주간 쿼터를 크게 아낄 수 있습니다.',
       },
       {
+        q: '서브에이전트를 여러 개 띄우거나 /swarm을 쓰면 왜 쿼터가 빨리 닳나요? 어떻게 설정해야 아끼나요?',
+        a: '10개 이상의 에이전트가 모두 상위 모델(Carbon/Neon)을 상속받아 서로 대화를 주고받으면 매 라운드 추론 토큰이 배수로 증가하기 때문입니다. "상위 총괄 1개 + model: flash 또는 Gemini Helium으로 고정한 전담 서브에이전트 3~5개(.agents/agents/*.md)" 구성이 가장 효율적이며, /swarm 보드에서 waiting 대기 중인 워커는 토큰을 전혀 소모하지 않습니다.',
+      },
+      {
         q: '이 사이트는 Google 공식 사이트인가요? 데이터는 신뢰할 수 있나요?',
         a: 'Google 또는 Alphabet과 무관한 독립 커뮤니티 관측소입니다. 게시되는 모든 이벤트에는 공식 X 게시물 등 확인 가능한 출처 링크가 포함되며, 데이터셋은 CC BY 4.0으로 공개됩니다.',
       },
@@ -436,6 +440,54 @@ export const ko: Translations = {
       },
     ],
     tableFootnote: '참고: Gemini 4 및 Helium 계열은 모두 1M 컨텍스트를 지원합니다. 공개 API 단가는 Antigravity 5시간·주간 플랜 내 상대적 연산 비중을 가늠하는 참고 지표입니다(*High는 Helium 기본 추론 단계).',
+    patternsHeading: 'Antigravity 5대 에이전트 패턴: 서브에이전트 & /swarm 쿼터 소모 비교',
+    patternsWarning: '⚠️ 다중 에이전트 유행 주의보: Carbon / Neon 상태로 10~15개 에이전트가 서로 토론하게 두면 20분 만에 5시간·주간 한도가 바닥납니다. 황금 비율은 "상위 플래너 1개 + 경량 모델 고정 전문 서브에이전트 3~5개"입니다.',
+    colPattern: '에이전트 패턴',
+    colQuotaBurn: '쿼터 소모도',
+    colHowItWorks: '컨텍스트 및 분업 구조',
+    colSavingRule: '쿼터 절약 핵심 원칙',
+    patterns: [
+      {
+        id: 'single',
+        name: '단일 스레드 (Single Thread)',
+        burnLabel: '최저 · 1× 기준',
+        burnTier: 'low',
+        howItWorks: '1개 채팅·1개 모델로 범위가 명확한 작업을 순차 처리해 에이전트 간 전달 비용이 없음.',
+        savingRule: '기본 모델을 Gemini Helium(/effort Low/Medium)으로 두고 30턴 이전에 /compact 실행.',
+      },
+      {
+        id: 'orchestrator',
+        name: 'Orchestrator (듀얼 브레인)',
+        burnLabel: '최적 효율 · 상위 한도 50%+ 절약',
+        burnTier: 'sweet',
+        howItWorks: '한 채팅 안에서 상위 설계 모델(Neon/Carbon)과 고속 실행 모델(Helium)을 자동 전환.',
+        savingRule: '다중 파일 기능 개발 1순위—에이전트 간 잡담 없이 상위 모델 쿼터를 절반 이하로 절약.',
+      },
+      {
+        id: 'subagents',
+        name: '커스텀 서브에이전트',
+        burnLabel: '컨텍스트 격리 · 고효율',
+        burnTier: 'sweet',
+        howItWorks: '.agents/agents/*.md 전담 요원이 깨끗한 독립 컨텍스트에서 작업 후 핵심 요약만 메인에 반환.',
+        savingRule: '탐색·QA·브라우저 역할은 model: flash와 읽기 전용 도구로 제한해 메인 대화 비대화 차단.',
+      },
+      {
+        id: 'swarm',
+        name: 'Swarm 협업 (/swarm)',
+        burnLabel: '중~고 (동시 워커 × N)',
+        burnTier: 'med',
+        howItWorks: '코디네이터와 병렬 워커들이 공유 보드에서 @멘션으로 독립 모듈을 동시 개발(branch/share 지원).',
+        savingRule: 'waiting 대기 워커는 소모 0! 활성 워커는 3~4개로 제한하고 끝난 워커는 즉시 kill.',
+      },
+      {
+        id: 'workflow',
+        name: '동적 워크플로 (/run-workflow)',
+        burnLabel: '배치 작업 저소모',
+        burnTier: 'low',
+        howItWorks: '내장 Python 스크립트가 정해진 체크리스트를 여러 파일에 병렬 실행하고 대화 없이 결과만 집계.',
+        savingRule: '10개 이상 파일 일괄 점검·마이그레이션은 /swarm 대신 선택하고 단계별 flash/Helium 지정.',
+      },
+    ],
     tipsHeading: 'Antigravity 쿼터를 아끼는 6가지 실전 노하우',
     tips: [
       {

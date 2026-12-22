@@ -147,6 +147,14 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             加载中...
           </div>
           <div class="flex flex-wrap items-center gap-2 text-xs">
+            <button
+              type="button"
+              id="btn-resend-stale-pending"
+              class="px-3 py-1.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/35 text-amber-700 dark:text-amber-300 font-mono font-semibold cursor-pointer transition-colors disabled:opacity-50"
+              title="仅向注册超过 1 小时仍未点击激活、且从未补发过的待确认用户补发 1 次确认信"
+            >
+              ✉ 一键补发超时待确认 (限1次)
+            </button>
             <input
               type="text"
               id="subs-search-input"
@@ -162,6 +170,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </div>
         </div>
 
+        <div id="subs-resend-feedback" class="hidden p-3 rounded-lg text-xs font-mono"></div>
+
         <div class="openstatus-card overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm">
             <thead class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono">
@@ -174,6 +184,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 <th class="px-4 py-3">访问次数</th>
                 <th class="px-4 py-3">最近活跃 (香港 HKT)</th>
                 <th class="px-4 py-3">订阅时间 (香港 HKT)</th>
+                <th class="px-4 py-3">操作</th>
               </tr>
             </thead>
             <tbody id="subs-table-body" class="divide-y divide-[var(--border-subtle)]"></tbody>
@@ -199,6 +210,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             </select>
           </div>
         </div>
+        <div id="subs-resend-feedback" class="hidden p-3 rounded-lg text-xs font-mono"></div>
+
         <div class="openstatus-card overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm">
             <thead class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono">
@@ -336,6 +349,8 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <!-- Tab 5: Ingest Health & Logs -->
       <div id="panel-logs" class="hidden space-y-5">
         <div id="ingest-health-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3"></div>
+        <div id="subs-resend-feedback" class="hidden p-3 rounded-lg text-xs font-mono"></div>
+
         <div class="openstatus-card overflow-x-auto">
           <table class="w-full text-left text-xs font-mono">
             <thead class="border-b border-[var(--border-subtle)] text-[var(--text-muted)]">
@@ -509,9 +524,16 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         return true;
       });
       if (filtered.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="8" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无匹配的订阅记录</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="9" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无匹配的订阅记录</td></tr>';
         return;
       }
+      const localeLabels: Record<string, string> = {
+        zh: '🇨🇳 简中',
+        'zh-Hant': '🇭🇰 繁中',
+        ja: '🇯🇵 日本語',
+        ko: '🇰🇷 한국어',
+        en: '🇺🇸 EN'
+      };
       tbody.innerHTML = filtered.map(s => {
         const badgeCls = s.status === 'active'
           ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30'
@@ -525,19 +547,70 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           ? '<span class="px-2 py-0.5 rounded text-xs font-semibold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30">🟢 近期活跃</span>'
           : '<span class="px-2 py-0.5 rounded text-xs bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">⚪ 暂未关联</span>';
         const vidTag = s.visitor_id ? ` <span class="text-[11px] text-[var(--text-muted)]">#${escapeHtml(s.visitor_id)}</span>` : '';
+        const resendCount = Number(s.resend_count || 0);
+        let actionHtml = '<span class="text-xs text-[var(--text-muted)]">—</span>';
+        if (s.status === 'pending') {
+          actionHtml = resendCount >= 1
+            ? `<span class="px-2 py-0.5 rounded text-[11px] font-mono bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]" title="${escapeHtml(s.last_resent_at ? formatHKT(s.last_resent_at) : '')}">已补发 1 次</span>`
+            : `<button type="button" class="btn-resend-single px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/35 cursor-pointer" data-id="${s.id}" data-email="${escapeHtml(s.email)}">重发确认信</button>`;
+        }
         return `
           <tr>
             <td class="px-4 py-3 font-mono text-[var(--text-muted)]">#${s.id}</td>
             <td class="px-4 py-3 font-mono font-medium text-[var(--text-primary)]">${escapeHtml(s.email)}${vidTag}</td>
-            <td class="px-4 py-3 font-mono">${s.locale === 'zh' ? '🇨🇳 中文' : '🇺🇸 EN'}</td>
+            <td class="px-4 py-3 font-mono">${localeLabels[s.locale] || '🇺🇸 EN'}</td>
             <td class="px-4 py-3"><span class="px-2 py-0.5 rounded text-xs font-mono border ${badgeCls}">${escapeHtml(s.status)}</span></td>
             <td class="px-4 py-3">${activityBadge}</td>
             <td class="px-4 py-3 font-mono font-bold text-[var(--text-primary)]">${visits} 次</td>
             <td class="px-4 py-3 font-mono text-[var(--text-muted)]">${s.last_active_at ? escapeHtml(formatHKT(s.last_active_at)) : '—'}</td>
             <td class="px-4 py-3 font-mono text-[var(--text-muted)]">${escapeHtml(formatHKT(s.created_at))}</td>
+            <td class="px-4 py-3">${actionHtml}</td>
           </tr>
         `;
       }).join('');
+
+      tbody.querySelectorAll('.btn-resend-single').forEach(btn => {
+        btn.addEventListener('click', async (e) => {
+          const el = e.currentTarget as HTMLButtonElement;
+          const id = Number(el.getAttribute('data-id'));
+          const email = el.getAttribute('data-email') || '';
+          el.disabled = true;
+          el.textContent = '发送中...';
+          const fb = document.getElementById('subs-resend-feedback');
+          try {
+            const res = await apiFetch('/api/admin/subscribers/resend', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ id })
+            });
+            const data = await res.json().catch(() => ({})) as any;
+            if (res.ok) {
+              const target = allSubscribers.find(item => Number(item.id) === id);
+              if (target) {
+                target.resend_count = 1;
+                target.last_resent_at = new Date().toISOString();
+              }
+              if (fb) {
+                fb.className = 'p-3 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+                fb.textContent = `✓ 已向 ${email} 补发确认邮件（有效期已顺延 24 小时，该邮箱不会再次重复补发）。`;
+                fb.classList.remove('hidden');
+              }
+              renderSubscribers();
+            } else {
+              if (fb) {
+                fb.className = 'p-3 rounded-lg text-xs font-mono bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300';
+                fb.textContent = `✕ 补发失败：${data.error || res.status}`;
+                fb.classList.remove('hidden');
+              }
+              el.disabled = false;
+              el.textContent = '重发确认信';
+            }
+          } catch {
+            el.disabled = false;
+            el.textContent = '重发确认信';
+          }
+        });
+      });
     }
 
     function renderGrowth() {
@@ -954,6 +1027,39 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     document.getElementById('subs-filter-status')?.addEventListener('change', renderSubscribers);
     document.getElementById('subs-search-input')?.addEventListener('input', renderSubscribers);
     document.getElementById('btn-sync-prs')?.addEventListener('click', () => loadGrowth(true));
+
+    document.getElementById('btn-resend-stale-pending')?.addEventListener('click', async (e) => {
+      const btn = e.currentTarget as HTMLButtonElement;
+      const fb = document.getElementById('subs-resend-feedback');
+      const prevLabel = btn.textContent || '✉ 一键补发超时待确认 (限1次)';
+      btn.disabled = true;
+      btn.textContent = '补发检查中...';
+      try {
+        const res = await apiFetch('/api/admin/subscribers/resend', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ mode: 'stale_pending' })
+        });
+        const data = await res.json().catch(() => ({})) as any;
+        if (res.ok) {
+          if (fb) {
+            fb.className = 'p-3 rounded-lg text-xs font-mono bg-emerald-500/10 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300';
+            fb.textContent = data.eligible === 0
+              ? '✓ 当前没有「注册满 1 小时且从未补发过」的待确认邮箱，无需重复发送。'
+              : `✓ 批量补发完成：符合条件 ${data.eligible} 人，成功发送 ${data.sent} 封，失败 ${data.failed} 封（每人限补发 1 次）。`;
+            fb.classList.remove('hidden');
+          }
+          loadAdminData();
+        } else if (fb) {
+          fb.className = 'p-3 rounded-lg text-xs font-mono bg-rose-500/10 border border-rose-500/30 text-rose-700 dark:text-rose-300';
+          fb.textContent = `✕ 批量补发失败：${data.error || res.status}`;
+          fb.classList.remove('hidden');
+        }
+      } finally {
+        btn.disabled = false;
+        btn.textContent = prevLabel;
+      }
+    });
 
     document.querySelectorAll('.admin-tab-btn').forEach(btn => {
       btn.addEventListener('click', () => {

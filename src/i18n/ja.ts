@@ -180,9 +180,9 @@ export const ja: Translations = {
   banner: {
     plannedTag: '公式予告 · PLANNED',
     sourceLink: '元投稿を見る ↗',
-    watchTag: '新モデル · GEMINI HELIUM',
-    watchBody: 'Antigravity v2.42 で Gemini Helium が展開開始（出力トークン 40%+ 削減・Orchestrator 実行対応）。ただし公式グローバルリセットはまだ未実施です。モデル比較とクォータ節約術を下で確認できます。',
-    watchFaqLink: 'モデル比較・節約術 ↓',
+    watchTag: '注目 · HELIUM & サブエージェント節約',
+    watchBody: '話題の「10個以上のサブエージェント常駐・/swarm」を重いモデルのまま回すと週間枠が一瞬で溶けます（公式リセットはまだ未実施）。5大エージェントパターンの消費比較と節約術を下に追加しました。',
+    watchFaqLink: 'サブエージェント節約比較 ↓',
     dismissAria: '閉じる',
   },
 
@@ -366,6 +366,10 @@ export const ja: Translations = {
         a: 'いいえ、Gemini Helium（Antigravity v2.42）の展開時点では全ユーザー対象のグローバルリセットはまだ発表されていません。ただし Hydrogen 比で出力トークンを 40% 以上、重複ファイル読み込みを 54% 削減でき、Orchestrator（Neon/Carbon 計画＋Helium 実行）と組み合わせることで 5 時間枠・週間枠を大きく長持ちさせられます。',
       },
       {
+        q: 'サブエージェントの大量起動や /swarm でクォータが急減するのはなぜ？節約設定のコツは？',
+        a: '10 個以上のエージェントすべてに上位モデル（Carbon/Neon）を継承させて相互会話させると、推論トークンが人数分倍増するためです。「上位プランナー 1 つ ＋ model: flash または Gemini Helium に固定した専門サブエージェント 3〜5 個（.agents/agents/*.md）」に絞るのが鉄則です。なお /swarm ボード上で waiting 待機中のワーカーはトークン消費ゼロです。',
+      },
+      {
         q: 'このサイトは Google 公式ですか？データの信頼性は？',
         a: 'Google / Alphabet とは無関係の独立したコミュニティ監視サイトです。公開する全イベントに公式 X 投稿などの検証リンクを添付し、データセットは CC BY 4.0 で公開しています。',
       },
@@ -436,6 +440,54 @@ export const ja: Translations = {
       },
     ],
     tableFootnote: '※ Gemini 4 / Helium 系は共通で 1M トークンのコンテキストを持ちます。公開 API 価格は Antigravity の 5 時間枠・週間枠における相対的な計算負荷の目安です（*High が Helium の標準設定）。',
+    patternsHeading: 'Antigravity 5大エージェントパターン：サブエージェント & /swarm 消費比較',
+    patternsWarning: '⚠️ 話題の多エージェント運用の落とし穴：Carbon / Neon のまま 10〜15 個のエージェントに議論させると、20 分で 5 時間枠や週間上限が枯渇します。黄金比は「上位統括 1 ＋ 軽量モデル固定の専門サブエージェント 3〜5」です。',
+    colPattern: 'パターン',
+    colQuotaBurn: 'クォータ消費度',
+    colHowItWorks: 'コンテキストと分担の仕組み',
+    colSavingRule: 'クォータ節約の鉄則',
+    patterns: [
+      {
+        id: 'single',
+        name: '単一チャット (Single Thread)',
+        burnLabel: '最小 · 1× 基準',
+        burnTier: 'low',
+        howItWorks: '1 チャット・1 モデルで範囲が明確な修正を順に進め、エージェント間の通信コストがゼロ。',
+        savingRule: '普段は Gemini Helium（/effort を Low/Medium）を基本にし、30 往復を超える前に /compact。',
+      },
+      {
+        id: 'orchestrator',
+        name: 'Orchestrator（2モデル連携）',
+        burnLabel: '最良バランス · 上位枠 50%+ 節約',
+        burnTier: 'sweet',
+        howItWorks: '1 チャット内で上位計画モデル（Neon/Carbon）と高速実行モデル（Helium）を自動切り替え。',
+        savingRule: '複数ファイル開発の第一選択。多エージェント間の雑談なしで上位モデル枠を半分以下に抑えます。',
+      },
+      {
+        id: 'subagents',
+        name: 'カスタムサブエージェント',
+        burnLabel: '記憶分離 · 高コスパ',
+        burnTier: 'sweet',
+        howItWorks: '.agents/agents/*.md で定義した専門役が独立した新規コンテキストで動き、要約だけを親へ返却。',
+        savingRule: '調査・QA・ブラウザ役は model: flash と最小ツールに固定し、メイン会話の肥大化を防ぐ。',
+      },
+      {
+        id: 'swarm',
+        name: 'Swarm 協調 (/swarm)',
+        burnLabel: '中〜高（並列数 × N）',
+        burnTier: 'med',
+        howItWorks: '親が進行役となり、共有ボード上の @メンション で複数ワーカーが並列実装（branch/share 分離対応）。',
+        savingRule: 'waiting 待機中は消費ゼロ。同時稼働は 3〜4 体に絞り、自由討論を避けて完了後は kill する。',
+      },
+      {
+        id: 'workflow',
+        name: '動的ワークフロー (/run-workflow)',
+        burnLabel: '一括処理で低消費',
+        burnTier: 'low',
+        howItWorks: '内蔵 Python スクリプトが定型チェックを多数ファイルへ並列実行し、相互会話なしで結果を集約。',
+        savingRule: '10 ファイル以上の定型監査や一括移行は /swarm ではなくこちらを選び、各段に flash/Helium を指定。',
+      },
+    ],
     tipsHeading: 'Antigravity クォータを長持ちさせる 6 つの実践テクニック',
     tips: [
       {

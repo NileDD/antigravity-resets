@@ -1,5 +1,6 @@
-import { jsonResponse, type Env, type ResetItem } from './types.ts';
+import { jsonResponse, sha256Hex, type Env, type ResetItem } from './types.ts';
 import { purgeResetsEdgeCache } from './resets.ts';
+import { dispatchVerificationEmail } from './subscribe.ts';
 
 export function checkAdminAuth(request: Request, env: Env): boolean {
   if (!env.ADMIN_TOKEN) return false;
@@ -160,12 +161,7 @@ export async function handleAdminGetSubscribers(request: Request, env: Env): Pro
     active_en: number;
   }>();
 
-  const { results: subscribers } = await env.DB.prepare(
-    `SELECT id, email, locale, status, visit_count, last_active_at, substr(last_ip_hash, 1, 8) as visitor_id, created_at
-     FROM subscribers
-     ORDER BY visit_count DESC, created_at DESC
-     LIMIT 200`
-  ).all<{
+  let subscribers: Array<{
     id: number;
     email: string;
     locale: string;
@@ -173,10 +169,149 @@ export async function handleAdminGetSubscribers(request: Request, env: Env): Pro
     visit_count: number;
     last_active_at: string;
     visitor_id: string;
+    resend_count: number;
+    last_resent_at: string | null;
     created_at: string;
-  }>();
+  }> = [];
 
-  return jsonResponse({ stats: counts, subscribers: subscribers || [] });
+  try {
+    const { results } = await env.DB.prepare(
+      `SELECT id, email, locale, status, visit_count, last_active_at,
+              substr(last_ip_hash, 1, 8) as visitor_id,
+              COALESCE(resend_count, 0) as resend_count,
+              last_resent_at,
+              created_at
+       FROM subscribers
+       ORDER BY visit_count DESC, created_at DESC
+       LIMIT 200`
+    ).all<(typeof subscribers)[number]>();
+    subscribers = results || [];
+  } catch {
+    const { results } = await env.DB.prepare(
+      `SELECT id, email, locale, status, visit_count, last_active_at, substr(last_ip_hash, 1, 8) as visitor_id, created_at
+       FROM subscribers
+       ORDER BY visit_count DESC, created_at DESC
+       LIMIT 200`
+    ).all<any>();
+    subscribers = (results || []).map((r: any) => ({ ...r, resend_count: 0, last_resent_at: null }));
+  }
+
+  return jsonResponse({ stats: counts, subscribers });
+}
+
+interface PendingResendCandidate {
+  id: number;
+  email: string;
+  locale: string;
+  status: string;
+  resend_count: number;
+}
+
+async function resendSinglePendingRow(
+  env: Env,
+  row: PendingResendCandidate
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  if (row.status !== 'pending') {
+    return { ok: false, status: 400, error: 'Only pending subscribers can receive a confirmation resend.' };
+  }
+  if (Number(row.resend_count || 0) >= 1) {
+    return { ok: false, status: 409, error: 'Confirmation email has already been resent once (1-resend limit).' };
+  }
+
+  const rawVerifyToken = crypto.randomUUID();
+  const verifyTokenHash = await sha256Hex(rawVerifyToken);
+  const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000).toISOString();
+
+  await env.DB.prepare(
+    `UPDATE subscribers
+     SET verify_token_hash = ?,
+         verify_expires_at = ?
+     WHERE id = ? AND status = 'pending'`
+  )
+    .bind(verifyTokenHash, expiresAt, row.id)
+    .run();
+
+  const mailRes = await dispatchVerificationEmail(env, row.email, row.locale, rawVerifyToken);
+  if (!mailRes.ok) {
+    return mailRes;
+  }
+
+  await env.DB.prepare(
+    `UPDATE subscribers
+     SET resend_count = COALESCE(resend_count, 0) + 1,
+         last_resent_at = datetime('now')
+     WHERE id = ?`
+  )
+    .bind(row.id)
+    .run();
+
+  return { ok: true, status: 200 };
+}
+
+export async function handleAdminResendSubscriber(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: { id?: number; mode?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  if (body.mode === 'stale_pending') {
+    const { results } = await env.DB.prepare(
+      `SELECT id, email, locale, status, COALESCE(resend_count, 0) as resend_count
+       FROM subscribers
+       WHERE status = 'pending'
+         AND COALESCE(resend_count, 0) = 0
+         AND created_at <= datetime('now', '-1 hour')
+       ORDER BY created_at ASC
+       LIMIT 25`
+    ).all<PendingResendCandidate>();
+
+    const targets = results || [];
+    let sent = 0;
+    let failed = 0;
+    for (const row of targets) {
+      const r = await resendSinglePendingRow(env, row);
+      if (r.ok) sent++;
+      else failed++;
+    }
+    return jsonResponse({
+      success: true,
+      mode: 'stale_pending',
+      eligible: targets.length,
+      sent,
+      failed
+    });
+  }
+
+  const id = Number(body.id);
+  if (!Number.isInteger(id) || id <= 0) {
+    return jsonResponse({ error: 'Valid subscriber id or mode="stale_pending" is required' }, 400);
+  }
+
+  const row = await env.DB.prepare(
+    `SELECT id, email, locale, status, COALESCE(resend_count, 0) as resend_count
+     FROM subscribers
+     WHERE id = ?
+     LIMIT 1`
+  )
+    .bind(id)
+    .first<PendingResendCandidate>();
+
+  if (!row) {
+    return jsonResponse({ error: 'Subscriber not found' }, 404);
+  }
+
+  const res = await resendSinglePendingRow(env, row);
+  if (!res.ok) {
+    return jsonResponse({ error: res.error || 'Failed to resend confirmation' }, res.status);
+  }
+
+  return jsonResponse({ success: true, id: row.id, sent: 1 });
 }
 
 export async function handleAdminGetLogs(request: Request, env: Env): Promise<Response> {

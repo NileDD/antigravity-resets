@@ -418,3 +418,127 @@ test('Subscribe & Analytics - active subscriber dedupes without email & X-Agy-Pa
   assert.equal(pathInsert.args[1], '/ja/guide/');
   assert.equal(pathInsert.args[2], 'ja');
 });
+
+test('Admin Resend - enforces Bearer auth, single-resend limit (409), pending-only guard (400), and stale_pending batch', async () => {
+  const prevFetch = globalThis.fetch;
+  let resendCalls = 0;
+  globalThis.fetch = async (input, init) => {
+    const u = typeof input === 'string' ? input : input.url;
+    if (u === 'https://api.resend.com/emails') {
+      resendCalls++;
+      return new Response(JSON.stringify({ id: `re_${resendCalls}` }), { status: 200 });
+    }
+    return prevFetch(input, init);
+  };
+
+  try {
+    const rows = new Map([
+      [1, { id: 1, email: 'p1@example.com', locale: 'zh', status: 'pending', resend_count: 0 }],
+      [2, { id: 2, email: 'p2@example.com', locale: 'ja', status: 'pending', resend_count: 1 }],
+      [3, { id: 3, email: 'act@example.com', locale: 'en', status: 'active', resend_count: 0 }],
+      [4, { id: 4, email: 'stale@example.com', locale: 'ko', status: 'pending', resend_count: 0 }],
+    ]);
+
+    const db = {
+      prepare(sql) {
+        let bound = [];
+        return {
+          bind(...args) {
+            bound = args;
+            return this;
+          },
+          async first() {
+            if (sql.includes('FROM subscribers') && sql.includes('WHERE id = ?')) {
+              return rows.get(Number(bound[0])) || null;
+            }
+            return null;
+          },
+          async all() {
+            if (sql.includes("created_at <= datetime('now', '-1 hour')")) {
+              const eligible = [...rows.values()].filter((r) => r.status === 'pending' && r.resend_count === 0);
+              return { results: eligible };
+            }
+            return { results: [] };
+          },
+          async run() {
+            if (sql.includes('SET resend_count = COALESCE(resend_count, 0) + 1')) {
+              const id = Number(bound[0]);
+              const r = rows.get(id);
+              if (r) r.resend_count += 1;
+            }
+            return { meta: { changes: 1 } };
+          }
+        };
+      }
+    };
+
+    const env = { DB: db, ADMIN_TOKEN: 'secret-adm', RESEND_API_KEY: 're_test_key', IP_HASH_SALT: 'salt' };
+    const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+    // 1. Unauthorized rejected
+    const unauth = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/subscribers/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 1 })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(unauth.status, 401);
+
+    // 2. Single resend succeeds once, then second attempt returns 409
+    const ok1 = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/subscribers/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ id: 1 })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(ok1.status, 200);
+    assert.equal(resendCalls, 1);
+
+    const dup1 = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/subscribers/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ id: 1 })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(dup1.status, 409);
+    assert.equal(resendCalls, 1);
+
+    // 3. Active subscriber rejected with 400
+    const actRes = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/subscribers/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ id: 3 })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(actRes.status, 400);
+
+    // 4. stale_pending batch sends only to remaining un-resent pending row (#4)
+    const batchRes = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/subscribers/resend', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ mode: 'stale_pending' })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(batchRes.status, 200);
+    const batchBody = await batchRes.json();
+    assert.equal(batchBody.sent, 1);
+    assert.equal(resendCalls, 2);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});

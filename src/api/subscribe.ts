@@ -3,19 +3,135 @@ import { computeClientIpHash } from './resets.ts';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
+export type SubscriberLocale = 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko';
+
+export function normalizeSubscriberLocale(raw?: string | null): SubscriberLocale {
+  const s = (raw || '').trim();
+  if (s === 'zh' || s === 'zh-Hant' || s === 'ja' || s === 'ko') return s;
+  const low = s.toLowerCase();
+  if (low === 'zh-cn' || low === 'zh-hans') return 'zh';
+  if (low === 'zh-hant') return 'zh-Hant';
+  if (low === 'ja-jp') return 'ja';
+  if (low === 'ko-kr') return 'ko';
+  return 'en';
+}
+
+export async function dispatchVerificationEmail(
+  env: Env,
+  email: string,
+  rawLocale: string | null | undefined,
+  rawVerifyToken: string
+): Promise<{ ok: boolean; status: number; error?: string }> {
+  const locale = normalizeSubscriberLocale(rawLocale);
+  if (!env.RESEND_API_KEY) {
+    return {
+      ok: false,
+      status: 503,
+      error: locale === 'zh' ? '邮件推送服务尚未配置完成，请稍后重试。' : 'Email dispatch service not configured. Please retry later.'
+    };
+  }
+
+  const appUrl = env.APP_URL || 'https://reset-antigravity.com';
+  const verifyUrl = `${appUrl}/api/verify?token=${encodeURIComponent(rawVerifyToken)}`;
+
+  const verifyCopy: Record<SubscriberLocale, { subject: string; h2: string; p1: string; p2: string; cta: string; foot: string }> = {
+    zh: {
+      subject: '请确认订阅 Google Antigravity 额度重置提醒',
+      h2: '确认您的订阅',
+      p1: '您好！您正在订阅 Google Antigravity 配额重置秒级邮件告警。',
+      p2: '请点击下方按钮完成邮箱验证：',
+      cta: '确认订阅',
+      foot: '此链接 24 小时内有效。如非本人操作，请忽略此邮件。'
+    },
+    'zh-Hant': {
+      subject: '請確認訂閱 Google Antigravity 配額重置通知',
+      h2: '確認您的訂閱',
+      p1: '您好！您正在訂閱 Google Antigravity 全球配額重置即時郵件通知。',
+      p2: '請點擊下方按鈕完成電子郵件驗證：',
+      cta: '確認訂閱',
+      foot: '此連結 24 小時內有效。若非本人操作，請忽略此信件。'
+    },
+    ja: {
+      subject: 'Google Antigravity クォータリセット通知の登録確認',
+      h2: 'メール通知の登録を確認してください',
+      p1: 'Google Antigravity グローバルクォータリセットの即時メール通知にお申し込みいただきありがとうございます。',
+      p2: '以下のボタンをクリックしてメールアドレスの確認を完了してください：',
+      cta: '登録を確定する',
+      foot: 'このリンクの有効期限は 24 時間です。心当たりがない場合はこのメールを無視してください。'
+    },
+    ko: {
+      subject: 'Google Antigravity 쿼터 리셋 알림 구독 확인',
+      h2: '이메일 구독을 확인해 주세요',
+      p1: 'Google Antigravity 글로벌 쿼터 리셋 실시간 이메일 알림을 신청해 주셨습니다.',
+      p2: '아래 버튼을 클릭해 이메일 인증을 완료해 주세요:',
+      cta: '구독 확인',
+      foot: '이 링크는 24시간 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.'
+    },
+    en: {
+      subject: 'Confirm your subscription to Google Antigravity Reset Alerts',
+      h2: 'Confirm Your Subscription',
+      p1: 'You requested real-time email alerts for Google Antigravity global quota resets.',
+      p2: 'Please click the button below to confirm your email:',
+      cta: 'Confirm Subscription',
+      foot: 'This link expires in 24 hours. If you did not request this, you can safely ignore this email.'
+    }
+  };
+
+  const copy = verifyCopy[locale];
+  const htmlContent = `
+      <div style="background-color: #09090b; color: #fafafa; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">
+        <h2 style="color: #06b6d4;">${copy.h2}</h2>
+        <p>${copy.p1}</p>
+        <p>${copy.p2}</p>
+        <p style="margin: 24px 0;">
+          <a href="${verifyUrl}" style="background: #fafafa; color: #09090b; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; display: inline-block;">${copy.cta}</a>
+        </p>
+        <p style="font-size: 12px; color: #71717a;">${copy.foot}</p>
+      </div>
+    `;
+
+  try {
+    const resendResp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: 'Antigravity Resets <alerts@reset-antigravity.com>',
+        to: [email],
+        subject: copy.subject,
+        html: htmlContent
+      })
+    });
+
+    if (!resendResp.ok) {
+      const errBody = await resendResp.text().catch(() => '');
+      console.error('[Resend Error]', resendResp.status, errBody);
+      return {
+        ok: false,
+        status: 502,
+        error: locale === 'zh' ? '验证邮件发送失败，请稍后重试。' : 'Failed to send verification email. Please try again later.'
+      };
+    }
+    return { ok: true, status: 200 };
+  } catch {
+    return {
+      ok: false,
+      status: 502,
+      error: locale === 'zh' ? '网络连接异常，发送验证邮件失败。' : 'Network error dispatching verification email.'
+    };
+  }
+}
+
 export async function handleSubscribe(request: Request, env: Env): Promise<Response> {
   let email = '';
-  let locale: 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko' = 'en';
+  let locale: SubscriberLocale = 'en';
 
   try {
     const body = await request.json() as { email?: string; locale?: string };
     email = (body.email || '').trim().toLowerCase();
-    const rawLocale = (body.locale || '').trim();
-    if (rawLocale === 'zh' || rawLocale === 'zh-Hant' || rawLocale === 'ja' || rawLocale === 'ko') {
-      locale = rawLocale;
-    } else if (rawLocale.toLowerCase() === 'zh-hant') {
-      locale = 'zh-Hant';
-    }
+    locale = normalizeSubscriberLocale(body.locale);
   } catch {
     return jsonResponse({ error: 'Invalid JSON request body' }, 400);
   }
@@ -82,110 +198,9 @@ export async function handleSubscribe(request: Request, env: Env): Promise<Respo
     .first<{ unsub_token_hash: string }>();
   const sid = (existingRow?.unsub_token_hash || unsubTokenHash).slice(0, 16);
 
-  // Send double opt-in email if Resend is configured
-  const appUrl = env.APP_URL || 'https://reset-antigravity.com';
-  const verifyUrl = `${appUrl}/api/verify?token=${encodeURIComponent(rawVerifyToken)}`;
-
-  if (!env.RESEND_API_KEY) {
-    return jsonResponse(
-      {
-        success: false,
-        error: locale === 'zh' ? '邮件推送服务尚未配置完成，请稍后重试。' : 'Email dispatch service not configured. Please retry later.'
-      },
-      503
-    );
-  }
-
-  const verifyCopy: Record<typeof locale, { subject: string; h2: string; p1: string; p2: string; cta: string; foot: string }> = {
-    zh: {
-      subject: '请确认订阅 Google Antigravity 额度重置提醒',
-      h2: '确认您的订阅',
-      p1: '您好！您正在订阅 Google Antigravity 配额重置秒级邮件告警。',
-      p2: '请点击下方按钮完成邮箱验证：',
-      cta: '确认订阅',
-      foot: '此链接 24 小时内有效。如非本人操作，请忽略此邮件。'
-    },
-    'zh-Hant': {
-      subject: '請確認訂閱 Google Antigravity 配額重置通知',
-      h2: '確認您的訂閱',
-      p1: '您好！您正在訂閱 Google Antigravity 全球配額重置即時郵件通知。',
-      p2: '請點擊下方按鈕完成電子郵件驗證：',
-      cta: '確認訂閱',
-      foot: '此連結 24 小時內有效。若非本人操作，請忽略此信件。'
-    },
-    ja: {
-      subject: 'Google Antigravity クォータリセット通知の登録確認',
-      h2: 'メール通知の登録を確認してください',
-      p1: 'Google Antigravity グローバルクォータリセットの即時メール通知にお申し込みいただきありがとうございます。',
-      p2: '以下のボタンをクリックしてメールアドレスの確認を完了してください：',
-      cta: '登録を確定する',
-      foot: 'このリンクの有効期限は 24 時間です。心当たりがない場合はこのメールを無視してください。'
-    },
-    ko: {
-      subject: 'Google Antigravity 쿼터 리셋 알림 구독 확인',
-      h2: '이메일 구독을 확인해 주세요',
-      p1: 'Google Antigravity 글로벌 쿼터 리셋 실시간 이메일 알림을 신청해 주셨습니다.',
-      p2: '아래 버튼을 클릭해 이메일 인증을 완료해 주세요:',
-      cta: '구독 확인',
-      foot: '이 링크는 24시간 동안 유효합니다. 본인이 요청하지 않았다면 이 메일을 무시해 주세요.'
-    },
-    en: {
-      subject: 'Confirm your subscription to Google Antigravity Reset Alerts',
-      h2: 'Confirm Your Subscription',
-      p1: 'You requested real-time email alerts for Google Antigravity global quota resets.',
-      p2: 'Please click the button below to confirm your email:',
-      cta: 'Confirm Subscription',
-      foot: 'This link expires in 24 hours. If you did not request this, you can safely ignore this email.'
-    }
-  };
-  const copy = verifyCopy[locale];
-  const subject = copy.subject;
-  const htmlContent = `
-      <div style="background-color: #09090b; color: #fafafa; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, sans-serif;">
-        <h2 style="color: #06b6d4;">${copy.h2}</h2>
-        <p>${copy.p1}</p>
-        <p>${copy.p2}</p>
-        <p style="margin: 24px 0;">
-          <a href="${verifyUrl}" style="background: #fafafa; color: #09090b; padding: 12px 24px; text-decoration: none; font-weight: bold; border-radius: 6px; display: inline-block;">${copy.cta}</a>
-        </p>
-        <p style="font-size: 12px; color: #71717a;">${copy.foot}</p>
-      </div>
-    `;
-
-  try {
-    const resendResp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: 'Antigravity Resets <alerts@reset-antigravity.com>',
-        to: [email],
-        subject,
-        html: htmlContent
-      })
-    });
-
-    if (!resendResp.ok) {
-      const errBody = await resendResp.text().catch(() => '');
-      console.error('[Resend Error]', resendResp.status, errBody);
-      return jsonResponse(
-        {
-          success: false,
-          error: locale === 'zh' ? '验证邮件发送失败，请稍后重试。' : 'Failed to send verification email. Please try again later.'
-        },
-        502
-      );
-    }
-  } catch (err: any) {
-    return jsonResponse(
-      {
-        success: false,
-        error: locale === 'zh' ? '网络连接异常，发送验证邮件失败。' : 'Network error dispatching verification email.'
-      },
-      502
-    );
+  const sendResult = await dispatchVerificationEmail(env, email, locale, rawVerifyToken);
+  if (!sendResult.ok) {
+    return jsonResponse({ success: false, error: sendResult.error }, sendResult.status);
   }
 
   return jsonResponse({

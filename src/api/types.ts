@@ -6,6 +6,7 @@ export interface Env {
   ADMIN_TOKEN?: string;
   IP_HASH_SALT?: string;
   RESEND_API_KEY?: string;
+  OPS_NOTIFY_EMAIL?: string;
   TG_BOT_TOKEN?: string;
   TG_WEBHOOK_SECRET?: string;
   TG_ADMIN_CHAT_ID?: string;
@@ -27,6 +28,18 @@ export interface ResetItem {
   summary_zh: string;
   notified_at: string | null;
   created_at: string;
+}
+
+export type WatchBannerLocale = 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko';
+
+export interface WatchBannerOverride {
+  id: string;
+  tag: Record<WatchBannerLocale, string>;
+  body: Record<WatchBannerLocale, string>;
+  ctaLabel: Record<WatchBannerLocale, string>;
+  ctaHref: string;
+  expiresAt: string | null;
+  updatedAt: string;
 }
 
 export function getCorsOrigin(request?: Request): string {
@@ -54,7 +67,7 @@ export function rawJsonResponse(body: string, status = 200, headers: Record<stri
 
   const corsHeaders: Record<string, string> = {
     'Content-Type': 'application/json',
-    'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+    'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
     'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token, X-Agy-Admin',
     'Vary': 'Origin'
   };

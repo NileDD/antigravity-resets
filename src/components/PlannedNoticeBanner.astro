@@ -52,15 +52,16 @@ const dateLocale = LOCALE_META[locale].dateLocale;
     <div class="flex items-start sm:items-center gap-2.5 min-w-0">
       <span class="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-md text-xs font-mono font-semibold tracking-wide bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
         <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
-        {t.watchTag}
+        <span id="community-watch-tag">{t.watchTag}</span>
       </span>
-      <p class="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+      <p id="community-watch-body" class="text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
         {t.watchBody}
       </p>
     </div>
 
     <div class="flex items-center gap-3 shrink-0 text-xs font-mono">
       <a
+        id="community-watch-cta"
         href="#helium-guide"
         class="text-cyan-700 dark:text-cyan-300 hover:underline font-semibold whitespace-nowrap"
       >
@@ -81,21 +82,33 @@ const dateLocale = LOCALE_META[locale].dateLocale;
 <script>
   import { fetchTelemetry, pickEventSummary, normalizeClientLocale } from '../lib/telemetry-client';
 
+  function isSafeHref(href: string): boolean {
+    const trimmed = href.trim();
+    if (!trimmed) return false;
+    if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) return true;
+    return /^https?:\/\//i.test(trimmed);
+  }
+
   function initPlannedBanner() {
     const banner = document.getElementById('planned-notice-banner');
     const watchBanner = document.getElementById('community-watch-banner');
     const watchClose = document.getElementById('community-watch-close');
+    const watchTagEl = document.getElementById('community-watch-tag');
+    const watchBodyEl = document.getElementById('community-watch-body');
+    const watchCtaEl = document.getElementById('community-watch-cta') as HTMLAnchorElement | null;
     if (!banner) return;
+
+    let activeDismissKey = 'agy_watch_subagents_dismissed';
 
     if (watchBanner) {
       try {
-        if (localStorage.getItem('agy_watch_subagents_dismissed') === '1') {
+        if (localStorage.getItem(activeDismissKey) === '1') {
           watchBanner.classList.add('hidden');
         }
       } catch {}
       watchClose?.addEventListener('click', () => {
         watchBanner.classList.add('hidden');
-        try { localStorage.setItem('agy_watch_subagents_dismissed', '1'); } catch {}
+        try { localStorage.setItem(activeDismissKey, '1'); } catch {}
       });
     }
 
@@ -110,6 +123,41 @@ const dateLocale = LOCALE_META[locale].dateLocale;
         const planned = data?.planned;
         if (!planned) {
           banner.classList.add('hidden');
+
+          const wb = data?.watchBanner;
+          if (wb && watchBanner) {
+            const notExpired = !wb.expiresAt || (Number.isFinite(Date.parse(wb.expiresAt)) && Date.parse(wb.expiresAt) > Date.now());
+            if (notExpired) {
+              activeDismissKey = `agy_watch_banner_${wb.id}`;
+              const tagText = wb.tag?.[locale] || wb.tag?.en || '';
+              const bodyText = wb.body?.[locale] || wb.body?.en || '';
+              const ctaText = wb.ctaLabel?.[locale] || wb.ctaLabel?.en || '';
+
+              if (watchTagEl && tagText) watchTagEl.textContent = tagText;
+              if (watchBodyEl && bodyText) watchBodyEl.textContent = bodyText;
+              if (watchCtaEl && ctaText) watchCtaEl.textContent = ctaText;
+              if (watchCtaEl && wb.ctaHref && isSafeHref(wb.ctaHref)) {
+                watchCtaEl.href = wb.ctaHref;
+                if (/^https?:\/\//i.test(wb.ctaHref)) {
+                  watchCtaEl.target = '_blank';
+                  watchCtaEl.rel = 'noopener noreferrer';
+                } else {
+                  watchCtaEl.removeAttribute('target');
+                  watchCtaEl.removeAttribute('rel');
+                }
+              }
+
+              let dismissed = false;
+              try {
+                dismissed = localStorage.getItem(activeDismissKey) === '1';
+              } catch {}
+              if (dismissed) {
+                watchBanner.classList.add('hidden');
+              } else {
+                watchBanner.classList.remove('hidden');
+              }
+            }
+          }
           return;
         }
         watchBanner?.classList.add('hidden');

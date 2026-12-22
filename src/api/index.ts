@@ -16,7 +16,10 @@ import {
   handleAdminGetGrowth,
   handleAdminCreateGrowth,
   handleAdminPatchGrowth,
-  handleAdminDeleteGrowth
+  handleAdminDeleteGrowth,
+  handleAdminGetWatchBanner,
+  handleAdminPutWatchBanner,
+  handleAdminOpsNotify
 } from './admin.ts';
 
 export default {
@@ -80,7 +83,7 @@ export default {
         /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
 
       const preflightHeaders: Record<string, string> = {
-        'Access-Control-Allow-Methods': 'GET, POST, PATCH, OPTIONS',
+        'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
         'Access-Control-Allow-Headers': 'Content-Type, Authorization, X-Telegram-Bot-Api-Secret-Token, X-Agy-Admin, X-Agy-Pageview, X-Agy-Path, X-Agy-Ref, X-Agy-Sid',
         'Access-Control-Max-Age': '86400',
         'Vary': 'Origin'
@@ -202,6 +205,19 @@ export default {
           if (request.method === 'DELETE') {
             return await handleAdminDeleteGrowth(request, env, idStr);
           }
+        }
+
+        if (pathname === '/api/admin/watch-banner') {
+          if (request.method === 'GET') {
+            return await handleAdminGetWatchBanner(request, env);
+          }
+          if (request.method === 'PUT') {
+            return await handleAdminPutWatchBanner(request, env);
+          }
+        }
+
+        if (pathname === '/api/admin/ops-notify' && request.method === 'POST') {
+          return await handleAdminOpsNotify(request, env);
         }
 
         return jsonResponse({ error: 'Endpoint Not Found' }, 404);

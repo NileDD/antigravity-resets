@@ -15,9 +15,10 @@
 - After deploying to Cloudflare Workers, verify live `/api/resets`, `/api/badge.svg`, `/zh/`, and `/` for 0 console errors, accurate latest timestamp, and both dark/light themes.
 
 ## 4. GitHub PR、CI/CD 与中英双语提交规范
-- **走 GitHub PR 发布（人工把关合并）**：涉及仓库代码的正式上线，不直接绕过流程手推生产环境。统一从 `main` 拉新分支 → 推送到 `origin` → 创建 PR → 等 `CI Quality Gate` 跑绿 → **由用户亲自在 GitHub 点击 Merge**（自动触发 `CD Production Deploy` 完成构建、D1 远程迁移、主站与采集器部署及冒烟校验）。除非用户明确要求，否则不代点 `gh pr merge`。
+- **走 GitHub PR 发布（人工把关合并 + 自动化新闻例外边界）**：涉及仓库代码的正式上线，不直接绕过流程手推生产环境。统一从 `main` 拉新分支 → 推送到 `origin` → 创建 PR → 等 `CI Quality Gate` 跑绿 → **由用户亲自在 GitHub 点击 Merge**（自动触发 `CD Production Deploy` 完成构建、D1 远程迁移、主站与采集器部署及冒烟校验）。
+  - **唯一自动合并例外**：仅限无人值守官方热点自动运营分支（命名必须严格符合 `auto/news-*`），在本地 `qa-gatekeeper` 全检通过且 GitHub `CI Quality Gate` 100% 全绿后，允许自动化流程执行 `gh pr merge --squash` 完成上线并立即通过 `POST /api/admin/ops-notify` 发邮件通知站长；其他所有人工研发改动（`feat/*`、`fix/*`、`docs/*`、`ci/*` 等）仍严格维持人工点击 Merge，未经用户明确要求绝不代点 `gh pr merge`。
 - **中英双语提交规范**：所有 Git Commit 信息以及 PR 标题、描述，必须使用**中英双语**编写，方便双方快速核对。
-- **测试基线**：每次修改后确保 `pnpm run build`、`npx tsc --noEmit`、`(cd workers/ingest && npx tsc --noEmit)` 以及 `node --test tests/*.test.mjs`（当前 28 项测试）全部通过。
+- **测试基线**：每次修改后确保 `pnpm run build`、`npx tsc --noEmit`、`(cd workers/ingest && npx tsc --noEmit)` 以及 `node --test tests/*.test.mjs` 全部通过。
 
 ## 5. 密钥隔离与隐私统计规范
 - **本地密钥仅存 `.dev.vars`**：站点密码、Token（如 `ADMIN_TOKEN`）及资源 ID 备忘统一存放在本地 `.dev.vars`（权限 `600`，已被 `.gitignore` 忽略），**严禁将明文密钥提交到 Git**。

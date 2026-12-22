@@ -1,7 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { classifyCandidate, findPendingTrackerRow } from '../workers/ingest/src/classifier.ts';
-import { resolveEventTime, toValidIso, fetchConfiguredRssFeeds } from '../workers/ingest/src/sources.ts';
+import { TARGET_AUTHORS, resolveEventTime, toValidIso, fetchConfiguredRssFeeds } from '../workers/ingest/src/sources.ts';
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WATCHLIST_PATH = path.resolve(__dirname, '..', 'ops', 'watchlist.json');
 
 const base = {
   event_uid: 'x-status-2129336314948681895',
@@ -14,6 +20,44 @@ test('Trust - official author first-hand post is auto-published as high confiden
   const r = classifyCandidate({ ...base, source_type: 'socialdata', source_author: '@_mohansolo' });
   assert.equal(r?.status, 'published');
   assert.equal(r?.confidence, 'high');
+});
+
+test('Trust - expanded Antigravity core team & official handles match case-insensitively', () => {
+  for (const author of [
+    '@antigravity',
+    '@Antigravity',
+    '@kevinhou22',
+    '@_anshulr',
+    '@eliza_huang',
+    '@shengzheyao',
+    '@RohanPhadte',
+    '@rohanphadte',
+    '@rodydavis',
+    '@OfficialLoganK',
+    '@patloeber'
+  ]) {
+    const r = classifyCandidate({ ...base, source_type: 'socialdata', source_author: author });
+    assert.equal(r?.status, 'published', `${author} should auto-publish first-hand quota reset`);
+    assert.equal(r?.confidence, 'high');
+  }
+
+  // Legacy misspelled handle without leading underscore must NOT auto-publish
+  const typo = classifyCandidate({ ...base, source_type: 'socialdata', source_author: '@anshulr' });
+  assert.equal(typo?.status, 'pending');
+});
+
+test('Watchlist - ops/watchlist.json coreTeam & ecosystem handles stay synced with ingest TARGET_AUTHORS', () => {
+  const watchlist = JSON.parse(fs.readFileSync(WATCHLIST_PATH, 'utf8'));
+  const targetSet = new Set(TARGET_AUTHORS.map((h) => h.toLowerCase()));
+  assert.ok(targetSet.has('antigravity'), 'official @antigravity must be in TARGET_AUTHORS');
+  for (const tier of ['coreTeam', 'ecosystem']) {
+    for (const member of watchlist.tiers[tier]) {
+      assert.ok(
+        targetSet.has(member.handle.toLowerCase()),
+        `watchlist ${tier} member @${member.handle} must be included in TARGET_AUTHORS`
+      );
+    }
+  }
 });
 
 test('Trust - third-party tracker site can never auto-publish, even with strong keywords', () => {

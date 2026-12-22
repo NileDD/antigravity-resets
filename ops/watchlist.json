@@ -1,0 +1,39 @@
+{
+  "schemaVersion": 1,
+  "updatedAt": "2026-12-22",
+  "description": "Official Google Antigravity channels, core engineering/product team, and DevRel/ecosystem X handles monitored by the breaking-news sentinel and ingest worker.",
+  "officialWebSources": [
+    "https://antigravity.google/api/releases.json",
+    "https://antigravity.google/docs/changelog/",
+    "https://antigravity.google/blog"
+  ],
+  "tiers": {
+    "official": [
+      { "handle": "antigravity", "name": "Google Antigravity", "role": "Official product account" },
+      { "handle": "GoogleDeepMind", "name": "Google DeepMind", "role": "Parent lab / frontier model launches" },
+      { "handle": "GoogleAI", "name": "Google AI", "role": "Google AI announcements" },
+      { "handle": "googledevs", "name": "Google for Developers", "role": "Developer platform announcements" }
+    ],
+    "coreTeam": [
+      { "handle": "_mohansolo", "name": "Varun Mohan", "role": "Antigravity Lead / Director of Engineering" },
+      { "handle": "kevinhou22", "name": "Kevin Hou", "role": "Head of Product Engineering" },
+      { "handle": "_anshulr", "name": "Anshul Ramachandran", "role": "Group Product Manager" },
+      { "handle": "eliza_huang", "name": "Eliza Huang", "role": "Core Engineer (IDE / CLI / SDK / Command Center / Mobile)" },
+      { "handle": "shengzheyao", "name": "Shengzhe Yao", "role": "Software Engineer / Antigravity CLI Creator" },
+      { "handle": "RohanPhadte", "name": "Rohan Phadte", "role": "Antigravity Product / Quota & Policy Updates" }
+    ],
+    "ecosystem": [
+      { "handle": "rodydavis", "name": "Rody Davis", "role": "Staff DevRel Engineer, Google Antigravity" },
+      { "handle": "OfficialLoganK", "name": "Logan Kilpatrick", "role": "Lead PM, Gemini API & AI Studio" },
+      { "handle": "patloeber", "name": "Patrick Loeber", "role": "Google DeepMind DevRel" }
+    ]
+  },
+  "fallbackKeywords": [
+    "Google Antigravity",
+    "Antigravity quota reset",
+    "Antigravity banked reset",
+    "Antigravity CLI",
+    "Antigravity mobile",
+    "Antigravity pricing"
+  ]
+}

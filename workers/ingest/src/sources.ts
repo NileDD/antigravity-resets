@@ -1,7 +1,18 @@
 import type { IngestEnv, RawCandidate } from './types.ts';
 
-// Target Twitter/X official Antigravity core team accounts
-export const TARGET_AUTHORS = ['_mohansolo', 'kevinhou22', 'anshulr'];
+// Target Twitter/X official Antigravity accounts & core team (synced with ops/watchlist.json)
+export const TARGET_AUTHORS = [
+  'antigravity',
+  '_mohansolo',
+  'kevinhou22',
+  '_anshulr',
+  'eliza_huang',
+  'shengzheyao',
+  'RohanPhadte',
+  'rodydavis',
+  'OfficialLoganK',
+  'patloeber'
+];
 
 export interface SourceFetchResult {
   candidates: RawCandidate[];
@@ -53,7 +64,7 @@ export function resolveEventTime(claimed: unknown, tweetId?: string): string | n
 
 /**
  * Priority 1 - Channel A: SocialData API (Direct primary source for official X tweets)
- * Queries user timelines for _mohansolo, kevinhou22, anshulr
+ * Queries user timelines for TARGET_AUTHORS (official Antigravity & core team accounts)
  */
 export async function fetchSocialDataTweets(env: IngestEnv): Promise<SourceFetchResult> {
   if (!env.SOCIALDATA_API_KEY) {
@@ -292,7 +303,8 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
     if (res.ok) {
       isSuccessful = true;
       const html = await res.text();
-      const tweetRegex = /(?:https?:\/\/)?(?:x|twitter)\.com\/(_mohansolo|kevinhou22|anshulr)\/status\/(\d+)/gi;
+      const authorPattern = TARGET_AUTHORS.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+      const tweetRegex = new RegExp(`(?:https?:\\/\\/)?(?:x|twitter)\\.com\\/(${authorPattern})\\/status\\/(\\d+)`, 'gi');
       let match: RegExpExecArray | null;
       const seenIds = new Set<string>();
 

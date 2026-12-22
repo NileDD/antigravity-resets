@@ -67,9 +67,16 @@ export class QuotaResetClassifier {
     ];
 
     this.authoritativeSources = new Set([
+      '@antigravity',
       '@_mohansolo',
       '@kevinhou22',
-      '@anshulr',
+      '@_anshulr',
+      '@eliza_huang',
+      '@shengzheyao',
+      '@RohanPhadte',
+      '@rodydavis',
+      '@OfficialLoganK',
+      '@patloeber',
       '@antigravity_ops'
     ]);
   }

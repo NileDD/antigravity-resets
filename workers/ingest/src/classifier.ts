@@ -1,4 +1,5 @@
 import type { RawCandidate, ClassifiedReset } from './types.ts';
+import { TARGET_AUTHORS } from './sources.ts';
 
 // High-confidence confirmation keywords (strong indicators)
 const STRONG_KEYWORDS = [
@@ -17,7 +18,15 @@ const STRONG_KEYWORDS = [
 ];
 
 // Target Antigravity official team authors whose affirmative reset statements are verified
-const OFFICIAL_AUTHORS = new Set(['_mohansolo', 'kevinhou22', 'anshulr', '@_mohansolo', '@kevinhou22', '@anshulr', '@antigravity_ops']);
+// Stored lowercased without leading '@' for case-insensitive matching
+export const OFFICIAL_AUTHORS = new Set([
+  ...TARGET_AUTHORS.map((handle) => handle.toLowerCase()),
+  'antigravity_ops'
+]);
+
+function normalizeAuthor(author?: string | null): string {
+  return (author || '').trim().toLowerCase().replace(/^@+/, '');
+}
 
 // Negative filters (false positives, inquiries, complaints without reset)
 const NEGATIVE_PATTERNS = [
@@ -105,7 +114,7 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
   const eventKind = detectEventKind(candidate);
   const isStrong = STRONG_KEYWORDS.some((re) => re.test(text));
   const isTrackerBackup = candidate.source_type === 'primary_tracker';
-  const isOfficialAuthor = candidate.source_author ? OFFICIAL_AUTHORS.has(candidate.source_author) : false;
+  const isOfficialAuthor = candidate.source_author ? OFFICIAL_AUTHORS.has(normalizeAuthor(candidate.source_author)) : false;
 
   // Trust rule: only first-hand posts by official team accounts are auto-published.
   // Third-party tracker sites (backup sources) and non-official authors can never

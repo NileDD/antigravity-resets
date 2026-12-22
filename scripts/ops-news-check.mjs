@@ -21,6 +21,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const LEDGER_PATH = path.join(ROOT_DIR, 'ops', 'news-ledger.json');
+const WATCHLIST_PATH = path.join(ROOT_DIR, 'ops', 'watchlist.json');
 
 const RELEASES_URL = 'https://antigravity.google/api/releases.json';
 const RESETS_URL = 'https://reset-antigravity.com/api/resets?limit=1';
@@ -85,6 +86,24 @@ function loadLedger() {
     };
   } catch {
     return structuredClone(DEFAULT_LEDGER);
+  }
+}
+
+function loadWatchlistHandles() {
+  try {
+    if (!fs.existsSync(WATCHLIST_PATH)) return [];
+    const parsed = JSON.parse(fs.readFileSync(WATCHLIST_PATH, 'utf8'));
+    const tiers = parsed?.tiers || {};
+    const handles = [];
+    for (const key of ['official', 'coreTeam', 'ecosystem']) {
+      const list = Array.isArray(tiers[key]) ? tiers[key] : [];
+      for (const item of list) {
+        if (item?.handle) handles.push(`@${String(item.handle).replace(/^@+/, '')}`);
+      }
+    }
+    return Array.from(new Set(handles));
+  } catch {
+    return [];
   }
 }
 
@@ -254,6 +273,7 @@ async function main() {
     activeSubscribers: resetsRes.data?.stats?.activeSubscribers ?? null,
     watchBannerId: resetsRes.data?.watchBanner?.id || null,
     releasesContentHash: releasesRes.data?.contentHash || null,
+    watchlistHandles: loadWatchlistHandles(),
     ingestHealth: ingestRes.ok
       ? {
           status: ingestRes.data?.status || 'unknown',

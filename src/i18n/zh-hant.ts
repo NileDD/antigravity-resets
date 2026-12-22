@@ -180,9 +180,9 @@ export const zhHant: Translations = {
   banner: {
     plannedTag: '官方預告 · PLANNED',
     sourceLink: '查看原貼 ↗',
-    watchTag: '熱點觀察 · GEMINI HELIUM',
-    watchBody: 'Antigravity v2.42 新模型 Gemini Helium 已全量上線（輸出省 40%+ Token、支援 Orchestrator 執行），但尚未觸發官方全網重置！下方已整理全模型對比與 6 招省額度實戰指南。',
-    watchFaqLink: '模型對比與省額度 ↓',
+    watchTag: '熱點 · HELIUM 與子智能體省流',
+    watchBody: '全網都在養 10+ 個子智能體或跑 /swarm？小心全掛重型模型 20 分鐘燒光每週配額（目前仍未觸發全網重置）！下方已更新 5 大智能體模式與 Gemini Helium 省額度對比手冊。',
+    watchFaqLink: '子智能體與省流對比 ↓',
     dismissAria: '關閉提示',
   },
 
@@ -366,6 +366,10 @@ export const zhHant: Translations = {
         a: '目前尚未觸發官方全網配額重置（最近一次實證重置仍為 12/06）。不過 Gemini Helium（v2.42）接替 Hydrogen 後輸出 Token 減少 40%+、重複讀檔減少 54%，搭配 Orchestrator（Neon/Carbon 規劃 + Helium 執行）可明顯延長 5 小時與每週額度。',
       },
       {
+        q: '為什麼跟風「養十幾個子智能體 / /swarm」很容易瞬間燒光配額？要怎麼配最省？',
+        a: '若十幾個子智能體全都繼承旗艦模型（Carbon/Neon）且互相對話開會，每輪訊息的推理 Token 都會成倍疊加。最佳配置是「1 個旗艦主控 + 3～5 個職責明確的專職子智能體（.agents/agents/*.md）」，將檢索與測試類子智能體鎖定 model: flash 或 Gemini Helium；此外 /swarm 白板上處於 waiting 待命狀態的成員為 0 Token 消耗。',
+      },
+      {
         q: '本站資料可靠嗎？與 Google 官方有關聯嗎？',
         a: '本站是由開源社群獨立維護的觀測站，與 Google 或 Alphabet 無任何官方關聯。每筆已發布紀錄皆附可點擊核驗的來源連結，公開資料集採 CC BY 4.0 授權共享。',
       },
@@ -436,6 +440,54 @@ export const zhHant: Translations = {
       },
     ],
     tableFootnote: '註：Gemini 4 與 Helium 全系列皆具備 1M 上下文視窗；公開 API 價格用於反映各模型在 Antigravity 5 小時與每週配額中的相對算力權重（*High 為 Helium 預設思考層級）。',
+    patternsHeading: 'Antigravity 5 大智能體協作模式：子智能體 & /swarm 配額消耗對比',
+    patternsWarning: '⚠️ 熱門玩法避坑提醒：盲目開啟 10～15 個全掛在 Carbon / Neon 上的智能體互相對話開會，20 分鐘就可能燒穿 5 小時甚至一週配額！最具性價比的黃金比例是「1 個聰明主控 + 3～5 個鎖定輕量模型的專職子智能體」。',
+    colPattern: '協作模式',
+    colQuotaBurn: '配額消耗等級',
+    colHowItWorks: '上下文與分工機制',
+    colSavingRule: '最省額度設定鐵律',
+    patterns: [
+      {
+        id: 'single',
+        name: '單執行緒對話 (Single Thread)',
+        burnLabel: '最低 · 1× 基準',
+        burnTier: 'low',
+        howItWorks: '1 個對話視窗 + 1 個模型逐步處理範圍明確的任務，零多智能體溝通損耗。',
+        savingRule: '日常預設選 Gemini Helium（/effort 設 Low/Medium），超過 30 輪前及時 /compact 壓縮。',
+      },
+      {
+        id: 'orchestrator',
+        name: '雙腦編排 (Orchestrator)',
+        burnLabel: '黃金甜點 · 省 50%+ 旗艦額度',
+        burnTier: 'sweet',
+        howItWorks: '同一對話內由旗艦模型（Neon/Carbon）拆解架構，自動切換給高速執行器（Helium）實作改檔。',
+        savingRule: '跨檔案功能開發首選——兼具頂層推理深度，又免除多 Agent 來回對話的額外消耗。',
+      },
+      {
+        id: 'subagents',
+        name: '專屬子智能體 (Subagents)',
+        burnLabel: '隔離省流 · 極高性價比',
+        burnTier: 'sweet',
+        howItWorks: '於 .agents/agents/*.md 定義專員（質檢/搜碼/瀏覽器），獨立乾淨空間執行，只回傳 1 段精簡結論。',
+        savingRule: '將檢索與審查專員鎖定 model: flash 並限制唯讀工具，掃描 30 個檔案也不會撐爆主對話！',
+      },
+      {
+        id: 'swarm',
+        name: '蜂群白板協作 (/swarm)',
+        burnLabel: '中高（隨並行人數 × N）',
+        burnTier: 'med',
+        howItWorks: '主對話擔任總指揮，多位工人在共享白板透過 @提及 並行開發獨立模組（支援 branch/share 隔離目錄）。',
+        savingRule: '白板上 waiting 待命成員 0 消耗！並行活躍工人控制在 3～4 個，避免無止盡討論，完成即 kill。',
+      },
+      {
+        id: 'workflow',
+        name: '腳本流水線 (/run-workflow)',
+        burnLabel: '批次處理超省',
+        burnTier: 'low',
+        howItWorks: '自動產生內建 Python 腳本並行調度一批智能體依固定檢查表掃描檔案，彼此零閒聊、統一彙整。',
+        savingRule: '遇到「批次檢查／遷移 10+ 個檔案」優先用它取代 /swarm，各階段直接指定 flash / Helium。',
+      },
+    ],
     tipsHeading: '6 招立竿見影的 Antigravity 省額度實戰技巧',
     tips: [
       {

@@ -361,6 +361,20 @@ export interface Translations {
       bestFor: string;
     }>;
     tableFootnote: string;
+    patternsHeading: string;
+    patternsWarning: string;
+    colPattern: string;
+    colQuotaBurn: string;
+    colHowItWorks: string;
+    colSavingRule: string;
+    patterns: Array<{
+      id: 'single' | 'orchestrator' | 'subagents' | 'swarm' | 'workflow';
+      name: string;
+      burnLabel: string;
+      burnTier: 'low' | 'sweet' | 'med';
+      howItWorks: string;
+      savingRule: string;
+    }>;
     tipsHeading: string;
     tips: Array<{
       badge: string;

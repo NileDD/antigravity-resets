@@ -180,9 +180,9 @@ export const en: Translations = {
   banner: {
     plannedTag: 'OFFICIAL NOTICE · PLANNED',
     sourceLink: 'Source ↗',
-    watchTag: 'NEW MODEL · GEMINI HELIUM',
-    watchBody: 'Gemini Helium (v2.42) just rolled out with 40%+ fewer output tokens & Orchestrator executor support—still NO official global quota reset yet. See model comparisons & quota-saving tips below.',
-    watchFaqLink: 'Compare & Save Quota ↓',
+    watchTag: 'HOT · HELIUM & SUBAGENTS',
+    watchBody: 'Running 10+ Subagents or /swarm in Antigravity? Leaving heavy models chatting burns weekly quota fast—and still NO global reset yet. Jump down for the 5-Pattern & Gemini Helium quota-saving matrix.',
+    watchFaqLink: 'Subagents & Helium Guide ↓',
     dismissAria: 'Dismiss',
   },
 
@@ -366,6 +366,10 @@ export const en: Translations = {
         a: 'No—Gemini Helium (Antigravity v2.42) rolled out across all plans without triggering a server-wide global quota reset yet. However, Helium replaces Gemini 4 Hydrogen using 40%+ fewer output tokens and 54% fewer repeat file reads, and can be paired as the executor under Orchestrator (Neon/Carbon) to stretch your 5-hour and weekly quota significantly.',
       },
       {
+        q: 'Why do Subagents or /swarm drain my Antigravity quota so fast, and how do I configure them cheaply?',
+        a: 'Spawning 10+ agents that all inherit a frontier model (Carbon/Neon) multiplies reasoning token burn on every message round. Instead, keep 1 smart coordinator and 3–5 scoped subagents (.agents/agents/*.md) pinned to model: flash or Gemini Helium with read-only tools where possible; remember that waiting helpers on a /swarm board cost zero tokens until @mentioned.',
+      },
+      {
         q: 'Are the reset records verified, and is this site affiliated with Google?',
         a: 'Antigravity Resets is an independent, community-maintained observatory with no affiliation to Google or Alphabet. Every published reset event includes a direct source proof link, and the public dataset is shared under CC BY 4.0.',
       },
@@ -436,6 +440,54 @@ export const en: Translations = {
       },
     ],
     tableFootnote: 'Note: All Gemini 4 / Helium models share a 1M-token context window. Public Gemini API prices per 1M tokens are shown as a concrete proxy for relative compute weight inside Antigravity’s rolling 5-hour and weekly plan quotas (*High is Helium’s default thinking level).',
+    patternsHeading: '5 Antigravity Agent Patterns: Subagents & /swarm Quota Burn Matrix',
+    patternsWarning: '⚠️ Viral Trap Alert: Running 10–15 agents all set to Carbon/Neon chatting back-and-forth can drain a 5-hour or weekly cap in 20 minutes. The golden ratio is 1 smart planner + 3–5 tightly scoped, lightweight subagents.',
+    colPattern: 'Agent Pattern',
+    colQuotaBurn: 'Quota Burn',
+    colHowItWorks: 'How Context & Helpers Work',
+    colSavingRule: 'Best Quota-Saving Rule',
+    patterns: [
+      {
+        id: 'single',
+        name: 'Single Thread',
+        burnLabel: 'Lowest · 1×',
+        burnTier: 'low',
+        howItWorks: '1 chat, 1 model handling bounded edits step by step without hand-off overhead.',
+        savingRule: 'Default to Gemini Helium (Low/Medium /effort) and run /compact before threads grow past ~30 turns.',
+      },
+      {
+        id: 'orchestrator',
+        name: 'Orchestrator',
+        burnLabel: 'Sweet Spot · ~0.5× Neon',
+        burnTier: 'sweet',
+        howItWorks: '1 chat swapping dynamically between a frontier planner (Neon/Carbon) and fast executor (Helium).',
+        savingRule: 'Best everyday choice for multi-file features—no multi-agent chatter while saving 50%+ frontier quota.',
+      },
+      {
+        id: 'subagents',
+        name: 'Custom Subagents',
+        burnLabel: 'Clean-Room · High ROI',
+        burnTier: 'sweet',
+        howItWorks: 'Reusable specialists (.agents/agents/*.md) run in isolated clean context and return 1 concise summary.',
+        savingRule: 'Pin helpers (QA, search, browser) to model: flash with minimal tools so 30-file scans never bloat main chat.',
+      },
+      {
+        id: 'swarm',
+        name: 'Swarm (/swarm)',
+        burnLabel: 'Medium–High (Scales × N)',
+        burnTier: 'med',
+        howItWorks: 'Coordinator + parallel workers posting @mentions on a shared board (with optional branch/share copies).',
+        savingRule: 'Waiting workers cost 0 tokens—cap active workers at 3–4, avoid open-ended debates, and kill finished workers.',
+      },
+      {
+        id: 'workflow',
+        name: 'Workflows (/run-workflow)',
+        burnLabel: 'Low Batch Cost',
+        burnTier: 'low',
+        howItWorks: 'Built-in Python script fans out fixed checks across many files with zero peer-to-peer chat.',
+        savingRule: 'Use for 10+ repetitive file audits or migrations instead of /swarm; assign flash/Helium per stage.',
+      },
+    ],
     tipsHeading: '6 Proven Ways to Stretch Your Antigravity Quota',
     tips: [
       {

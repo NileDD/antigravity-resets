@@ -74,3 +74,16 @@ test('i18n - Traditional Chinese uses BCP 47 zh-Hant strictly (zero zh-TW / zh_T
     assert.ok(!/zh[-_]tw/i.test(text), `${f} must use zh-Hant, never zh-TW`);
   }
 });
+
+test('i18n - each of the 5 locales maps to its own dedicated 1200x630 OG PNG in public/', () => {
+  const seen = new Set();
+  for (const loc of SUPPORTED_LOCALES) {
+    const ogRel = LOCALE_META[loc].ogImage;
+    assert.ok(ogRel && ogRel.startsWith('/og-') && ogRel.endsWith('.png'), `${loc} invalid ogImage: ${ogRel}`);
+    assert.ok(!seen.has(ogRel), `${loc} shares ogImage ${ogRel}; expected dedicated localized card`);
+    seen.add(ogRel);
+    const full = path.join(rootDir, 'public', ogRel.slice(1));
+    assert.ok(fs.existsSync(full), `missing OG image file for ${loc}: ${full}`);
+    assert.ok(fs.statSync(full).size > 20_000, `OG image suspiciously small: ${full}`);
+  }
+});

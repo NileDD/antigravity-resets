@@ -10,6 +10,7 @@ import {
   handleAdminCreateReset,
   handleAdminPatchReset,
   handleAdminGetSubscribers,
+  handleAdminResendSubscriber,
   handleAdminGetLogs,
   handleAdminOverview,
   handleAdminGetGrowth,
@@ -170,6 +171,10 @@ export default {
 
         if (pathname === '/api/admin/subscribers' && request.method === 'GET') {
           return await handleAdminGetSubscribers(request, env);
+        }
+
+        if (pathname === '/api/admin/subscribers/resend' && request.method === 'POST') {
+          return await handleAdminResendSubscriber(request, env);
         }
 
         if (pathname === '/api/admin/logs' && request.method === 'GET') {

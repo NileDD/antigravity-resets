@@ -54,7 +54,7 @@ export const LOCALE_META: Record<Locale, LocaleMeta> = {
     nativeLabel: '繁體中文',
     dateLocale: 'zh-Hant',
     rssPath: '/zh/feed.xml',
-    ogImage: '/og-zh.png',
+    ogImage: '/og-zh-hant.png',
   },
   ja: {
     locale: 'ja',
@@ -67,7 +67,7 @@ export const LOCALE_META: Record<Locale, LocaleMeta> = {
     nativeLabel: '日本語',
     dateLocale: 'ja-JP',
     rssPath: '/feed.xml',
-    ogImage: '/og-en.png',
+    ogImage: '/og-ja.png',
   },
   ko: {
     locale: 'ko',
@@ -80,7 +80,7 @@ export const LOCALE_META: Record<Locale, LocaleMeta> = {
     nativeLabel: '한국어',
     dateLocale: 'ko-KR',
     rssPath: '/feed.xml',
-    ogImage: '/og-en.png',
+    ogImage: '/og-ko.png',
   },
 };
 

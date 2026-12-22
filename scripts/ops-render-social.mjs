@@ -3,14 +3,15 @@
  * One-Click 2x Retina Social Media Visual Renderer (X + Douyin 9:16 + Fan Group Copy)
  *
  * Uses headless Google Chrome with --force-device-scale-factor=2 to render:
- *   - x-shot.png          : 1200x1110 @2x live dashboard screenshot (or custom URL)
+ *   - x-card.png          : 1200x675 @2x (= 2400x1350 native PNG) custom intel-driven X graphic (default: --x-mode intel-card)
+ *   - x-shot.png          : 1200x1110 @2x live dashboard or official source screenshot (--x-mode live-dashboard | source-shot)
  *   - douyin-01-cover.png : 540x960 @2x (= 1080x1920 native PNG) Douyin cover card
  *   - douyin-02-guide.png : 540x960 @2x (= 1080x1920 native PNG) Douyin save-worthy guide card
  *   - copy.md             : Verified X post (<=280 weighted chars), Douyin caption (0 URLs), Fan group notice (<=200 chars)
  *
  * Usage:
- *   node scripts/ops-render-social.mjs --config path/to/brief.json
- *   node scripts/ops-render-social.mjs --slug mobile-app --badge "官方重磅发布" --title "Antigravity 手机 App 正式上线" ...
+ *   node scripts/ops-render-social.mjs --config path/to/brief.json [--x-mode intel-card|live-dashboard|source-shot]
+ *   node scripts/ops-render-social.mjs --slug mobile-app --x-mode intel-card --badge "官方重磅发布" --title "..." ...
  */
 
 import fs from 'node:fs';
@@ -93,6 +94,204 @@ function parseArgs(argv) {
 
 function getHktDateStr() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+function buildXIntelCardHtml(brief) {
+  const accent = brief.xAccent || brief.accent || '#00F5D4';
+  const badge = brief.xBadge || 'ANTIGRAVITY INTEL';
+  const headline = brief.xCardHeadline || brief.xHeadline || brief.title || 'Google Antigravity Update';
+  const subtitle = brief.xCardSubtitle || brief.xSubtitle || '';
+  const sourceLabel = brief.xSourceLabel || 'Source: Google Antigravity';
+  const dateLabel = brief.dateLabel || getHktDateStr();
+  const points = Array.isArray(brief.xCardPoints) && brief.xCardPoints.length > 0
+    ? brief.xCardPoints.slice(0, 4)
+    : (Array.isArray(brief.coverBullets) ? brief.coverBullets.slice(0, 3).map((b, i) => ({
+        tag: `0${i + 1}`,
+        heading: b,
+        desc: ''
+      })) : []);
+
+  const gridCols = points.length >= 4 ? '1fr 1fr' : points.length === 3 ? '1fr 1fr 1fr' : '1fr 1fr';
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body {
+    width: 1200px;
+    height: 675px;
+    overflow: hidden;
+    background: #060911;
+    color: #F8FAFC;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, "PingFang SC", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  .canvas {
+    position: relative;
+    width: 1200px;
+    height: 675px;
+    padding: 46px 56px 40px 56px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    background:
+      radial-gradient(circle at 90% 12%, rgba(0, 245, 212, 0.2), transparent 45%),
+      radial-gradient(circle at 8% 88%, rgba(56, 189, 248, 0.16), transparent 46%),
+      linear-gradient(155deg, #070B14 0%, #0B1222 55%, #050810 100%);
+  }
+  .grid-bg {
+    position: absolute;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(148, 163, 184, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(148, 163, 184, 0.055) 1px, transparent 1px);
+    background-size: 40px 40px;
+    mask-image: linear-gradient(to bottom, rgba(0,0,0,0.85), rgba(0,0,0,0.15));
+    pointer-events: none;
+  }
+  .top {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 16px;
+    border-radius: 999px;
+    background: rgba(0, 245, 212, 0.12);
+    border: 1px solid rgba(0, 245, 212, 0.42);
+    color: ${escapeHtml(accent)};
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+  }
+  .dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: ${escapeHtml(accent)};
+    box-shadow: 0 0 12px ${escapeHtml(accent)};
+  }
+  .meta {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    color: #94A3B8;
+  }
+  .hero {
+    position: relative;
+    z-index: 2;
+    margin-top: 14px;
+  }
+  h1 {
+    font-size: 46px;
+    line-height: 1.15;
+    font-weight: 800;
+    letter-spacing: -0.025em;
+    color: #FFFFFF;
+    margin-bottom: 12px;
+  }
+  .sub {
+    font-size: 20px;
+    line-height: 1.45;
+    color: #CBD5E1;
+    max-width: 1020px;
+  }
+  .points {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: ${gridCols};
+    gap: 18px;
+    margin-top: 22px;
+  }
+  .point {
+    padding: 20px 22px;
+    border-radius: 16px;
+    background: rgba(15, 23, 42, 0.82);
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.35);
+  }
+  .pt-tag {
+    display: inline-block;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.35);
+    color: #38BDF8;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    margin-bottom: 10px;
+  }
+  .point h3 {
+    font-size: 19px;
+    line-height: 1.3;
+    font-weight: 700;
+    color: #F8FAFC;
+    margin-bottom: 6px;
+  }
+  .point p {
+    font-size: 15px;
+    line-height: 1.48;
+    color: #CBD5E1;
+  }
+  .footer {
+    position: relative;
+    z-index: 2;
+    margin-top: 20px;
+    padding-top: 16px;
+    border-top: 1px solid rgba(148, 163, 184, 0.18);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 14px;
+    color: #94A3B8;
+  }
+  .handle {
+    color: ${escapeHtml(accent)};
+    font-weight: 700;
+  }
+</style>
+</head>
+<body>
+  <div class="canvas">
+    <div class="grid-bg"></div>
+    <div class="top">
+      <div class="badge"><span class="dot"></span>${escapeHtml(badge)}</div>
+      <div class="meta">${escapeHtml(dateLabel)}</div>
+    </div>
+    <div class="hero">
+      <h1>${escapeHtml(headline)}</h1>
+      ${subtitle ? `<p class="sub">${escapeHtml(subtitle)}</p>` : ''}
+    </div>
+    <div class="points">
+      ${points
+        .map(
+          (pt, idx) => `
+          <div class="point">
+            <div class="pt-tag">${escapeHtml(pt.tag || `KEY 0${idx + 1}`)}</div>
+            <h3>${escapeHtml(pt.heading || '')}</h3>
+            ${pt.desc ? `<p>${escapeHtml(pt.desc)}</p>` : ''}
+          </div>`
+        )
+        .join('')}
+    </div>
+    <div class="footer">
+      <span>${escapeHtml(sourceLabel)}</span>
+      <span class="handle">@Antigravity_res</span>
+    </div>
+  </div>
+</body>
+</html>`;
 }
 
 function buildDouyinCoverHtml(brief) {
@@ -457,6 +656,7 @@ function main() {
   const outDir = path.resolve(cli.out || path.join(ROOT_DIR, 'ops', 'social-queue', `${dateStr}-${slug}`));
   fs.mkdirSync(outDir, { recursive: true });
 
+  const xMode = String(cli['x-mode'] || brief.xMode || 'intel-card').toLowerCase();
   const merged = {
     ...brief,
     slug,
@@ -464,8 +664,10 @@ function main() {
     kicker: cli.kicker || brief.kicker,
     coverHeadline: cli.title || brief.coverHeadline || brief.title,
     coverSubtitle: cli.subtitle || brief.coverSubtitle,
+    xMode,
     xShotUrl: cli['x-url'] || brief.xShotUrl || 'https://reset-antigravity.com/',
     skipXShot: Boolean(cli['skip-x-shot'] || brief.skipXShot),
+    skipDouyin: Boolean(cli['skip-douyin'] || brief.skipDouyin),
     xText: cli['x-text'] || brief.xText || '',
     douyinTitle: cli['douyin-title'] || brief.douyinTitle || '',
     douyinCaption: cli['douyin-caption'] || brief.douyinCaption || '',
@@ -502,26 +704,43 @@ function main() {
   };
 
   try {
-    // 1. Live X dashboard screenshot (1200x1110 @2x)
+    // 1. X visual matched to intel mode:
+    //    - intel-card (default): custom 1200x675 @2x editorial intel graphic (x-card.png)
+    //    - source-shot: captures official announcement/changelog URL at 1200x800 @2x (x-shot.png)
+    //    - live-dashboard: captures live reset-antigravity.com dashboard at 1200x1110 @2x (x-shot.png)
     if (!merged.skipXShot) {
-      const xShotPath = path.join(outDir, 'x-shot.png');
-      renderScreenshot(chromeBin, merged.xShotUrl, xShotPath, 1200, 1110, 8000);
-      outputs.files.xShot = xShotPath;
+      if (merged.xMode === 'live-dashboard') {
+        const xShotPath = path.join(outDir, 'x-shot.png');
+        renderScreenshot(chromeBin, merged.xShotUrl, xShotPath, 1200, 1110, 8000);
+        outputs.files.xShot = xShotPath;
+      } else if (merged.xMode === 'source-shot') {
+        const xShotPath = path.join(outDir, 'x-shot.png');
+        renderScreenshot(chromeBin, merged.xShotUrl, xShotPath, 1200, 800, 8000);
+        outputs.files.xShot = xShotPath;
+      } else {
+        const xCardHtmlPath = path.join(tmpDir, 'x-card.html');
+        const xCardPngPath = path.join(outDir, 'x-card.png');
+        fs.writeFileSync(xCardHtmlPath, buildXIntelCardHtml(merged), 'utf8');
+        renderScreenshot(chromeBin, `file://${xCardHtmlPath}`, xCardPngPath, 1200, 675, 2000);
+        outputs.files.xCard = xCardPngPath;
+      }
     }
 
-    // 2. Douyin Slide 1 (540x960 @2x => 1080x1920)
-    const coverHtmlPath = path.join(tmpDir, 'cover.html');
-    const coverPngPath = path.join(outDir, 'douyin-01-cover.png');
-    fs.writeFileSync(coverHtmlPath, buildDouyinCoverHtml(merged), 'utf8');
-    renderScreenshot(chromeBin, `file://${coverHtmlPath}`, coverPngPath, 540, 960, 2000);
-    outputs.files.douyinCover = coverPngPath;
+    if (!merged.skipDouyin) {
+      // 2. Douyin Slide 1 (540x960 @2x => 1080x1920)
+      const coverHtmlPath = path.join(tmpDir, 'cover.html');
+      const coverPngPath = path.join(outDir, 'douyin-01-cover.png');
+      fs.writeFileSync(coverHtmlPath, buildDouyinCoverHtml(merged), 'utf8');
+      renderScreenshot(chromeBin, `file://${coverHtmlPath}`, coverPngPath, 540, 960, 2000);
+      outputs.files.douyinCover = coverPngPath;
 
-    // 3. Douyin Slide 2 (540x960 @2x => 1080x1920)
-    const guideHtmlPath = path.join(tmpDir, 'guide.html');
-    const guidePngPath = path.join(outDir, 'douyin-02-guide.png');
-    fs.writeFileSync(guideHtmlPath, buildDouyinGuideHtml(merged), 'utf8');
-    renderScreenshot(chromeBin, `file://${guideHtmlPath}`, guidePngPath, 540, 960, 2000);
-    outputs.files.douyinGuide = guidePngPath;
+      // 3. Douyin Slide 2 (540x960 @2x => 1080x1920)
+      const guideHtmlPath = path.join(tmpDir, 'guide.html');
+      const guidePngPath = path.join(outDir, 'douyin-02-guide.png');
+      fs.writeFileSync(guideHtmlPath, buildDouyinGuideHtml(merged), 'utf8');
+      renderScreenshot(chromeBin, `file://${guideHtmlPath}`, guidePngPath, 540, 960, 2000);
+      outputs.files.douyinGuide = guidePngPath;
+    }
 
     // 4. Write ready-to-copy copy.md
     const copyPath = path.join(outDir, 'copy.md');

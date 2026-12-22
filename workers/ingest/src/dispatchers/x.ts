@@ -127,6 +127,243 @@ async function refreshOAuth2Token(
   return null;
 }
 
+export interface CustomXPostOptions {
+  text?: string;
+  imageBytes?: Uint8Array;
+  mediaType?: string;
+  mediaTestOnly?: boolean;
+}
+
+export interface CustomXPostResult {
+  ok: boolean;
+  status: number;
+  id?: string;
+  url?: string;
+  mediaId?: string;
+  expiresAfterSecs?: number;
+  code?: string;
+  error?: string;
+  detail?: string;
+}
+
+async function resolveOAuth2Token(env: IngestEnv): Promise<{ accessToken: string; refreshToken: string } | null> {
+  if (!env.X_OAUTH2_ACCESS_TOKEN && !env.X_OAUTH2_REFRESH_TOKEN) {
+    return null;
+  }
+  const accessToken = (await getKvValue(env.DB, 'x_oauth2_access_token')) || env.X_OAUTH2_ACCESS_TOKEN || '';
+  const refreshToken = (await getKvValue(env.DB, 'x_oauth2_refresh_token')) || env.X_OAUTH2_REFRESH_TOKEN || '';
+  return { accessToken, refreshToken };
+}
+
+async function fetchWithOAuth2Retry(
+  env: IngestEnv,
+  buildRequest: (accessToken: string) => Promise<Response>
+): Promise<{ resp: Response | null; error?: string }> {
+  const tokens = await resolveOAuth2Token(env);
+  if (!tokens) {
+    return { resp: null, error: 'X OAuth 2.0 credentials are not configured.' };
+  }
+
+  let { accessToken, refreshToken } = tokens;
+
+  if (!accessToken && refreshToken && env.X_CLIENT_ID) {
+    const refreshed = await refreshOAuth2Token(env, refreshToken);
+    if (refreshed?.access_token) {
+      accessToken = refreshed.access_token;
+    }
+  }
+
+  if (!accessToken) {
+    return { resp: null, error: 'No usable X OAuth 2.0 access token available.' };
+  }
+
+  let resp = await buildRequest(accessToken);
+  if (resp.status === 401 && refreshToken && env.X_CLIENT_ID) {
+    const refreshed = await refreshOAuth2Token(env, refreshToken);
+    if (refreshed?.access_token) {
+      resp = await buildRequest(refreshed.access_token);
+    }
+  }
+
+  return { resp };
+}
+
+/**
+ * Upload an image to X API v2 (POST https://api.x.com/2/media/upload) using OAuth 2.0 User Context.
+ * Requires `media.write` scope on the OAuth 2.0 token.
+ */
+export async function uploadMediaToX(
+  env: IngestEnv,
+  imageBytes: Uint8Array,
+  mediaType = 'image/png'
+): Promise<{
+  ok: boolean;
+  status: number;
+  mediaId?: string;
+  expiresAfterSecs?: number;
+  code?: string;
+  error?: string;
+  detail?: string;
+}> {
+  const endpoint = 'https://api.x.com/2/media/upload';
+  const ext = mediaType === 'image/jpeg' ? 'jpg' : mediaType === 'image/webp' ? 'webp' : 'png';
+
+  try {
+    const { resp, error } = await fetchWithOAuth2Retry(env, async (accessToken) => {
+      const form = new FormData();
+      const copy = new Uint8Array(imageBytes.byteLength);
+      copy.set(imageBytes);
+      form.append('media', new Blob([copy.buffer], { type: mediaType }), `upload.${ext}`);
+      form.append('media_category', 'tweet_image');
+      form.append('media_type', mediaType);
+
+      return fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: form
+      });
+    });
+
+    if (!resp) {
+      return { ok: false, status: 503, code: 'x_unconfigured', error: error || 'X API not configured' };
+    }
+
+    const rawText = await resp.text().catch(() => '');
+    if (!resp.ok) {
+      const missingScope =
+        resp.status === 403 &&
+        /scope|media\.write|not permitted|forbidden|oauth/i.test(rawText);
+      return {
+        ok: false,
+        status: resp.status === 403 ? 403 : 502,
+        code: missingScope ? 'missing_media_write_scope' : 'x_media_upload_failed',
+        error: missingScope
+          ? 'X OAuth 2.0 token lacks media.write scope. Re-authorize with tweet.read tweet.write users.read media.write offline.access.'
+          : `X media upload failed (HTTP ${resp.status}).`,
+        detail: rawText.slice(0, 400)
+      };
+    }
+
+    const parsed = JSON.parse(rawText || '{}') as { data?: { id?: string; expires_after_secs?: number } };
+    const mediaId = parsed?.data?.id;
+    if (!mediaId) {
+      return {
+        ok: false,
+        status: 502,
+        code: 'x_media_missing_id',
+        error: 'X media upload succeeded without returning data.id.',
+        detail: rawText.slice(0, 400)
+      };
+    }
+
+    return {
+      ok: true,
+      status: 200,
+      mediaId,
+      expiresAfterSecs: parsed?.data?.expires_after_secs
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: 502,
+      code: 'x_media_network_error',
+      error: 'Network error uploading media to X.',
+      detail: err?.message || String(err)
+    };
+  }
+}
+
+/**
+ * Post a custom tweet (with optional image attachment) via X API v2 with zero browser interaction.
+ */
+export async function postCustomTweetToX(
+  env: IngestEnv,
+  opts: CustomXPostOptions
+): Promise<CustomXPostResult> {
+  const endpoint = 'https://api.x.com/2/tweets';
+  const text = (opts.text || '').trim();
+
+  if (!opts.mediaTestOnly && !text) {
+    return { ok: false, status: 400, code: 'empty_text', error: 'Tweet text is required.' };
+  }
+
+  let mediaId: string | undefined;
+  let expiresAfterSecs: number | undefined;
+
+  if (opts.imageBytes && opts.imageBytes.byteLength > 0) {
+    const uploadRes = await uploadMediaToX(env, opts.imageBytes, opts.mediaType || 'image/png');
+    if (!uploadRes.ok) {
+      return uploadRes;
+    }
+    mediaId = uploadRes.mediaId;
+    expiresAfterSecs = uploadRes.expiresAfterSecs;
+
+    if (opts.mediaTestOnly) {
+      return {
+        ok: true,
+        status: 200,
+        mediaId,
+        expiresAfterSecs
+      };
+    }
+  } else if (opts.mediaTestOnly) {
+    return { ok: false, status: 400, code: 'missing_media', error: 'Image is required for mediaTestOnly.' };
+  }
+
+  const payload: Record<string, unknown> = { text };
+  if (mediaId) {
+    payload.media = { media_ids: [mediaId] };
+  }
+
+  try {
+    const { resp, error } = await fetchWithOAuth2Retry(env, async (accessToken) =>
+      fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${accessToken}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(payload)
+      })
+    );
+
+    if (!resp) {
+      return { ok: false, status: 503, code: 'x_unconfigured', error: error || 'X API not configured' };
+    }
+
+    const rawText = await resp.text().catch(() => '');
+    if (!resp.ok) {
+      return {
+        ok: false,
+        status: resp.status === 403 ? 403 : 502,
+        code: 'x_tweet_failed',
+        error: `X API rejected tweet (HTTP ${resp.status}).`,
+        detail: rawText.slice(0, 400)
+      };
+    }
+
+    const parsed = JSON.parse(rawText || '{}') as { data?: { id?: string } };
+    const id = parsed?.data?.id;
+    return {
+      ok: true,
+      status: 200,
+      id,
+      url: id ? `https://x.com/Antigravity_res/status/${id}` : undefined,
+      mediaId
+    };
+  } catch (err: any) {
+    return {
+      ok: false,
+      status: 502,
+      code: 'x_tweet_network_error',
+      error: 'Network error posting tweet to X.',
+      detail: err?.message || String(err)
+    };
+  }
+}
+
 /**
  * Post tweet via X API v2 Free (POST https://api.x.com/2/tweets)
  * Supports OAuth 2.0 Bearer (with D1 refresh token rotation) and OAuth 1.0a.

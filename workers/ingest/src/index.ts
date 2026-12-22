@@ -10,6 +10,7 @@ import { generateResetSummary } from './summarizer.ts';
 import { evaluateAndTriggerAlerts } from './alerts.ts';
 import { getIngestHealthStatus } from './health.ts';
 import { dispatchPublishedReset, dispatchPendingAlert } from './dispatchers/index.ts';
+import { postCustomTweetToX } from './dispatchers/x.ts';
 
 export interface IngestCycleResult {
   processed: number;
@@ -280,6 +281,97 @@ export default {
       return new Response(JSON.stringify({ success: true, result: cycleResult }), {
         headers: { 'Content-Type': 'application/json' }
       });
+    }
+
+    // Autonomous zero-browser X publisher (supports multipart/form-data or JSON + base64 image)
+    if (request.method === 'POST' && url.pathname === '/post-x') {
+      const authHeader = request.headers.get('Authorization') || '';
+      const token = authHeader.replace(/^Bearer\s+/i, '').trim();
+
+      if (!env.ADMIN_TOKEN || token !== env.ADMIN_TOKEN) {
+        return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+          status: 401,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+      const contentType = (request.headers.get('Content-Type') || '').toLowerCase();
+
+      let text = '';
+      let imageBytes: Uint8Array | undefined;
+      let mediaType = 'image/png';
+      let mediaTestOnly = false;
+
+      try {
+        if (contentType.includes('multipart/form-data')) {
+          const form = await request.formData();
+          text = String(form.get('text') || '').trim();
+          mediaTestOnly = String(form.get('mediaTestOnly') || '') === 'true';
+          const mediaEntry = form.get('media') as unknown as (string | { arrayBuffer: () => Promise<ArrayBuffer>; type?: string } | null);
+          if (mediaEntry && typeof mediaEntry !== 'string' && typeof mediaEntry.arrayBuffer === 'function') {
+            const buf = await mediaEntry.arrayBuffer();
+            if (buf.byteLength > MAX_IMAGE_BYTES) {
+              return new Response(JSON.stringify({ error: 'Image exceeds 5MB limit' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' }
+              });
+            }
+            if (buf.byteLength > 0) {
+              imageBytes = new Uint8Array(buf);
+              mediaType = mediaEntry.type || String(form.get('mediaType') || 'image/png');
+            }
+          }
+        } else {
+          const body = (await request.json()) as {
+            text?: string;
+            imageBase64?: string;
+            mediaType?: string;
+            mediaTestOnly?: boolean;
+          };
+          text = String(body?.text || '').trim();
+          mediaTestOnly = Boolean(body?.mediaTestOnly);
+          if (body?.mediaType) mediaType = String(body.mediaType);
+          if (body?.imageBase64) {
+            const cleaned = body.imageBase64.replace(/^data:[^;]+;base64,/, '').trim();
+            const binStr = atob(cleaned);
+            if (binStr.length > MAX_IMAGE_BYTES) {
+              return new Response(JSON.stringify({ error: 'Image exceeds 5MB limit' }), {
+                status: 400,
+                headers: { 'Content-Type': 'application/json' }
+              });
+            }
+            const bytes = new Uint8Array(binStr.length);
+            for (let i = 0; i < binStr.length; i++) {
+              bytes[i] = binStr.charCodeAt(i);
+            }
+            imageBytes = bytes;
+          }
+        }
+      } catch {
+        return new Response(JSON.stringify({ error: 'Invalid request payload' }), {
+          status: 400,
+          headers: { 'Content-Type': 'application/json' }
+        });
+      }
+
+      const res = await postCustomTweetToX(env, { text, imageBytes, mediaType, mediaTestOnly });
+      return new Response(
+        JSON.stringify({
+          success: res.ok,
+          id: res.id,
+          url: res.url,
+          mediaId: res.mediaId,
+          expiresAfterSecs: res.expiresAfterSecs,
+          code: res.code,
+          error: res.error,
+          detail: res.detail
+        }),
+        {
+          status: res.status,
+          headers: { 'Content-Type': 'application/json' }
+        }
+      );
     }
 
     return new Response(JSON.stringify({ error: 'Not Found' }), {

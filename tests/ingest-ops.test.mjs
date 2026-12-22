@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { generateResetSummary, getFallbackSummary } from '../workers/ingest/src/summarizer.ts';
 import { evaluateAndTriggerAlerts, isAlertInCooldown } from '../workers/ingest/src/alerts.ts';
 import { fetchSocialDataTweets, fetchConfiguredRssFeeds } from '../workers/ingest/src/sources.ts';
+import ingestWorker from '../workers/ingest/src/index.ts';
 
 test('Summarizer - Smooth fallback when AI is unavailable or unconfigured', async () => {
   const env = { DB: {} };
@@ -171,4 +172,134 @@ test('Alerts - Normal cycle with healthy sources triggers no alert', async () =>
 
   const evalResult = await evaluateAndTriggerAlerts(env, sourcesStatus, []);
   assert.equal(evalResult.shouldAlert, false);
+});
+
+test('Ingest /post-x - enforces Bearer auth, uploads media via X API v2 with OAuth2 refresh retry, and surfaces missing media.write scope', async () => {
+  const prevFetch = globalThis.fetch;
+  const calls = [];
+  let mediaFailWith403 = false;
+  let firstUploadReturns401 = true;
+
+  globalThis.fetch = async (input, init) => {
+    const u = typeof input === 'string' ? input : input.url;
+    calls.push({ url: u, method: init?.method || 'GET', auth: init?.headers?.Authorization || init?.headers?.authorization });
+
+    if (u === 'https://api.x.com/2/oauth2/token') {
+      return new Response(
+        JSON.stringify({ access_token: 'fresh_access_tok', refresh_token: 'fresh_refresh_tok' }),
+        { status: 200 }
+      );
+    }
+    if (u === 'https://api.x.com/2/media/upload') {
+      if (mediaFailWith403) {
+        return new Response(JSON.stringify({ title: 'Forbidden', detail: 'Missing media.write scope' }), { status: 403 });
+      }
+      if (firstUploadReturns401) {
+        firstUploadReturns401 = false;
+        return new Response('Unauthorized', { status: 401 });
+      }
+      return new Response(JSON.stringify({ data: { id: '9988776655', expires_after_secs: 86400 } }), { status: 200 });
+    }
+    if (u === 'https://api.x.com/2/tweets') {
+      const payload = JSON.parse(String(init?.body || '{}'));
+      assert.deepEqual(payload.media, { media_ids: ['9988776655'] });
+      return new Response(JSON.stringify({ data: { id: '2135999999999999999' } }), { status: 201 });
+    }
+    return prevFetch(input, init);
+  };
+
+  try {
+    const kv = new Map([
+      ['x_oauth2_access_token', 'stale_access_tok'],
+      ['x_oauth2_refresh_token', 'old_refresh_tok']
+    ]);
+    const mockDb = {
+      prepare(sql) {
+        let bound = [];
+        return {
+          bind(...args) {
+            bound = args;
+            return this;
+          },
+          async first() {
+            if (sql.includes('FROM system_kv')) {
+              const v = kv.get(bound[0]);
+              return v ? { value: v } : null;
+            }
+            return null;
+          },
+          async run() {
+            if (sql.includes('INSERT INTO system_kv')) {
+              kv.set(bound[0], bound[1]);
+            }
+            return { success: true };
+          }
+        };
+      }
+    };
+
+    const env = {
+      DB: mockDb,
+      ADMIN_TOKEN: 'adm-secret',
+      X_CLIENT_ID: 'cid_123',
+      X_CLIENT_SECRET: 'csec_456',
+      X_OAUTH2_ACCESS_TOKEN: 'stale_access_tok',
+      X_OAUTH2_REFRESH_TOKEN: 'old_refresh_tok'
+    };
+    const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+    // 1. Unauthorized rejected
+    const unauth = await ingestWorker.fetch(
+      new Request('https://antigravity-resets-ingest.zixiagdai.workers.dev/post-x', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text: 'hello' })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(unauth.status, 401);
+
+    // 2. Authorized multipart upload triggers 401 -> refresh -> media upload -> tweet with media_ids
+    const form = new FormData();
+    form.append('text', 'Intel update with custom card');
+    form.append('media', new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), 'x-card.png');
+
+    const okRes = await ingestWorker.fetch(
+      new Request('https://antigravity-resets-ingest.zixiagdai.workers.dev/post-x', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer adm-secret' },
+        body: form
+      }),
+      env,
+      ctx
+    );
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.success, true);
+    assert.equal(okBody.mediaId, '9988776655');
+    assert.equal(okBody.url, 'https://x.com/Antigravity_res/status/2135999999999999999');
+    assert.equal(kv.get('x_oauth2_access_token'), 'fresh_access_tok');
+    assert.equal(kv.get('x_oauth2_refresh_token'), 'fresh_refresh_tok');
+
+    // 3. Missing media.write scope returns honest 403 + code
+    mediaFailWith403 = true;
+    const form2 = new FormData();
+    form2.append('text', 'Should fail honestly');
+    form2.append('media', new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }), 'x-card.png');
+    const forbiddenRes = await ingestWorker.fetch(
+      new Request('https://antigravity-resets-ingest.zixiagdai.workers.dev/post-x', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer adm-secret' },
+        body: form2
+      }),
+      env,
+      ctx
+    );
+    assert.equal(forbiddenRes.status, 403);
+    const forbiddenBody = await forbiddenRes.json();
+    assert.equal(forbiddenBody.code, 'missing_media_write_scope');
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
 });

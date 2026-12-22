@@ -26,3 +26,8 @@ SEO_AND_GROWTH_PLAN.md
 GROWTH_AND_ANALYTICS_PLAN.md
 OPERATIONS_MANUAL.md
 qa-reports/
+
+# Autonomous Ops Runtime Artifacts (keep scripts & example schema tracked)
+ops/news-ledger.json
+ops/social-queue/
+ops/reports/

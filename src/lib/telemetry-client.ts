@@ -35,10 +35,21 @@ export interface ResetItem {
   created_at?: string;
 }
 
+export interface WatchBannerOverride {
+  id: string;
+  tag: Record<ClientLocale, string>;
+  body: Record<ClientLocale, string>;
+  ctaLabel: Record<ClientLocale, string>;
+  ctaHref: string;
+  expiresAt: string | null;
+  updatedAt?: string;
+}
+
 export interface TelemetryResponse {
   items: ResetItem[];
   latest?: ResetItem | null;
   planned?: ResetItem | null;
+  watchBanner?: WatchBannerOverride | null;
   stats?: {
     totalCount: number;
     averageIntervalSeconds: number;

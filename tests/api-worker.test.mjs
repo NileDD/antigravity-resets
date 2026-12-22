@@ -542,3 +542,247 @@ test('Admin Resend - enforces Bearer auth, single-resend limit (409), pending-on
     globalThis.fetch = prevFetch;
   }
 });
+
+test('Admin Watch Banner - enforces Bearer auth, validates inputs, updates system_kv + purges cache, filters expired, and clears', async () => {
+  const prevCaches = globalThis.caches;
+  const fakeCache = createFakeCache();
+  globalThis.caches = { default: fakeCache };
+
+  try {
+    const kv = new Map();
+    const db = {
+      prepare(sql) {
+        let bound = [];
+        return {
+          bind(...args) {
+            bound = args;
+            return this;
+          },
+          async first() {
+            if (sql.includes('FROM tap_rate_limits')) return { hits: 0 };
+            if (sql.includes('FROM system_kv WHERE key = ?')) {
+              const val = kv.get(bound[0]);
+              return val ? { value: val, updated_at: '2026-12-22 10:00:00' } : null;
+            }
+            return null;
+          },
+          async all() {
+            if (sql.includes('ORDER BY reset_at DESC')) return { results: [] };
+            if (sql.includes('ORDER BY reset_at ASC')) return { results: [] };
+            return { results: [] };
+          },
+          async run() {
+            if (sql.includes('INSERT INTO system_kv')) {
+              kv.set(bound[0], bound[1]);
+              return { meta: { changes: 1 } };
+            }
+            if (sql.includes('DELETE FROM system_kv WHERE key = ?')) {
+              kv.delete(bound[0]);
+              return { meta: { changes: 1 } };
+            }
+            return { meta: { changes: 0 } };
+          }
+        };
+      }
+    };
+
+    const env = { DB: db, ADMIN_TOKEN: 'secret-adm', IP_HASH_SALT: 'salt' };
+    const ctx = { waitUntil() {}, passThroughOnException() {} };
+
+    // 1. Unauthorized rejected
+    const unauth = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: 'test-1', body: { en: 'Hello' } })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(unauth.status, 401);
+
+    // 2. Rejects unsafe javascript: href
+    const badHref = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ id: 'bad-href', body: { en: 'Hello' }, ctaHref: 'javascript:alert(1)' })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(badHref.status, 400);
+
+    // Warm edge cache first (watchBanner should be null initially)
+    const beforeRes = await worker.fetch(new Request('https://reset-antigravity.com/api/resets?limit=50'), env, ctx);
+    const beforeBody = await beforeRes.json();
+    assert.equal(beforeBody.watchBanner, null);
+    assert.ok(fakeCache.store.size > 0, 'edge cache should be populated');
+
+    // 3. Valid PUT stores 5-locale watchBanner and purges edge cache
+    const futureIso = new Date(Date.now() + 7 * 24 * 3600 * 1000).toISOString();
+    const putRes = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({
+          id: 'mobile-app-2026-12-22',
+          tag: { en: 'OFFICIAL LAUNCH', zh: '官方重磅发布', 'zh-Hant': '官方重磅發布', ja: '公式リリース', ko: '공식 출시' },
+          body: {
+            en: 'Antigravity Mobile App is now live on Android & iOS.',
+            zh: 'Antigravity 手机 App 正式登陆 Android & iOS！',
+            'zh-Hant': 'Antigravity 手機 App 正式登陸 Android & iOS！',
+            ja: 'Antigravity モバイルアプリが Android・iOS で公式リリース！',
+            ko: 'Antigravity 모바일 앱이 Android 및 iOS에 공식 출시되었습니다!'
+          },
+          ctaLabel: { en: 'Announcement →', zh: '查看官宣 →', 'zh-Hant': '查看官宣 →', ja: '公式発表 →', ko: '공식 발표 →' },
+          ctaHref: 'https://x.com/_mohansolo/status/2135072489416048738',
+          expiresAt: futureIso
+        })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(putRes.status, 200);
+    const putBody = await putRes.json();
+    assert.equal(putBody.success, true);
+    assert.equal(putBody.watchBanner.id, 'mobile-app-2026-12-22');
+    assert.equal(putBody.watchBanner.body.zh, 'Antigravity 手机 App 正式登陆 Android & iOS！');
+
+    // Public /api/resets immediately sees the new watchBanner (cache was purged)
+    const afterRes = await worker.fetch(new Request('https://reset-antigravity.com/api/resets?limit=50'), env, ctx);
+    const afterBody = await afterRes.json();
+    assert.equal(afterBody.watchBanner.id, 'mobile-app-2026-12-22');
+    assert.equal(afterBody.watchBanner.ctaHref, 'https://x.com/_mohansolo/status/2135072489416048738');
+
+    // 4. Expired banner is automatically filtered out from /api/resets
+    const expiredIso = new Date(Date.now() - 60 * 1000).toISOString();
+    const expPut = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({
+          id: 'expired-banner',
+          body: { en: 'Old news' },
+          expiresAt: expiredIso
+        })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(expPut.status, 200);
+    const expPutBody = await expPut.json();
+    assert.equal(expPutBody.watchBanner, null);
+
+    const expRes = await worker.fetch(new Request('https://reset-antigravity.com/api/resets?limit=50'), env, ctx);
+    const expBody = await expRes.json();
+    assert.equal(expBody.watchBanner, null);
+
+    // 5. { clear: true } removes KV entry and purges cache
+    const clearRes = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ clear: true })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(clearRes.status, 200);
+    const clearBody = await clearRes.json();
+    assert.equal(clearBody.cleared, true);
+    assert.equal(kv.has('watch_banner_override'), false);
+  } finally {
+    globalThis.caches = prevCaches;
+  }
+});
+
+test('Admin Ops Notify - enforces Bearer auth, honest 503/502 errors, default recipient, and HTML escaping', async () => {
+  const prevFetch = globalThis.fetch;
+  let lastMailPayload = null;
+  let nextStatus = 200;
+
+  globalThis.fetch = async (input, init) => {
+    const u = typeof input === 'string' ? input : input.url;
+    if (u === 'https://api.resend.com/emails') {
+      lastMailPayload = JSON.parse(String(init?.body || '{}'));
+      if (nextStatus >= 400) {
+        return new Response('rate limited', { status: nextStatus });
+      }
+      return new Response(JSON.stringify({ id: 're_ops_123' }), { status: 200 });
+    }
+    return prevFetch(input, init);
+  };
+
+  try {
+    const ctx = { waitUntil() {}, passThroughOnException() {} };
+    const baseEnv = { DB: createFakeDb([]), ADMIN_TOKEN: 'secret-adm', IP_HASH_SALT: 'salt' };
+
+    // 1. Unauthorized rejected
+    const unauth = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/ops-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ subject: 'Test' })
+      }),
+      baseEnv,
+      ctx
+    );
+    assert.equal(unauth.status, 401);
+
+    // 2. Missing RESEND_API_KEY returns honest 503
+    const noKey = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/ops-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ subject: 'Ops Drill' })
+      }),
+      baseEnv,
+      ctx
+    );
+    assert.equal(noKey.status, 503);
+
+    // 3. Valid dispatch sends to default zixiagdai@gmail.com and escapes HTML
+    const okRes = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/ops-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({
+          subject: '[AGY Ops] <script>alert(1)</script> Mobile App Launch',
+          category: 'breaking',
+          summary: 'Banner updated & X post published.',
+          siteUrl: 'https://reset-antigravity.com',
+          xUrl: 'https://x.com/Antigravity_res/status/123',
+          douyinPath: 'ops/social-queue/2026-12-22-mobile-app/',
+          highlights: ['Banner hot-updated in 5 locales', '2x Douyin cards generated']
+        })
+      }),
+      { ...baseEnv, RESEND_API_KEY: 're_test_key' },
+      ctx
+    );
+    assert.equal(okRes.status, 200);
+    const okBody = await okRes.json();
+    assert.equal(okBody.success, true);
+    assert.equal(okBody.id, 're_ops_123');
+    assert.equal(okBody.to, 'zixiagdai@gmail.com');
+    assert.deepEqual(lastMailPayload.to, ['zixiagdai@gmail.com']);
+    assert.ok(!lastMailPayload.html.includes('<script>'), 'HTML payload must escape script tags');
+    assert.ok(lastMailPayload.html.includes('ops/social-queue/2026-12-22-mobile-app/'));
+    assert.ok(lastMailPayload.html.includes('https://x.com/Antigravity_res/status/123'));
+
+    // 4. Upstream Resend error returns honest 502
+    nextStatus = 429;
+    const errRes = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/ops-notify', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({ subject: 'Rate limit test' })
+      }),
+      { ...baseEnv, RESEND_API_KEY: 're_test_key' },
+      ctx
+    );
+    assert.equal(errRes.status, 502);
+  } finally {
+    globalThis.fetch = prevFetch;
+  }
+});

@@ -1,6 +1,60 @@
-import { jsonResponse, sha256Hex, type Env, type ResetItem } from './types.ts';
-import { purgeResetsEdgeCache } from './resets.ts';
+import { jsonResponse, sha256Hex, type Env, type ResetItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
+import { isSafeWatchBannerHref, parseActiveWatchBanner, purgeResetsEdgeCache, WATCH_BANNER_KV_KEY } from './resets.ts';
 import { dispatchVerificationEmail } from './subscribe.ts';
+
+const WATCH_BANNER_LOCALES: WatchBannerLocale[] = ['en', 'zh', 'zh-Hant', 'ja', 'ko'];
+const DEFAULT_OPS_NOTIFY_EMAIL = 'zixiagdai@gmail.com';
+const SIMPLE_EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+
+function escapeHtml(input: string): string {
+  return input
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function normalizeLocalizedField(
+  input: unknown,
+  localesInput: unknown,
+  nestedKey: 'tag' | 'body' | 'ctaLabel',
+  maxLen: number
+): Record<WatchBannerLocale, string> | null {
+  const map: Partial<Record<WatchBannerLocale, string>> = {};
+
+  if (typeof input === 'string' && input.trim()) {
+    map.en = input.trim().slice(0, maxLen);
+  } else if (input && typeof input === 'object') {
+    const obj = input as Record<string, unknown>;
+    for (const loc of WATCH_BANNER_LOCALES) {
+      const val = obj[loc] ?? (loc === 'zh-Hant' ? obj['zh-hant'] : undefined);
+      if (typeof val === 'string' && val.trim()) {
+        map[loc] = val.trim().slice(0, maxLen);
+      }
+    }
+  }
+
+  if (localesInput && typeof localesInput === 'object') {
+    const locObj = localesInput as Record<string, Record<string, unknown> | undefined>;
+    for (const loc of WATCH_BANNER_LOCALES) {
+      const entry = locObj[loc] ?? (loc === 'zh-Hant' ? locObj['zh-hant'] : undefined);
+      const val = entry?.[nestedKey];
+      if (!map[loc] && typeof val === 'string' && val.trim()) {
+        map[loc] = val.trim().slice(0, maxLen);
+      }
+    }
+  }
+
+  const fallback = map.en || map.zh || Object.values(map).find((v) => Boolean(v));
+  if (!fallback) return null;
+
+  const normalized = {} as Record<WatchBannerLocale, string>;
+  for (const loc of WATCH_BANNER_LOCALES) {
+    normalized[loc] = (map[loc] || fallback).slice(0, maxLen);
+  }
+  return normalized;
+}
 
 export function checkAdminAuth(request: Request, env: Env): boolean {
   if (!env.ADMIN_TOKEN) return false;
@@ -621,4 +675,272 @@ export async function handleAdminDeleteGrowth(request: Request, env: Env, idStr:
 
   await env.DB.prepare('DELETE FROM growth_items WHERE id = ?').bind(id).run();
   return jsonResponse({ success: true });
+}
+
+export async function handleAdminGetWatchBanner(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  const row = await env.DB.prepare('SELECT value, updated_at FROM system_kv WHERE key = ? LIMIT 1')
+    .bind(WATCH_BANNER_KV_KEY)
+    .first<{ value: string; updated_at: string }>();
+
+  const active = parseActiveWatchBanner(row?.value);
+  let stored: unknown = null;
+  if (row?.value) {
+    try {
+      stored = JSON.parse(row.value);
+    } catch {
+      stored = null;
+    }
+  }
+
+  return jsonResponse({
+    watchBanner: active,
+    stored,
+    updatedAt: row?.updated_at || null
+  });
+}
+
+export async function handleAdminPutWatchBanner(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const origin = new URL(request.url).origin;
+
+  if (body?.clear === true) {
+    await env.DB.prepare('DELETE FROM system_kv WHERE key = ?')
+      .bind(WATCH_BANNER_KV_KEY)
+      .run();
+    await purgeResetsEdgeCache(origin);
+    return jsonResponse({ success: true, cleared: true, watchBanner: null });
+  }
+
+  const id = typeof body?.id === 'string' ? body.id.trim() : '';
+  if (!/^[a-zA-Z0-9._-]{2,64}$/.test(id)) {
+    return jsonResponse({ error: 'Valid banner id (2-64 chars, alphanumeric/._-) is required' }, 400);
+  }
+
+  const localizedBody = normalizeLocalizedField(body?.body, body?.locales, 'body', 280);
+  if (!localizedBody) {
+    return jsonResponse({ error: 'At least one non-empty body translation is required' }, 400);
+  }
+
+  const localizedTag = normalizeLocalizedField(body?.tag, body?.locales, 'tag', 48) || {
+    en: 'BREAKING',
+    zh: '官方动态',
+    'zh-Hant': '官方動態',
+    ja: '公式速報',
+    ko: '공식 속보'
+  };
+
+  const localizedCta = normalizeLocalizedField(body?.ctaLabel, body?.locales, 'ctaLabel', 64) || {
+    en: 'Read details →',
+    zh: '查看详情 →',
+    'zh-Hant': '查看詳情 →',
+    ja: '詳細を見る →',
+    ko: '자세히 보기 →'
+  };
+
+  const ctaHref = typeof body?.ctaHref === 'string' && body.ctaHref.trim()
+    ? body.ctaHref.trim()
+    : '#helium-guide';
+  if (!isSafeWatchBannerHref(ctaHref)) {
+    return jsonResponse({ error: 'ctaHref must be a relative path/hash or http(s) URL' }, 400);
+  }
+
+  let expiresAt: string | null = null;
+  if (body?.expiresAt !== undefined && body?.expiresAt !== null && body?.expiresAt !== '') {
+    const parsedExp = Date.parse(String(body.expiresAt));
+    if (!Number.isFinite(parsedExp)) {
+      return jsonResponse({ error: 'Invalid expiresAt ISO timestamp' }, 400);
+    }
+    expiresAt = new Date(parsedExp).toISOString();
+  }
+
+  const record: WatchBannerOverride = {
+    id,
+    tag: localizedTag,
+    body: localizedBody,
+    ctaLabel: localizedCta,
+    ctaHref,
+    expiresAt,
+    updatedAt: new Date().toISOString()
+  };
+
+  await env.DB.prepare(
+    `INSERT INTO system_kv (key, value, updated_at)
+     VALUES (?, ?, datetime('now'))
+     ON CONFLICT(key) DO UPDATE SET
+       value = excluded.value,
+       updated_at = datetime('now')`
+  )
+    .bind(WATCH_BANNER_KV_KEY, JSON.stringify(record))
+    .run();
+
+  await purgeResetsEdgeCache(origin);
+
+  return jsonResponse({
+    success: true,
+    watchBanner: parseActiveWatchBanner(JSON.stringify(record)),
+    stored: record
+  });
+}
+
+export async function handleAdminOpsNotify(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const subject = typeof body?.subject === 'string' ? body.subject.trim().slice(0, 180) : '';
+  if (!subject) {
+    return jsonResponse({ error: 'Subject is required' }, 400);
+  }
+
+  const targetEmail = (
+    (typeof body?.to === 'string' && body.to.trim()) ||
+    (env.OPS_NOTIFY_EMAIL || '').trim() ||
+    DEFAULT_OPS_NOTIFY_EMAIL
+  ).toLowerCase();
+
+  if (!SIMPLE_EMAIL_REGEX.test(targetEmail)) {
+    return jsonResponse({ error: 'Invalid recipient email address' }, 400);
+  }
+
+  if (!env.RESEND_API_KEY) {
+    return jsonResponse({ ok: false, error: 'Email dispatch service (RESEND_API_KEY) is not configured.' }, 503);
+  }
+
+  const category = typeof body?.category === 'string' && body.category.trim()
+    ? body.category.trim().toUpperCase().slice(0, 24)
+    : 'OPS REPORT';
+  const summary = typeof body?.summary === 'string' ? body.summary.trim().slice(0, 4000) : '';
+  const douyinPath = typeof body?.douyinPath === 'string' ? body.douyinPath.trim().slice(0, 300) : '';
+  const highlights: string[] = Array.isArray(body?.highlights)
+    ? body.highlights
+        .filter((item: unknown): item is string => typeof item === 'string' && item.trim().length > 0)
+        .slice(0, 20)
+        .map((item: string) => item.trim().slice(0, 300))
+    : [];
+
+  const links: Array<{ label: string; url: string }> = [];
+  const pushLink = (label: string, rawUrl: unknown) => {
+    if (typeof rawUrl !== 'string') return;
+    const trimmed = rawUrl.trim();
+    if (!/^https?:\/\//i.test(trimmed)) return;
+    links.push({ label: label.slice(0, 60), url: trimmed.slice(0, 500) });
+  };
+
+  pushLink('Live Website / 线上官网', body?.siteUrl);
+  pushLink('X Post / 推文链接', body?.xUrl);
+  pushLink('GitHub PR / 部署状态', body?.prUrl);
+
+  if (Array.isArray(body?.links)) {
+    for (const item of body.links.slice(0, 10)) {
+      if (item && typeof item === 'object') {
+        pushLink(String(item.label || 'Link'), item.url);
+      }
+    }
+  }
+
+  const nowHkt = new Date(Date.now() + 8 * 3600 * 1000).toISOString().replace('T', ' ').slice(0, 19) + ' HKT';
+
+  const summaryHtml = summary
+    ? `<div style="margin: 16px 0; padding: 14px 16px; background: #111827; border: 1px solid #1f2937; border-radius: 8px; white-space: pre-wrap; line-height: 1.65; color: #e5e7eb; font-size: 14px;">${escapeHtml(summary)}</div>`
+    : '';
+
+  const highlightsHtml = highlights.length > 0
+    ? `<div style="margin: 16px 0;"><div style="font-size: 12px; font-weight: 600; color: #22d3ee; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px;">Key Highlights / 核心进展</div><ul style="margin: 0; padding-left: 18px; color: #d1d5db; font-size: 14px; line-height: 1.7;">${highlights
+        .map((h) => `<li>${escapeHtml(h)}</li>`)
+        .join('')}</ul></div>`
+    : '';
+
+  const linksHtml = links.length > 0
+    ? `<div style="margin: 18px 0;"><div style="font-size: 12px; font-weight: 600; color: #22d3ee; letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px;">Quick Links / 直达链接</div>${links
+        .map(
+          (l) =>
+            `<div style="margin: 6px 0; font-size: 14px;"><span style="color: #9ca3af;">${escapeHtml(l.label)}: </span><a href="${escapeHtml(l.url)}" style="color: #38bdf8; text-decoration: none; word-break: break-all;">${escapeHtml(l.url)}</a></div>`
+        )
+        .join('')}</div>`
+    : '';
+
+  const douyinHtml = douyinPath
+    ? `<div style="margin: 16px 0; padding: 12px 14px; background: #0f172a; border-left: 3px solid #06b6d4; border-radius: 4px; font-size: 13px; color: #cbd5e1;"><strong style="color: #f8fafc;">抖音 & 粉丝群物料目录：</strong><code style="font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #67e8f9;">${escapeHtml(douyinPath)}</code></div>`
+    : '';
+
+  const html = `
+    <div style="background-color: #09090b; color: #fafafa; padding: 28px 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 640px; margin: 0 auto;">
+      <div style="display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(6, 182, 212, 0.14); border: 1px solid rgba(6, 182, 212, 0.35); color: #22d3ee; font-size: 11px; font-weight: 700; letter-spacing: 0.08em;">${escapeHtml(category)}</div>
+      <h2 style="margin: 14px 0 6px; font-size: 20px; line-height: 1.35; color: #f8fafc;">${escapeHtml(subject)}</h2>
+      <div style="font-size: 12px; color: #71717a; margin-bottom: 16px;">Antigravity Resets Autonomous Ops · ${escapeHtml(nowHkt)}</div>
+      ${summaryHtml}
+      ${highlightsHtml}
+      ${linksHtml}
+      ${douyinHtml}
+      <hr style="border: none; border-top: 1px solid #27272a; margin: 22px 0 14px;" />
+      <div style="font-size: 12px; color: #71717a;">Automated report dispatched via <code>POST /api/admin/ops-notify</code> · <a href="https://reset-antigravity.com/admin/" style="color: #94a3b8;">Open Admin Console</a></div>
+    </div>
+  `;
+
+  try {
+    const resendResp = await fetch('https://api.resend.com/emails', {
+      method: 'POST',
+      headers: {
+        Authorization: `Bearer ${env.RESEND_API_KEY}`,
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify({
+        from: 'Antigravity Ops <alerts@reset-antigravity.com>',
+        to: [targetEmail],
+        subject,
+        html
+      })
+    });
+
+    if (!resendResp.ok) {
+      const errBody = await resendResp.text().catch(() => '');
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'Upstream Resend API rejected ops notification email.',
+          upstreamStatus: resendResp.status,
+          detail: errBody.slice(0, 300)
+        },
+        502
+      );
+    }
+
+    const resendData = (await resendResp.json().catch(() => ({}))) as { id?: string };
+    return jsonResponse({
+      success: true,
+      id: resendData?.id || null,
+      to: targetEmail,
+      subject
+    });
+  } catch (err: any) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'Network error dispatching ops notification email.',
+        detail: err?.message || String(err)
+      },
+      502
+    );
+  }
 }

@@ -1,4 +1,70 @@
-import { jsonResponse, rawJsonResponse, resolveIpHashSalt, sha256Hex, type Env, type ResetItem } from './types.ts';
+import { jsonResponse, rawJsonResponse, resolveIpHashSalt, sha256Hex, type Env, type ResetItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
+
+export const WATCH_BANNER_KV_KEY = 'watch_banner_override';
+const WATCH_BANNER_LOCALES: WatchBannerLocale[] = ['en', 'zh', 'zh-Hant', 'ja', 'ko'];
+
+export function isSafeWatchBannerHref(href: string): boolean {
+  const trimmed = href.trim();
+  if (!trimmed) return false;
+  if (trimmed.startsWith('#') || (trimmed.startsWith('/') && !trimmed.startsWith('//'))) {
+    return true;
+  }
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
+export function parseActiveWatchBanner(raw: string | null | undefined, nowMs = Date.now()): WatchBannerOverride | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<WatchBannerOverride>;
+    if (!parsed || typeof parsed !== 'object') return null;
+    if (typeof parsed.id !== 'string' || !/^[a-zA-Z0-9._-]{2,64}$/.test(parsed.id)) return null;
+    if (!parsed.body || typeof parsed.body !== 'object') return null;
+
+    if (parsed.expiresAt) {
+      const expMs = Date.parse(parsed.expiresAt);
+      if (!Number.isFinite(expMs) || expMs <= nowMs) {
+        return null;
+      }
+    }
+
+    const fallbackBody = String(parsed.body.en || parsed.body.zh || '').trim();
+    if (!fallbackBody) return null;
+
+    const ctaHref = typeof parsed.ctaHref === 'string' && isSafeWatchBannerHref(parsed.ctaHref)
+      ? parsed.ctaHref.trim()
+      : '#helium-guide';
+
+    const tag = {} as Record<WatchBannerLocale, string>;
+    const body = {} as Record<WatchBannerLocale, string>;
+    const ctaLabel = {} as Record<WatchBannerLocale, string>;
+
+    const fallbackTag = String(parsed.tag?.en || parsed.tag?.zh || 'BREAKING').trim();
+    const fallbackCta = String(parsed.ctaLabel?.en || parsed.ctaLabel?.zh || 'Learn more →').trim();
+
+    for (const loc of WATCH_BANNER_LOCALES) {
+      tag[loc] = String(parsed.tag?.[loc] || fallbackTag).trim().slice(0, 48);
+      body[loc] = String(parsed.body?.[loc] || fallbackBody).trim().slice(0, 280);
+      ctaLabel[loc] = String(parsed.ctaLabel?.[loc] || fallbackCta).trim().slice(0, 64);
+    }
+
+    return {
+      id: parsed.id,
+      tag,
+      body,
+      ctaLabel,
+      ctaHref,
+      expiresAt: parsed.expiresAt ? new Date(Date.parse(parsed.expiresAt)).toISOString() : null,
+      updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(nowMs).toISOString()
+    };
+  } catch {
+    return null;
+  }
+}
 
 // Public reset telemetry changes only when an event is published (rare), so a short edge
 // cache removes almost all D1 reads/writes from this hot, unauthenticated endpoint while
@@ -207,10 +273,23 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
     activeSubscribers = 0;
   }
 
+  let watchBanner: WatchBannerOverride | null = null;
+  try {
+    const kvRow = await env.DB.prepare(
+      `SELECT value FROM system_kv WHERE key = ? LIMIT 1`
+    )
+      .bind(WATCH_BANNER_KV_KEY)
+      .first<{ value: string }>();
+    watchBanner = parseActiveWatchBanner(kvRow?.value);
+  } catch {
+    watchBanner = null;
+  }
+
   const body = JSON.stringify({
     items: items || [],
     latest: latestItem,
     planned: activePlanned,
+    watchBanner,
     stats: {
       totalCount: allTimestamps ? allTimestamps.length : 0,
       averageIntervalSeconds,

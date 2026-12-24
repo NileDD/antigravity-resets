@@ -320,11 +320,9 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
 
   let geo: {
     totalCountries: number;
-    totalVisitors: number;
-    countries: Array<{ code: string; visitors: number; hits: number }>;
+    countries: Array<{ code: string; tier: 1 | 2 | 3 }>;
   } = {
     totalCountries: 0,
-    totalVisitors: 0,
     countries: []
   };
   try {
@@ -343,15 +341,19 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
 
     if (geoRows && geoRows.length > 0) {
       const normalized = geoRows
-        .map((r) => ({
-          code: String(r.code || '').toUpperCase(),
-          visitors: Number(r.visitors || 0),
-          hits: Number(r.hits || 0)
-        }))
-        .filter((r) => /^[A-Z]{2}$/.test(r.code) && r.visitors > 0);
+        .map((r) => {
+          const v = Number(r.visitors || 0);
+          const tier: 1 | 2 | 3 = v >= 10 ? 3 : v >= 3 ? 2 : 1;
+          return {
+            code: String(r.code || '').toUpperCase(),
+            tier,
+            visitors: v
+          };
+        })
+        .filter((r) => /^[A-Z]{2}$/.test(r.code) && r.visitors > 0)
+        .map(({ code, tier }) => ({ code, tier }));
       geo = {
         totalCountries: normalized.length,
-        totalVisitors: normalized.reduce((sum, r) => sum + r.visitors, 0),
         countries: normalized
       };
     }

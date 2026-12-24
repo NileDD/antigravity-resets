@@ -57,13 +57,11 @@ export interface WatchBannerOverride {
 
 export interface GeoCountryStat {
   code: string;
-  visitors: number;
-  hits: number;
+  tier: 1 | 2 | 3;
 }
 
 export interface GeoTelemetry {
   totalCountries: number;
-  totalVisitors: number;
   countries: GeoCountryStat[];
 }
 

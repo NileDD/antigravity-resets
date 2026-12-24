@@ -211,6 +211,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           </div>
         </div>
         <div id="subs-resend-feedback" class="hidden p-3 rounded-lg text-xs font-mono"></div>
+        <div id="visitor-blocks-bar" class="hidden openstatus-card p-3 border-l-4 border-l-rose-500 text-xs font-mono space-y-2"></div>
 
         <div class="openstatus-card overflow-x-auto">
           <table class="w-full text-left text-xs sm:text-sm">
@@ -223,6 +224,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 <th class="px-4 py-3">设备</th>
                 <th class="px-4 py-3">来源</th>
                 <th class="px-4 py-3">最近访问 (香港 HKT)</th>
+                <th class="px-4 py-3 text-right">操作</th>
               </tr>
             </thead>
             <tbody id="visitors-table-body" class="divide-y divide-[var(--border-subtle)] font-mono"></tbody>
@@ -779,10 +781,46 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           }
 
           allVisitors = ov.recentVisitors || [];
+          allVisitorBlocks = ov.visitorBlocks || [];
           renderVisitors();
         });
 
+        function findVisitorBlock(ipHashOrId: string) {
+          const target = String(ipHashOrId || '').toLowerCase();
+          if (!target) return null;
+          return allVisitorBlocks.find((b: any) => {
+            const k = String(b.ipHash || '').toLowerCase();
+            return k && (target === k || target.startsWith(k) || k.startsWith(target));
+          }) || null;
+        }
+
+        function renderVisitorBlocksBar() {
+          const bar = document.getElementById('visitor-blocks-bar');
+          if (!bar) return;
+          if (!allVisitorBlocks.length) {
+            bar.classList.add('hidden');
+            bar.innerHTML = '';
+            return;
+          }
+          bar.classList.remove('hidden');
+          bar.innerHTML = `
+            <div class="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-400 font-bold">
+              <span>🚫 当前生效封禁规则（${allVisitorBlocks.length} 条）</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              ${allVisitorBlocks.map((b: any) => `
+                <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[var(--text-primary)]">
+                  <strong class="text-rose-600 dark:text-rose-400">#${escapeHtml(String(b.ipHash || '').slice(0, 8))}</strong>
+                  <span class="text-[var(--text-secondary)]">显示：${escapeHtml(b.message || 'Access Denied')}</span>
+                  <button type="button" class="btn-visitor-unblock px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer" data-hash="${escapeHtml(b.ipHash)}">解封</button>
+                </span>
+              `).join('')}
+            </div>
+          `;
+        }
+
         function renderVisitors() {
+          renderVisitorBlocksBar();
           const viewEl = document.getElementById('visitors-view-select') as HTMLSelectElement | null;
           const sortEl = document.getElementById('visitors-sort-select') as HTMLSelectElement | null;
           const viewMode = viewEl?.value || 'daily';
@@ -804,6 +842,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                 prev.hits += Number(v.hits || 1);
                 prev.daysSet.add(v.day);
                 prev.is_admin = Math.max(Number(prev.is_admin || 0), Number(v.is_admin || 0));
+                if (!prev.ip_hash && v.ip_hash) prev.ip_hash = v.ip_hash;
                 if (String(v.last_seen_at || '') > String(prev.last_seen_at || '')) {
                   prev.last_seen_at = v.last_seen_at;
                   prev.day = v.day;
@@ -843,21 +882,33 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           const vBody = document.getElementById('visitors-table-body');
           if (vBody) {
             vBody.innerHTML = rows.length === 0
-              ? '<tr><td colspan="7" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无访客明细记录</td></tr>'
+              ? '<tr><td colspan="8" class="px-4 py-8 text-center text-[var(--text-muted)]">暂无访客明细记录</td></tr>'
               : rows.map((v: any) => {
                   const loc = [v.country, v.city].filter(Boolean).join(' · ') || '—';
-                  const adminBadge = Number(v.is_admin || 0) === 1
+                  const isAdmin = Number(v.is_admin || 0) === 1;
+                  const adminBadge = isAdmin
                     ? '<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-amber-500/15 text-amber-600 dark:text-amber-400">👑 站长本人</span>'
                     : '';
+                  const targetHash = String(v.ip_hash || v.visitor_id || '');
+                  const activeBlock = findVisitorBlock(targetHash);
+                  const blockedBadge = activeBlock
+                    ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">🚫 ${escapeHtml(activeBlock.message)}</span>`
+                    : '';
+                  const actionBtn = isAdmin
+                    ? '<span class="text-[11px] text-[var(--text-muted)]">—</span>'
+                    : activeBlock
+                      ? `<button type="button" class="btn-visitor-unblock px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer" data-hash="${escapeHtml(activeBlock.ipHash)}">解封</button>`
+                      : `<button type="button" class="btn-visitor-block px-2.5 py-1 rounded bg-rose-600/90 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer" data-hash="${escapeHtml(targetHash)}" data-vid="${escapeHtml(v.visitor_id)}">封禁</button>`;
                   return `
                     <tr>
-                      <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">#${escapeHtml(v.visitor_id)}${adminBadge}</td>
+                      <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">#${escapeHtml(v.visitor_id)}${adminBadge}${blockedBadge}</td>
                       <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.dayLabel)}</td>
                       <td class="px-4 py-3 font-extrabold text-[var(--text-primary)]">${Number(v.hits || 1)} 次</td>
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(loc)}</td>
                       <td class="px-4 py-3 text-[var(--text-secondary)]">${escapeHtml(v.device || '—')}</td>
                       <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(v.referer || 'direct')}</td>
                       <td class="px-4 py-3 text-[var(--text-muted)]">${escapeHtml(formatHKT(v.last_seen_at || v.day))}</td>
+                      <td class="px-4 py-3 text-right whitespace-nowrap">${actionBtn}</td>
                     </tr>
                   `;
                 }).join('');
@@ -865,8 +916,62 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         }
 
         let allVisitors: any[] = [];
+        let allVisitorBlocks: any[] = [];
         document.getElementById('visitors-view-select')?.addEventListener('change', renderVisitors);
         document.getElementById('visitors-sort-select')?.addEventListener('change', renderVisitors);
+
+        async function handleVisitorBlockAction(e: Event) {
+          const target = e.target as HTMLElement | null;
+          if (!target) return;
+
+          const blockBtn = target.closest('.btn-visitor-block') as HTMLButtonElement | null;
+          if (blockBtn) {
+            const hash = blockBtn.dataset.hash || '';
+            const vid = blockBtn.dataset.vid || hash.slice(0, 8);
+            const msg = window.prompt(`封禁访客 #${vid} 后，对方页面要显示的提示文字：`, 'HSYPIG');
+            if (msg === null) return;
+            blockBtn.disabled = true;
+            try {
+              const res = await apiFetch('/api/admin/visitor-blocks', {
+                method: 'PUT',
+                body: JSON.stringify({ ipHash: hash, message: msg })
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                alert(data?.error || '封禁失败');
+              } else {
+                allVisitorBlocks = data.blocks || [];
+                renderVisitors();
+              }
+            } finally {
+              blockBtn.disabled = false;
+            }
+            return;
+          }
+
+          const unblockBtn = target.closest('.btn-visitor-unblock') as HTMLButtonElement | null;
+          if (unblockBtn) {
+            const hash = unblockBtn.dataset.hash || '';
+            unblockBtn.disabled = true;
+            try {
+              const res = await apiFetch('/api/admin/visitor-blocks', {
+                method: 'DELETE',
+                body: JSON.stringify({ ipHash: hash })
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                alert(data?.error || '解封失败');
+              } else {
+                allVisitorBlocks = data.blocks || [];
+                renderVisitors();
+              }
+            } finally {
+              unblockBtn.disabled = false;
+            }
+          }
+        }
+        document.getElementById('visitors-table-body')?.addEventListener('click', handleVisitorBlockAction);
+        document.getElementById('visitor-blocks-bar')?.addEventListener('click', handleVisitorBlockAction);
 
         // Subscribers
         apiFetch('/api/admin/subscribers').then(r => r.ok ? r.json() : null).then((subData: any) => {

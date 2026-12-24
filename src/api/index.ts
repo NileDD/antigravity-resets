@@ -19,8 +19,12 @@ import {
   handleAdminDeleteGrowth,
   handleAdminGetWatchBanner,
   handleAdminPutWatchBanner,
-  handleAdminOpsNotify
+  handleAdminOpsNotify,
+  handleAdminGetVisitorBlocks,
+  handleAdminPutVisitorBlocks,
+  handleAdminDeleteVisitorBlocks
 } from './admin.ts';
+import { checkVisitorBlock } from './visitor-blocks.ts';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -97,6 +101,12 @@ export default {
         status: isAllowed ? 204 : 403,
         headers: preflightHeaders
       });
+    }
+
+    // 0.25 Enforce visitor ip_hash block rules (exempts /admin, /api/admin/*, /_astro/*, and admin tokens)
+    const blockedRes = await checkVisitorBlock(request, env);
+    if (blockedRes) {
+      return blockedRes;
     }
 
     // 0.5 Public RSS Feed routes
@@ -218,6 +228,18 @@ export default {
 
         if (pathname === '/api/admin/ops-notify' && request.method === 'POST') {
           return await handleAdminOpsNotify(request, env);
+        }
+
+        if (pathname === '/api/admin/visitor-blocks') {
+          if (request.method === 'GET') {
+            return await handleAdminGetVisitorBlocks(request, env);
+          }
+          if (request.method === 'PUT') {
+            return await handleAdminPutVisitorBlocks(request, env);
+          }
+          if (request.method === 'DELETE') {
+            return await handleAdminDeleteVisitorBlocks(request, env);
+          }
         }
 
         return jsonResponse({ error: 'Endpoint Not Found' }, 404);

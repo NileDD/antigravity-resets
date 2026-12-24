@@ -1036,10 +1036,10 @@ test('API Worker - handleGetResets aggregates all-time geo countries, excludes a
   assert.equal(res.status, 200);
   const body = await res.json();
   assert.equal(body.geo.totalCountries, 2);
-  assert.equal(body.geo.totalVisitors, 3);
+  assert.equal(body.geo.totalVisitors, undefined);
   assert.deepEqual(body.geo.countries, [
-    { code: 'CN', visitors: 2, hits: 6 },
-    { code: 'HK', visitors: 1, hits: 4 },
+    { code: 'CN', tier: 1 },
+    { code: 'HK', tier: 1 },
   ]);
 
   // Graceful degradation if daily_visit_uniques throws
@@ -1063,5 +1063,5 @@ test('API Worker - handleGetResets aggregates all-time geo countries, excludes a
   );
   assert.equal(res2.status, 200);
   const body2 = await res2.json();
-  assert.deepEqual(body2.geo, { totalCountries: 0, totalVisitors: 0, countries: [] });
+  assert.deepEqual(body2.geo, { totalCountries: 0, countries: [] });
 });

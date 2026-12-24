@@ -281,12 +281,13 @@ export interface Translations {
     kicker: string;
     title: string;
     litCountTemplate: string;
-    totalVisitorsTemplate: string;
     legendLow: string;
     legendHigh: string;
     loadingText: string;
     defaultHint: string;
-    visitedTemplate: string;
+    tierHighLabel: string;
+    tierMidLabel: string;
+    tierLowLabel: string;
     unvisitedLabel: string;
     autoTrackNote: string;
     chipsLabel: string;

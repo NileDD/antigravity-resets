@@ -301,6 +301,12 @@ export interface Translations {
     activeCountTemplate: string; // {n}
     alreadySubscribed: string;
     siteXRole: string;
+    previewBadge: string;
+    previewSubject: string;
+    previewSnippet: string;
+    previewPerk1: string;
+    previewPerk2: string;
+    previewPerk3: string;
   };
 
   timelineUi: {

@@ -15,7 +15,7 @@ const p = translations[locale].personalTimer;
   id="personal-timer-bar"
   data-locale={locale}
   data-i18n={JSON.stringify(p)}
-  class:list={['openstatus-card flex flex-col justify-between gap-3', stacked ? 'h-full p-5 sm:p-6 gap-4' : 'px-5 py-3.5 sm:flex-row sm:items-center']}
+  class:list={['openstatus-card flex flex-col justify-between gap-3', stacked ? 'h-full p-5 md:p-6 gap-4' : 'px-4 md:px-5 py-3 sm:flex-row sm:items-center']}
 >
   <div class="flex items-start sm:items-center gap-3 min-w-0">
     <div class="w-8 h-8 rounded-lg bg-cyan-500/12 border border-cyan-500/25 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">
@@ -24,17 +24,17 @@ const p = translations[locale].personalTimer;
       </svg>
     </div>
     <div class="min-w-0 space-y-0.5">
-      <div class="text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+      <div class="text-sm font-semibold text-[var(--text-primary)]">
         {p.title}
       </div>
-      <div id="personal-timer-status" class="text-xs font-mono text-[var(--text-muted)] break-words">
+      <div id="personal-timer-status" class="text-xs font-mono-telemetry text-[var(--text-muted)] break-words">
         {p.idleHint}
       </div>
     </div>
   </div>
 
   {stacked && (
-    <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+    <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
       {p.stackedDesc}
     </p>
   )}
@@ -43,14 +43,14 @@ const p = translations[locale].personalTimer;
     <button
       type="button"
       id="personal-timer-start"
-      class="px-3.5 py-2 rounded-lg text-xs font-mono font-bold bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
+      class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] sm:min-h-[36px] rounded-lg text-xs font-mono font-bold bg-[var(--text-primary)] text-[var(--bg-canvas)] hover:opacity-90 active:scale-95 transition-all cursor-pointer whitespace-nowrap"
     >
       {p.startBtn}
     </button>
     <button
       type="button"
       id="personal-timer-clear"
-      class="hidden px-2.5 py-2 rounded-lg text-xs font-mono bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
+      class="hidden inline-flex items-center justify-center px-3 py-2 min-h-[40px] sm:min-h-[36px] rounded-lg text-xs font-mono bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-muted)] hover:text-[var(--text-primary)] cursor-pointer"
     >
       {p.clearBtn}
     </button>
@@ -90,7 +90,7 @@ const p = translations[locale].personalTimer;
       if (!startedAt || isNaN(startedAt) || startedAt <= 0) {
         clearBtn.classList.add('hidden');
         startBtn.textContent = i18n.startBtn || 'Start';
-        statusEl.className = 'text-xs font-mono text-[var(--text-muted)] break-words';
+        statusEl.className = 'text-xs font-mono-telemetry text-[var(--text-muted)] break-words';
         statusEl.textContent = i18n.idleHint || '';
         return;
       }
@@ -101,7 +101,7 @@ const p = translations[locale].personalTimer;
       const rem5h = startedAt + FIVE_HOURS_MS - now;
       const rem7d = startedAt + SEVEN_DAYS_MS - now;
 
-      statusEl.className = 'text-xs font-mono text-cyan-600 dark:text-cyan-400 font-semibold break-words';
+      statusEl.className = 'text-xs font-mono-telemetry text-cyan-600 dark:text-cyan-400 font-semibold break-words';
       statusEl.textContent = String(i18n.runningTemplate || '5h: {r5h} · 7d: {r7d}')
         .replace('{r5h}', fmtRem(rem5h))
         .replace('{r7d}', fmtRem(rem7d));

@@ -26,43 +26,43 @@ const burnClassByTier: Record<'low' | 'sweet' | 'med', string> = {
 };
 ---
 
-<section id={id} class="scroll-mt-20 openstatus-card p-5 sm:p-8 space-y-6">
+<section id={id} class="scroll-mt-20 openstatus-card p-5 md:p-6 space-y-6">
   <!-- Header -->
-  <div class="space-y-3 pb-4 border-b border-[var(--border-subtle)]">
+  <div class="space-y-2.5 pb-4 border-b border-[var(--border-subtle)]">
     <div class="flex flex-wrap items-center justify-between gap-2">
-      <div class="inline-flex items-center gap-2 text-xs font-mono uppercase tracking-wider text-cyan-700 dark:text-cyan-400 font-semibold">
-        <span class="w-2 h-2 rounded-full bg-cyan-500"></span>
-        <span>{h.kicker}</span>
+      <div class="inline-flex items-center gap-2 min-w-0 text-xs font-medium uppercase tracking-wider text-cyan-700 dark:text-cyan-400">
+        <span class="w-2 h-2 rounded-full bg-cyan-500 shrink-0"></span>
+        <span class="truncate">{h.kicker}</span>
       </div>
-      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] font-mono font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30">
+      <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-mono font-medium bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/30 shrink-0">
         {h.statusPill}
       </span>
     </div>
 
-    <h2 class="text-xl sm:text-2xl font-extrabold tracking-tight text-[var(--text-primary)]">
+    <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
       {h.heading}
     </h2>
-    <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+    <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
       {h.subtitle}
     </p>
   </div>
 
   <!-- Part 1: Model Comparison Matrix -->
   <div class="space-y-3">
-    <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-      <span class="inline-block w-1.5 h-4 rounded-full bg-cyan-500"></span>
+    <h3 class="text-sm md:text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+      <span class="inline-block w-1 h-4 rounded-full bg-[var(--text-muted)]"></span>
       <span>{h.compareHeading}</span>
     </h3>
 
-    <div class="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50">
+    <div class="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/45">
       <table class="w-full min-w-[680px] text-left border-collapse text-xs sm:text-sm">
         <thead>
-          <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
-            <th class="py-3 px-3.5 font-semibold whitespace-nowrap">{h.colModel}</th>
-            <th class="py-3 px-3.5 font-semibold whitespace-nowrap">{h.colCost}</th>
-            <th class="py-3 px-3.5 font-semibold whitespace-nowrap">{h.colThinking}</th>
-            <th class="py-3 px-3.5 font-semibold">{h.colEfficiency}</th>
-            <th class="py-3 px-3.5 font-semibold">{h.colBestFor}</th>
+          <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/65 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            <th class="py-3 px-4 font-medium whitespace-nowrap">{h.colModel}</th>
+            <th class="py-3 px-4 font-medium whitespace-nowrap">{h.colCost}</th>
+            <th class="py-3 px-4 font-medium whitespace-nowrap">{h.colThinking}</th>
+            <th class="py-3 px-4 font-medium">{h.colEfficiency}</th>
+            <th class="py-3 px-4 font-medium">{h.colBestFor}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -77,29 +77,29 @@ const burnClassByTier: Record<'low' | 'sweet' | 'med', string> = {
                     : 'hover:bg-[var(--bg-subtle)]/35 transition-colors'
                 }
               >
-                <td class="py-3.5 px-3.5 align-top">
+                <td class="py-3 px-4 align-top">
                   <div class="flex flex-col gap-1">
                     <span class={`font-semibold whitespace-nowrap ${isHelium ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--text-primary)]'}`}>
                       {m.name}
                     </span>
-                    <span class={`inline-flex w-fit items-center px-1.5 py-0.5 rounded text-[10px] font-mono border ${badgeClass}`}>
+                    <span class={`inline-flex w-fit items-center px-2 py-0.5 rounded-lg text-[10px] font-mono border ${badgeClass}`}>
                       {m.tag}
                     </span>
                   </div>
                 </td>
-                <td class="py-3.5 px-3.5 align-top font-mono-telemetry">
+                <td class="py-3 px-4 align-top font-mono-telemetry">
                   <div class={`font-semibold whitespace-nowrap ${isHelium ? 'text-emerald-700 dark:text-emerald-300' : 'text-[var(--text-primary)]'}`}>
                     {m.cost}
                   </div>
                   <div class="text-[11px] text-[var(--text-muted)] mt-0.5">{m.costSub}</div>
                 </td>
-                <td class="py-3.5 px-3.5 align-top font-mono text-[11px] sm:text-xs text-[var(--text-secondary)]">
+                <td class="py-3 px-4 align-top font-mono-telemetry text-xs text-[var(--text-secondary)]">
                   {m.thinking}
                 </td>
-                <td class="py-3.5 px-3.5 align-top text-[var(--text-secondary)] leading-relaxed">
+                <td class="py-3 px-4 align-top text-[var(--text-secondary)] leading-relaxed">
                   {m.efficiency}
                 </td>
-                <td class="py-3.5 px-3.5 align-top text-[var(--text-secondary)] leading-relaxed">
+                <td class="py-3 px-4 align-top text-[var(--text-secondary)] leading-relaxed">
                   {m.bestFor}
                 </td>
               </tr>
@@ -109,30 +109,30 @@ const burnClassByTier: Record<'low' | 'sweet' | 'med', string> = {
       </table>
     </div>
 
-    <p class="text-[11px] sm:text-xs text-[var(--text-muted)] leading-relaxed">
+    <p class="text-xs text-[var(--text-muted)] leading-relaxed max-w-[65ch]">
       {h.tableFootnote}
     </p>
   </div>
 
   <!-- Part 1.5: 5 Agent Patterns & Subagent / Swarm Quota Playbook -->
   <div class="space-y-3 pt-1">
-    <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-      <span class="inline-block w-1.5 h-4 rounded-full bg-amber-500"></span>
+    <h3 class="text-sm md:text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+      <span class="inline-block w-1 h-4 rounded-full bg-[var(--text-muted)]"></span>
       <span>{h.patternsHeading}</span>
     </h3>
 
-    <div class="rounded-xl border border-amber-500/30 bg-amber-500/[0.06] dark:bg-amber-500/[0.08] px-4 py-3 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
+    <div class="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] dark:bg-amber-500/[0.08] px-4 py-3 text-xs sm:text-sm text-[var(--text-primary)] leading-relaxed">
       {h.patternsWarning}
     </div>
 
-    <div class="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/50">
+    <div class="overflow-x-auto rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/45">
       <table class="w-full min-w-[680px] text-left border-collapse text-xs sm:text-sm">
         <thead>
-          <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/70 text-[11px] sm:text-xs font-mono text-[var(--text-muted)]">
-            <th class="py-3 px-3.5 font-semibold whitespace-nowrap">{h.colPattern}</th>
-            <th class="py-3 px-3.5 font-semibold whitespace-nowrap">{h.colQuotaBurn}</th>
-            <th class="py-3 px-3.5 font-semibold">{h.colHowItWorks}</th>
-            <th class="py-3 px-3.5 font-semibold">{h.colSavingRule}</th>
+          <tr class="border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/65 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+            <th class="py-3 px-4 font-medium whitespace-nowrap">{h.colPattern}</th>
+            <th class="py-3 px-4 font-medium whitespace-nowrap">{h.colQuotaBurn}</th>
+            <th class="py-3 px-4 font-medium">{h.colHowItWorks}</th>
+            <th class="py-3 px-4 font-medium">{h.colSavingRule}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-[var(--border-subtle)]">
@@ -147,18 +147,18 @@ const burnClassByTier: Record<'low' | 'sweet' | 'med', string> = {
                     : 'hover:bg-[var(--bg-subtle)]/35 transition-colors'
                 }
               >
-                <td class="py-3.5 px-3.5 align-top font-semibold text-[var(--text-primary)] whitespace-nowrap">
+                <td class="py-3 px-4 align-top font-semibold text-[var(--text-primary)] whitespace-nowrap">
                   {pt.name}
                 </td>
-                <td class="py-3.5 px-3.5 align-top whitespace-nowrap">
-                  <span class={`inline-flex items-center px-2 py-0.5 rounded text-[11px] font-mono font-semibold border ${pillCls}`}>
+                <td class="py-3 px-4 align-top whitespace-nowrap">
+                  <span class={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-mono font-semibold border ${pillCls}`}>
                     {pt.burnLabel}
                   </span>
                 </td>
-                <td class="py-3.5 px-3.5 align-top text-[var(--text-secondary)] leading-relaxed">
+                <td class="py-3 px-4 align-top text-[var(--text-secondary)] leading-relaxed">
                   {pt.howItWorks}
                 </td>
-                <td class="py-3.5 px-3.5 align-top text-[var(--text-secondary)] leading-relaxed">
+                <td class="py-3 px-4 align-top text-[var(--text-secondary)] leading-relaxed">
                   {pt.savingRule}
                 </td>
               </tr>
@@ -171,20 +171,20 @@ const burnClassByTier: Record<'low' | 'sweet' | 'med', string> = {
 
   <!-- Part 2: Quota-Saving Playbook -->
   <div class="space-y-3 pt-1">
-    <h3 class="text-sm sm:text-base font-bold text-[var(--text-primary)] flex items-center gap-2">
-      <span class="inline-block w-1.5 h-4 rounded-full bg-emerald-500"></span>
+    <h3 class="text-sm md:text-base font-semibold text-[var(--text-primary)] flex items-center gap-2">
+      <span class="inline-block w-1 h-4 rounded-full bg-[var(--text-muted)]"></span>
       <span>{h.tipsHeading}</span>
     </h3>
 
-    <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+    <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       {h.tips.map((tip, idx) => (
-        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 hover:border-[var(--border-strong)] transition-colors p-4 space-y-2">
+        <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 p-4 space-y-2 min-w-0">
           <div class="flex items-center gap-2">
-            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded text-[10px] font-mono font-bold bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 border border-cyan-500/25">
+            <span class="inline-flex items-center justify-center px-2 py-0.5 rounded-lg text-[11px] font-mono-telemetry font-semibold bg-[var(--bg-surface)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
               {String(idx + 1).padStart(2, '0')} · {tip.badge}
             </span>
           </div>
-          <h4 class="text-sm font-bold text-[var(--text-primary)] leading-snug">
+          <h4 class="text-sm font-semibold text-[var(--text-primary)] leading-snug">
             {tip.title}
           </h4>
           <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
@@ -197,11 +197,11 @@ const burnClassByTier: Record<'low' | 'sweet' | 'med', string> = {
 
   <!-- Footer -->
   <div class="pt-3 border-t border-[var(--border-subtle)] flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs font-mono text-[var(--text-muted)]">
-    <span>{h.sourceNote}</span>
+    <span class="min-w-0">{h.sourceNote}</span>
     {!inGuide && (
       <a
         href={guideHref}
-        class="text-cyan-700 dark:text-cyan-400 hover:underline font-semibold whitespace-nowrap"
+        class="text-cyan-700 dark:text-cyan-400 hover:underline font-semibold whitespace-nowrap shrink-0"
       >
         {h.fullGuideCta}
       </a>

@@ -153,13 +153,13 @@ const shouldTrackSubpage = trackSubpage && !noindex;
   >
     <!-- Header (Aligned to max-w-[1020px]) -->
     <header class="sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
-      <div class="max-w-[1020px] mx-auto px-4 sm:px-6 h-15 flex items-center justify-between gap-3">
+      <div class="max-w-[1020px] mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-2 sm:gap-3">
         <!-- Left: Logo + Title + Capsule -->
-        <a href={homeHref} class="flex items-center gap-2.5 group focus:outline-none focus:ring-1 focus:ring-zinc-400 rounded-lg py-1 min-h-[44px]">
-          <div class="relative w-6 h-6 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 flex items-center justify-center">
+        <a href={homeHref} class="flex items-center gap-2 sm:gap-2.5 min-w-0 group focus:outline-none focus:ring-1 focus:ring-zinc-400 rounded-lg py-1 min-h-[44px]">
+          <div class="relative w-6 h-6 shrink-0 rounded-md bg-[var(--bg-surface)] border border-[var(--border-subtle)] p-0.5 flex items-center justify-center">
             <img src="/logo.svg" alt="Antigravity Resets" class="w-full h-full object-contain" />
           </div>
-          <span class="font-bold text-sm tracking-tight text-[var(--text-primary)]">
+          <span class="font-bold text-[13px] sm:text-sm tracking-tight text-[var(--text-primary)] truncate">
             Antigravity Resets
           </span>
           <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
@@ -187,7 +187,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
           <!-- Mobile Quick Subscribe CTA -->
           <a
             href={`${homeHref}#subscribe`}
-            class="md:hidden inline-flex items-center gap-1 px-2.5 py-1.5 min-h-[36px] rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-[11px] whitespace-nowrap hover:bg-emerald-500/20 transition-colors"
+            class="md:hidden inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs whitespace-nowrap shrink-0 hover:bg-emerald-500/20 transition-colors"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span>{t.layout.navAlerts}</span>
@@ -212,9 +212,9 @@ const shouldTrackSubpage = trackSubpage && !noindex;
           </button>
 
           <!-- 5-Locale Switcher Dropdown (progressive enhancement, works without JS) -->
-          <details id="lang-switcher" class="relative">
+          <details id="lang-switcher" class="relative shrink-0">
             <summary
-              class="list-none flex items-center gap-1.5 px-2.5 py-1.5 min-h-[40px] rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] cursor-pointer select-none"
+              class="list-none flex items-center gap-1 px-2.5 py-1.5 min-h-[40px] rounded-lg bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] cursor-pointer select-none whitespace-nowrap"
               title={t.nav.languageSwitch}
             >
               <span>{meta.shortLabel}</span>
@@ -243,8 +243,8 @@ const shouldTrackSubpage = trackSubpage && !noindex;
       </div>
     </header>
 
-    <!-- Main Content Slot (Open max-w-[1020px] with generous breathing room) -->
-    <main class="flex-grow w-full max-w-[1020px] mx-auto px-4 sm:px-6 py-8 sm:py-12 space-y-10 sm:space-y-14">
+    <!-- Main Content Slot (Open max-w-[1020px] with IBM Carbon 4px vertical rhythm) -->
+    <main class="flex-grow w-full max-w-[1020px] mx-auto px-4 sm:px-6 py-6 md:py-10 space-y-8 md:space-y-12">
       <slot />
     </main>
 
@@ -299,7 +299,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
           </div>
         </div>
 
-        <div class="text-[11px] text-[var(--text-muted)] font-mono flex items-center justify-between pt-2 border-t border-[var(--border-subtle)]">
+        <div class="text-[11px] text-[var(--text-muted)] font-mono flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]">
           <span>HOST: reset-antigravity.com</span>
           <span>© 2026 Antigravity Resets</span>
         </div>

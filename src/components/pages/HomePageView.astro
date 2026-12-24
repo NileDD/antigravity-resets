@@ -51,11 +51,11 @@ const medianInterval = intervals.length === 0
     <HeroStatus locale={locale} latestEvent={latestEvent} />
   </section>
 
-  <section class="grid grid-cols-1 md:grid-cols-2 gap-4 items-stretch">
-    <div class="h-full">
+  <section class="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6 items-stretch">
+    <div class="h-full min-w-0">
       <CountdownModule locale={locale} latestEvent={latestEvent} medianIntervalSeconds={medianInterval} />
     </div>
-    <div class="h-full">
+    <div class="h-full min-w-0">
       <TapButton locale={locale} />
     </div>
   </section>

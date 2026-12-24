@@ -18,7 +18,7 @@ const clientI18n = {
 
 <div
   id="wooden-fish"
-  class="openstatus-card relative overflow-hidden p-5 sm:p-6 h-full flex flex-col justify-between space-y-4 transition-all duration-300"
+  class="openstatus-card relative overflow-hidden p-5 md:p-6 h-full flex flex-col justify-between gap-4 transition-all duration-300"
   data-locale={locale}
   data-i18n={JSON.stringify(clientI18n)}
 >
@@ -28,19 +28,19 @@ const clientI18n = {
     style="background: radial-gradient(circle at 24% 52%, rgba(245, 158, 11, 0.32), transparent 68%);"
   ></div>
 
-  <div class="relative z-10 flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-    <div class="flex items-center gap-2 text-xs sm:text-sm font-semibold text-amber-700 dark:text-amber-400 tracking-wide">
-      <span>☀️</span>
-      <span>{ui.cardTitle}</span>
+  <div class="relative z-10 flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+    <div class="flex items-center gap-2 min-w-0 text-xs font-medium uppercase tracking-wider text-amber-700 dark:text-amber-400">
+      <span class="shrink-0">☀️</span>
+      <span class="truncate">{ui.cardTitle}</span>
     </div>
 
-    <div id="tap-sync-status" class="flex items-center gap-1.5 text-xs text-[var(--text-muted)]">
+    <div id="tap-sync-status" class="flex items-center gap-1.5 shrink-0 text-xs text-[var(--text-muted)]">
       <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
       <span id="tap-sync-text">{ui.synced}</span>
     </div>
   </div>
 
-  <div class="relative z-10 flex items-center justify-between gap-5 my-auto py-1 select-none">
+  <div class="relative z-10 flex items-center justify-between gap-4 md:gap-5 my-auto py-1 select-none">
     <div id="floating-praise-container" class="absolute inset-0 pointer-events-none overflow-visible z-30"></div>
 
     <div class="relative flex items-center justify-center shrink-0">
@@ -66,18 +66,18 @@ const clientI18n = {
       </button>
     </div>
 
-    <div class="flex-1 flex flex-col justify-center space-y-4">
+    <div class="flex-1 min-w-0 flex flex-col justify-center gap-4">
       <div class="grid grid-cols-2 gap-4">
-        <div class="space-y-1">
-          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{ui.globalPrayers}</div>
-          <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)]">
+        <div class="space-y-1 min-w-0">
+          <div class="text-xs text-[var(--text-muted)] truncate">{ui.globalPrayers}</div>
+          <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold leading-none text-[var(--text-primary)]">
             <span id="tap-stat-total">—</span>
           </div>
         </div>
 
-        <div class="space-y-1">
-          <div class="text-xs sm:text-sm text-[var(--text-muted)]">{ui.pastHour}</div>
-          <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold text-amber-600 dark:text-amber-400">
+        <div class="space-y-1 min-w-0">
+          <div class="text-xs text-[var(--text-muted)] truncate">{ui.pastHour}</div>
+          <div class="font-mono-telemetry text-2xl sm:text-3xl font-extrabold leading-none text-amber-600 dark:text-amber-400">
             <span id="tap-stat-hour">—</span>
           </div>
         </div>
@@ -90,7 +90,7 @@ const clientI18n = {
   </div>
 
   <div class="relative z-10 pt-3 border-t border-[var(--border-subtle)] text-xs text-[var(--text-muted)] flex flex-wrap items-center justify-between gap-2">
-    <div id="tap-default-note" class="truncate">
+    <div id="tap-default-note" class="min-w-0 truncate">
       {ui.defaultNote}
     </div>
     <div id="tap-notice-box" class="hidden text-amber-600 dark:text-amber-400 font-medium">
@@ -103,7 +103,7 @@ const clientI18n = {
         type="button"
         data-default-label={ui.copyBtn}
         data-copied-label={ui.copiedBtn}
-        class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-medium transition-colors cursor-pointer"
+        class="inline-flex items-center justify-center px-3 py-1.5 min-h-[40px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-medium transition-colors cursor-pointer"
       >
         {ui.copyBtn}
       </button>
@@ -112,7 +112,7 @@ const clientI18n = {
         href={`https://twitter.com/intent/tweet?text=${encodeURIComponent(ui.shareTextTemplate.replace('{total}', '1,400+'))}&url=${encodeURIComponent(shareUrl)}`}
         target="_blank"
         rel="noopener noreferrer"
-        class="px-2.5 py-1 rounded-md bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium transition-colors inline-flex items-center gap-1"
+        class="inline-flex items-center justify-center gap-1 px-3 py-1.5 min-h-[40px] sm:min-h-[32px] rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 font-medium transition-colors"
       >
         <span>{ui.shareX}</span>
       </a>

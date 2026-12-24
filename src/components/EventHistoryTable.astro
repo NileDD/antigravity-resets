@@ -26,55 +26,55 @@ const clientI18n = {
 
 <section
   id="history"
-  class="pt-2 space-y-6"
+  class="space-y-5"
   data-locale={locale}
   data-i18n={JSON.stringify(clientI18n)}
 >
   <!-- Top Bar: Title + Scope Filter Pills -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
-    <div class="space-y-1">
-      <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-cyan-600 dark:text-cyan-400 tracking-wide">
-        <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+    <div class="space-y-1 min-w-0">
+      <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+        <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
           <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z" />
         </svg>
         <span>{ui.kicker}</span>
       </div>
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)] tracking-tight">
+      <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
         {t.history.title}
       </h2>
     </div>
 
     <!-- Filter Buttons with Real Counts -->
-    <div class="flex flex-wrap items-center gap-1.5 text-xs sm:text-sm bg-[var(--bg-subtle)] p-1 rounded-lg border border-[var(--border-subtle)]">
+    <div class="flex flex-wrap items-center gap-1 text-xs sm:text-sm bg-[var(--bg-subtle)] p-1 rounded-xl border border-[var(--border-subtle)] self-start sm:self-auto shrink-0">
       <button
         type="button"
-        class="timeline-filter-btn active px-3 py-1.5 rounded-md font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center"
+        class="timeline-filter-btn active px-3 py-1.5 rounded-lg font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[40px] sm:min-h-[36px] flex items-center justify-center"
         data-filter="all"
       >
         <span>{ui.filterAll}</span>
-        <span id="filter-count-all" class="ml-1 text-xs font-mono text-[var(--text-muted)] font-normal">({sortedEvents.length})</span>
+        <span id="filter-count-all" class="ml-1 text-xs font-mono-telemetry text-[var(--text-muted)] font-normal">({sortedEvents.length})</span>
       </button>
       <button
         type="button"
-        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center"
+        class="timeline-filter-btn px-3 py-1.5 rounded-lg font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[40px] sm:min-h-[36px] flex items-center justify-center"
         data-filter="global"
       >
         <span>{ui.filterGlobal}</span>
-        <span id="filter-count-global" class="ml-1 text-xs font-mono text-[var(--text-muted)] font-normal">({globalCount})</span>
+        <span id="filter-count-global" class="ml-1 text-xs font-mono-telemetry text-[var(--text-muted)] font-normal">({globalCount})</span>
       </button>
       <button
         type="button"
-        class="timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center"
+        class="timeline-filter-btn px-3 py-1.5 rounded-lg font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[40px] sm:min-h-[36px] flex items-center justify-center"
         data-filter="pro_tier"
       >
         <span>{ui.filterPro}</span>
-        <span id="filter-count-pro" class="ml-1 text-xs font-mono text-[var(--text-muted)] font-normal">({proCount})</span>
+        <span id="filter-count-pro" class="ml-1 text-xs font-mono-telemetry text-[var(--text-muted)] font-normal">({proCount})</span>
       </button>
     </div>
   </div>
 
   <!-- Quote-Tweet Signal Cards Timeline -->
-  <div id="timeline-list" class="space-y-3.5">
+  <div id="timeline-list" class="space-y-3">
     {sortedEvents.map((evt, idx) => {
       const summary = pickEventSummary(evt, locale);
       const scopeInfo = formatScope(evt.scope, locale);
@@ -89,13 +89,13 @@ const clientI18n = {
 
       return (
         <article
-          class={`timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5`}
+          class={`timeline-entry openstatus-card p-4 md:p-5 border-l-[3px] ${isLatest ? 'border-l-emerald-500' : 'border-l-[var(--border-strong)]'} space-y-2.5`}
           data-scope={evt.scope}
         >
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono">
-            <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono-telemetry">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
               {isLatest && (
-                <span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                <span class="px-2 py-0.5 rounded-lg font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
                   {ui.latestBadge}
                 </span>
               )}
@@ -108,16 +108,16 @@ const clientI18n = {
                 (UTC {evt.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')})
               </span>
 
-              <span class={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}`}>
+              <span class={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-sans font-medium border ${scopeInfo.badgeClass}`}>
                 {scopeInfo.label}
               </span>
 
-              <span class={`inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${sourceBadge.badgeClass}`}>
+              <span class={`inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-sans font-medium border ${sourceBadge.badgeClass}`}>
                 {sourceBadge.label}
               </span>
 
               {gapDays && Number(gapDays) > 0 && (
-                <span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+                <span class="px-2 py-0.5 rounded-lg text-xs font-mono-telemetry font-medium bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">
                   {ui.gapTemplate.replace('{days}', gapDays)}
                 </span>
               )}
@@ -127,15 +127,15 @@ const clientI18n = {
               href={evt.source_url}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
+              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
               <span>{isXUrl ? '𝕏' : '↗'}</span>
               <span>{authorLabel}</span>
-              {isXUrl && <span class="text-cyan-600 dark:text-cyan-400">↗</span>}
+              {isXUrl && <span class="text-[var(--text-muted)]">↗</span>}
             </a>
           </div>
 
-          <p class="text-sm sm:text-base font-medium text-[var(--text-primary)] font-sans leading-relaxed">
+          <p class="text-sm sm:text-[15px] font-medium text-[var(--text-primary)] font-sans leading-relaxed max-w-[65ch]">
             “{summary}”
           </p>
         </article>
@@ -216,11 +216,11 @@ const clientI18n = {
         : 0;
       const gapText = String(i18n.gapTemplate || '+{days}d gap').replace('{days}', gapDaysNum.toFixed(1));
       const gapBadge = gapDaysNum > 0
-        ? `<span class="px-2 py-0.5 rounded-md text-xs font-mono font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">${escapeHtml(gapText)}</span>`
+        ? `<span class="px-2 py-0.5 rounded-lg text-xs font-mono-telemetry font-medium bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">${escapeHtml(gapText)}</span>`
         : '';
       const isLatest = idx === 0;
       const latestBadge = isLatest
-        ? `<span class="px-2 py-0.5 rounded-md font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${escapeHtml(i18n.latestBadge || 'LATEST')}</span>`
+        ? `<span class="px-2 py-0.5 rounded-lg font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${escapeHtml(i18n.latestBadge || 'LATEST')}</span>`
         : '';
 
       let displayStyle = '';
@@ -232,12 +232,12 @@ const clientI18n = {
 
       return `
         <article
-          class="timeline-entry openstatus-card p-4 sm:p-5 border-l-4 ${isLatest ? 'border-l-emerald-500' : 'border-l-cyan-500/60'} space-y-2.5"
+          class="timeline-entry openstatus-card p-4 md:p-5 border-l-[3px] ${isLatest ? 'border-l-emerald-500' : 'border-l-[var(--border-strong)]'} space-y-2.5"
           data-scope="${escapeHtml(evt.scope)}"
           style="${displayStyle}"
         >
-          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono">
-            <div class="flex flex-wrap items-center gap-2">
+          <div class="flex flex-wrap items-center justify-between gap-2 text-xs sm:text-sm font-mono-telemetry">
+            <div class="flex flex-wrap items-center gap-2 min-w-0">
               ${latestBadge}
               <span class="font-bold text-[var(--text-primary)] local-time-val" data-utc="${escapeHtml(evt.reset_at)}">
                 ${escapeHtml(localTime)}
@@ -245,10 +245,10 @@ const clientI18n = {
               <span class="text-[var(--text-muted)] text-xs">
                 (UTC ${escapeHtml(cleanUtc)})
               </span>
-              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${scopeInfo.badgeClass}">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-sans font-medium border ${scopeInfo.badgeClass}">
                 ${escapeHtml(scopeInfo.label)}
               </span>
-              <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-sans font-medium border ${sourceBadge.badgeClass}">
+              <span class="inline-flex items-center px-2 py-0.5 rounded-lg text-xs font-sans font-medium border ${sourceBadge.badgeClass}">
                 ${escapeHtml(sourceBadge.label)}
               </span>
               ${gapBadge}
@@ -257,14 +257,14 @@ const clientI18n = {
               href="${escapeHtml(safeUrl)}"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
+              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
             >
               <span>${isXUrl ? '𝕏' : '↗'}</span>
               <span>${escapeHtml(author)}</span>
-              ${isXUrl ? '<span class="text-cyan-600 dark:text-cyan-400">↗</span>' : ''}
+              ${isXUrl ? '<span class="text-[var(--text-muted)]">↗</span>' : ''}
             </a>
           </div>
-          <p class="text-sm sm:text-base font-medium text-[var(--text-primary)] font-sans leading-relaxed">
+          <p class="text-sm sm:text-[15px] font-medium text-[var(--text-primary)] font-sans leading-relaxed max-w-[65ch]">
             “${escapeHtml(summary)}”
           </p>
         </article>
@@ -290,9 +290,9 @@ const clientI18n = {
     filterBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         filterBtns.forEach(b => {
-          b.className = 'timeline-filter-btn px-3 py-1.5 rounded-md font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center';
+          b.className = 'timeline-filter-btn px-3 py-1.5 rounded-lg font-medium transition-colors text-[var(--text-secondary)] hover:text-[var(--text-primary)] cursor-pointer min-h-[40px] sm:min-h-[36px] flex items-center justify-center';
         });
-        btn.className = 'timeline-filter-btn active px-3 py-1.5 rounded-md font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[44px] sm:min-h-[36px] flex items-center justify-center';
+        btn.className = 'timeline-filter-btn active px-3 py-1.5 rounded-lg font-medium transition-colors bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm cursor-pointer min-h-[40px] sm:min-h-[36px] flex items-center justify-center';
 
         currentFilter = btn.getAttribute('data-filter') || 'all';
 

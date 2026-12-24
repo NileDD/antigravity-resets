@@ -29,33 +29,33 @@ const clientI18n = {
 };
 ---
 
-<section id="subscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-stretch">
+<section id="subscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 items-stretch">
   <!-- Left Card (Col 7): Email Subscription with Double Opt-In -->
-  <div class="lg:col-span-7 openstatus-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
+  <div class="lg:col-span-7 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
     <div class="space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-cyan-600 dark:text-cyan-400 tracking-wide">
-          <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+        <div class="flex items-center gap-2 min-w-0 text-xs font-medium uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+          <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
           </svg>
-          <span>{s.emailKicker}</span>
+          <span class="truncate">{s.emailKicker}</span>
         </div>
         <span
           id="subscribe-social-proof"
-          class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30"
+          class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-telemetry font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0"
         ></span>
       </div>
-      <h2 class="text-xl sm:text-2xl font-bold text-[var(--text-primary)] tracking-tight">
+      <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
         {t.subscription.title}
       </h2>
-      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {t.subscription.subtitle}
       </p>
     </div>
 
     <!-- Live Alert Email Preview Card (fills card balance + shows real deliverable) -->
-    <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 dark:bg-black/30 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
-      <div class="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 text-[11px] font-mono">
+    <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-subtle)]/40 overflow-hidden">
+      <div class="flex items-center justify-between gap-2 px-4 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/50 text-[11px] font-mono">
         <div class="flex items-center gap-2 min-w-0 text-[var(--text-secondary)]">
           <span class="relative flex h-2 w-2 shrink-0">
             <span class="animate-beacon-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400/80"></span>
@@ -68,26 +68,26 @@ const clientI18n = {
         </span>
       </div>
 
-      <div class="px-3.5 py-3 space-y-1.5">
-        <div class="text-xs sm:text-[13px] font-semibold text-[var(--text-primary)] leading-snug">
+      <div class="px-4 py-3 space-y-1.5">
+        <div class="text-xs sm:text-sm font-semibold text-[var(--text-primary)] leading-snug">
           {s.previewSubject}
         </div>
-        <p class="text-xs text-[var(--text-muted)] leading-relaxed">
+        <p class="text-xs text-[var(--text-muted)] leading-relaxed max-w-[65ch]">
           {s.previewSnippet}
         </p>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 px-3.5 py-2.5 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-subtle)]/25 text-[11px] font-mono text-[var(--text-secondary)]">
-        <div class="flex items-center gap-1.5">
-          <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-2 px-4 py-2.5 border-t border-[var(--border-subtle)] bg-[var(--bg-subtle)]/25 text-[11px] font-mono text-[var(--text-secondary)]">
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-emerald-600 dark:text-emerald-400 shrink-0">✓</span>
           <span class="truncate">{s.previewPerk1}</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <span class="text-amber-600 dark:text-amber-300">✓</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-amber-600 dark:text-amber-300 shrink-0">✓</span>
           <span class="truncate">{s.previewPerk2}</span>
         </div>
-        <div class="flex items-center gap-1.5">
-          <span class="text-cyan-600 dark:text-cyan-400">✓</span>
+        <div class="flex items-center gap-1.5 min-w-0">
+          <span class="text-cyan-600 dark:text-cyan-400 shrink-0">✓</span>
           <span class="truncate">{s.previewPerk3}</span>
         </div>
       </div>
@@ -95,8 +95,8 @@ const clientI18n = {
 
     <!-- Form Container (novalidate to suppress native browser bubbles) -->
     <form id="subscribe-form" class="space-y-3" novalidate data-locale={locale} data-i18n={JSON.stringify(clientI18n)}>
-      <div class="flex flex-col sm:flex-row gap-2.5">
-        <div class="relative flex-grow">
+      <div class="flex flex-col sm:flex-row gap-3">
+        <div class="relative flex-1 min-w-0">
           <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none text-[var(--text-muted)]">
             <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 12a4 4 0 10-8 0 4 4 0 008 0zm0 0v1.5a2.5 2.5 0 005 0V12a9 9 0 10-9 9m4.5-1.206a8.959 8.959 0 01-4.5 1.207" />
@@ -107,14 +107,14 @@ const clientI18n = {
             id="subscribe-email-input"
             name="email"
             placeholder={t.subscription.inputPlaceholder}
-            class="w-full pl-10 pr-4 py-2.5 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm font-mono transition-colors outline-none min-h-[44px]"
+            class="w-full h-11 pl-10 pr-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] focus:border-cyan-500 focus:ring-1 focus:ring-cyan-500 text-[var(--text-primary)] placeholder:text-[var(--text-muted)] text-xs sm:text-sm font-mono transition-colors outline-none"
           />
         </div>
 
         <button
           type="submit"
           id="subscribe-submit-btn"
-          class="inline-flex items-center justify-center gap-2 px-6 py-2.5 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono font-bold text-xs sm:text-sm hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 min-h-[44px]"
+          class="inline-flex items-center justify-center gap-2 h-11 px-5 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-mono font-bold text-xs sm:text-sm hover:opacity-90 active:scale-95 transition-all shadow-sm cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed shrink-0 whitespace-nowrap"
         >
           <span id="subscribe-btn-text">{t.subscription.submitButton}</span>
           <svg id="subscribe-spinner" class="hidden animate-spin w-4 h-4 text-[var(--bg-canvas)]" fill="none" viewBox="0 0 24 24">
@@ -126,14 +126,14 @@ const clientI18n = {
 
       <div id="subscribe-feedback" class="hidden p-3.5 rounded-lg text-xs font-mono transition-all duration-200"></div>
 
-      <div class="pt-1 space-y-1.5 text-xs sm:text-sm text-[var(--text-muted)]">
+      <div class="pt-1 space-y-1.5 text-xs text-[var(--text-muted)]">
         <div class="flex items-center gap-1.5 text-[var(--text-secondary)]">
           <svg class="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
             <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
           </svg>
           <span>{t.subscription.doubleOptInNotice}</span>
         </div>
-        <p class="text-[var(--text-muted)] leading-relaxed pl-5.5">
+        <p class="text-[var(--text-muted)] leading-relaxed pl-5.5 max-w-[65ch]">
           {t.subscription.privacyAssurance}
         </p>
       </div>
@@ -141,18 +141,18 @@ const clientI18n = {
   </div>
 
   <!-- Right Card (Col 5): X (Twitter) Official Broadcast Alerts -->
-  <div class="lg:col-span-5 openstatus-card p-6 sm:p-8 flex flex-col justify-between space-y-6">
+  <div class="lg:col-span-5 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
     <div class="space-y-2">
-      <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-[var(--text-muted)] tracking-wide">
-        <svg class="w-4 h-4 text-[var(--text-primary)]" fill="currentColor" viewBox="0 0 24 24">
+      <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+        <svg class="w-4 h-4 text-[var(--text-primary)] shrink-0" fill="currentColor" viewBox="0 0 24 24">
           <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
         </svg>
-        <span>{s.socialKicker}</span>
+        <span class="truncate">{s.socialKicker}</span>
       </div>
-      <h3 class="text-xl font-bold text-[var(--text-primary)] tracking-tight">
+      <h3 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
         {s.socialTitle}
       </h3>
-      <p class="text-sm text-[var(--text-secondary)] leading-relaxed">
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {s.socialDesc}
       </p>
     </div>
@@ -163,7 +163,7 @@ const clientI18n = {
         href="https://x.com/Antigravity_res"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-500/30 transition-colors group"
+        class="flex items-center justify-between gap-3 p-3 rounded-xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-500/30 transition-colors group"
       >
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <img
@@ -176,7 +176,7 @@ const clientI18n = {
             class="w-10 h-10 rounded-full object-cover shrink-0 ring-2 ring-amber-400/50 shadow-[0_0_12px_-2px_rgba(251,191,36,0.45)]"
           />
           <div class="min-w-0 flex-1">
-            <div class="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)] group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
+            <div class="flex items-center gap-1.5 text-sm font-semibold text-[var(--text-primary)] group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
               <span class="truncate">Antigravity Resets</span>
               <svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified">
                 <path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z" />
@@ -192,7 +192,7 @@ const clientI18n = {
         href="https://x.com/_mohansolo"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
+        class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-subtle)]/75 hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
       >
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <img
@@ -205,18 +205,18 @@ const clientI18n = {
             class="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-[var(--border-strong)]"
           />
           <div class="min-w-0 flex-1">
-            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors truncate">Varun Mohan</div>
+            <div class="text-sm font-semibold text-[var(--text-primary)] group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors truncate">Varun Mohan</div>
             <div class="text-xs font-mono text-[var(--text-muted)] truncate">@_mohansolo · Antigravity Lead</div>
           </div>
         </div>
-        <span class="shrink-0 text-sm font-mono text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform">↗</span>
+        <span class="shrink-0 text-sm font-mono text-[var(--text-muted)] group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all">↗</span>
       </a>
 
       <a
         href="https://x.com/kevinhou22"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
+        class="flex items-center justify-between gap-3 p-3 rounded-xl bg-[var(--bg-subtle)]/75 hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
       >
         <div class="flex items-center gap-3 min-w-0 flex-1">
           <img
@@ -229,11 +229,11 @@ const clientI18n = {
             class="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-[var(--border-strong)]"
           />
           <div class="min-w-0 flex-1">
-            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">Kevin Hou</div>
+            <div class="text-sm font-semibold text-[var(--text-primary)] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">Kevin Hou</div>
             <div class="text-xs font-mono text-[var(--text-muted)] truncate">@kevinhou22 · Antigravity Team</div>
           </div>
         </div>
-        <span class="shrink-0 text-sm font-mono text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">↗</span>
+        <span class="shrink-0 text-sm font-mono text-[var(--text-muted)] group-hover:text-[var(--text-primary)] group-hover:translate-x-0.5 transition-all">↗</span>
       </a>
     </div>
 
@@ -242,19 +242,19 @@ const clientI18n = {
       <span class="text-[var(--text-muted)]">{s.feedsLabel}</span>
       <a
         href={rssHref}
-        class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
+        class="inline-flex items-center px-2.5 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
       >
         RSS 2.0
       </a>
       <a
         href="/api/resets?limit=20"
-        class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
+        class="inline-flex items-center px-2.5 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
       >
         JSON API
       </a>
       <a
         href={badgeGuideHref}
-        class="px-2.5 py-1 rounded-md bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
+        class="inline-flex items-center px-2.5 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] border border-[var(--border-subtle)] text-[var(--text-primary)] transition-colors"
       >
         {s.badgeLinkLabel}
       </a>
@@ -283,7 +283,7 @@ const clientI18n = {
       type="button"
       id="nudge-close-btn"
       aria-label={s.nudgeCloseAria}
-      class="shrink-0 w-7 h-7 rounded-md flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer text-sm font-mono"
+      class="shrink-0 w-9 h-9 rounded-lg flex items-center justify-center text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] cursor-pointer text-sm font-mono"
     >
       ✕
     </button>

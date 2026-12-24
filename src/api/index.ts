@@ -22,9 +22,10 @@ import {
   handleAdminOpsNotify,
   handleAdminGetVisitorBlocks,
   handleAdminPutVisitorBlocks,
+  handleAdminPatchVisitorBlocks,
   handleAdminDeleteVisitorBlocks
 } from './admin.ts';
-import { checkVisitorBlock } from './visitor-blocks.ts';
+import { attachClearVisitorBlockCookie, checkVisitorBlock } from './visitor-blocks.ts';
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -103,149 +104,159 @@ export default {
       });
     }
 
-    // 0.25 Enforce visitor ip_hash block rules (exempts /admin, /api/admin/*, /_astro/*, and admin tokens)
-    const blockedRes = await checkVisitorBlock(request, env);
-    if (blockedRes) {
-      return blockedRes;
+    // 0.25 Enforce visitor ip_hash + sticky browser cookie block rules
+    // (exempts /admin, /api/admin/*, /_astro/*, public feeds/badges, and admin tokens)
+    const blockCheck = await checkVisitorBlock(request, env);
+    if (blockCheck.response) {
+      return blockCheck.response;
     }
+
+    const finalizeResponse = (res: Response): Response =>
+      blockCheck.clearStaleCookie ? attachClearVisitorBlockCookie(request, res) : res;
 
     // 0.5 Public RSS Feed routes
     if ((pathname === '/feed.xml' || pathname === '/zh/feed.xml') && request.method === 'GET') {
       try {
-        return await handleGetRssFeed(request, env, pathname.startsWith('/zh/') ? 'zh' : undefined);
+        return finalizeResponse(await handleGetRssFeed(request, env, pathname.startsWith('/zh/') ? 'zh' : undefined));
       } catch (err: any) {
-        return new Response(`RSS Feed Error: ${err.message || String(err)}`, { status: 500 });
+        return finalizeResponse(new Response(`RSS Feed Error: ${err.message || String(err)}`, { status: 500 }));
       }
     }
 
     // 1. API Route Dispatcher
     if (pathname.startsWith('/api/')) {
-      try {
-        // Dynamic SVG Badge
-        if (pathname === '/api/badge.svg' && request.method === 'GET') {
-          return await handleGetBadgeSvg(request, env);
-        }
-
-        // Resets public endpoint
-        if (pathname === '/api/resets' && request.method === 'GET') {
-          ctx.waitUntil(recordPageVisit(request, env));
-          return await handleGetResets(request, env);
-        }
-
-        // Subpage pageview beacon (/guide, /faq, /privacy, /terms, localized pages)
-        if (pathname === '/api/pageview' && request.method === 'POST') {
-          ctx.waitUntil(recordPageVisit(request, env));
-          return new Response(null, {
-            status: 204,
-            headers: { 'Cache-Control': 'no-store' }
-          });
-        }
-
-        // Tap endpoints
-        if (pathname === '/api/tap') {
-          if (request.method === 'GET') {
-            return await handleGetTap(request, env);
+      const apiRes = await (async (): Promise<Response> => {
+        try {
+          // Dynamic SVG Badge
+          if (pathname === '/api/badge.svg' && request.method === 'GET') {
+            return await handleGetBadgeSvg(request, env);
           }
-          if (request.method === 'POST') {
-            return await handlePostTap(request, env);
+
+          // Resets public endpoint
+          if (pathname === '/api/resets' && request.method === 'GET') {
+            ctx.waitUntil(recordPageVisit(request, env));
+            return await handleGetResets(request, env);
           }
-        }
 
-        // Subscription endpoints
-        if (pathname === '/api/subscribe' && request.method === 'POST') {
-          return await handleSubscribe(request, env);
-        }
-        if (pathname === '/api/verify' && request.method === 'GET') {
-          return await handleVerify(request, env);
-        }
-        if (pathname === '/api/unsubscribe' && request.method === 'GET') {
-          return await handleUnsubscribe(request, env);
-        }
-
-        // Telegram webhook
-        if (pathname === '/api/telegram/webhook' && request.method === 'POST') {
-          return await handleTelegramWebhook(request, env);
-        }
-
-        // Admin endpoints
-        if (pathname === '/api/admin/resets') {
-          if (request.method === 'GET') {
-            return await handleAdminGetResets(request, env);
+          // Subpage pageview beacon (/guide, /faq, /privacy, /terms, localized pages)
+          if (pathname === '/api/pageview' && request.method === 'POST') {
+            ctx.waitUntil(recordPageVisit(request, env));
+            return new Response(null, {
+              status: 204,
+              headers: { 'Cache-Control': 'no-store' }
+            });
           }
-          if (request.method === 'POST') {
-            return await handleAdminCreateReset(request, env);
+
+          // Tap endpoints
+          if (pathname === '/api/tap') {
+            if (request.method === 'GET') {
+              return await handleGetTap(request, env);
+            }
+            if (request.method === 'POST') {
+              return await handlePostTap(request, env);
+            }
           }
-        }
 
-        if (pathname.startsWith('/api/admin/resets/') && request.method === 'PATCH') {
-          const idStr = pathname.replace('/api/admin/resets/', '');
-          return await handleAdminPatchReset(request, env, idStr);
-        }
-
-        if (pathname === '/api/admin/subscribers' && request.method === 'GET') {
-          return await handleAdminGetSubscribers(request, env);
-        }
-
-        if (pathname === '/api/admin/subscribers/resend' && request.method === 'POST') {
-          return await handleAdminResendSubscriber(request, env);
-        }
-
-        if (pathname === '/api/admin/logs' && request.method === 'GET') {
-          return await handleAdminGetLogs(request, env);
-        }
-
-        if (pathname === '/api/admin/overview' && request.method === 'GET') {
-          return await handleAdminOverview(request, env);
-        }
-
-        if (pathname === '/api/admin/growth') {
-          if (request.method === 'GET') {
-            return await handleAdminGetGrowth(request, env);
+          // Subscription endpoints
+          if (pathname === '/api/subscribe' && request.method === 'POST') {
+            return await handleSubscribe(request, env);
           }
-          if (request.method === 'POST') {
-            return await handleAdminCreateGrowth(request, env);
+          if (pathname === '/api/verify' && request.method === 'GET') {
+            return await handleVerify(request, env);
           }
-        }
+          if (pathname === '/api/unsubscribe' && request.method === 'GET') {
+            return await handleUnsubscribe(request, env);
+          }
 
-        if (pathname.startsWith('/api/admin/growth/')) {
-          const idStr = pathname.replace('/api/admin/growth/', '');
-          if (request.method === 'PATCH') {
-            return await handleAdminPatchGrowth(request, env, idStr);
+          // Telegram webhook
+          if (pathname === '/api/telegram/webhook' && request.method === 'POST') {
+            return await handleTelegramWebhook(request, env);
           }
-          if (request.method === 'DELETE') {
-            return await handleAdminDeleteGrowth(request, env, idStr);
-          }
-        }
 
-        if (pathname === '/api/admin/watch-banner') {
-          if (request.method === 'GET') {
-            return await handleAdminGetWatchBanner(request, env);
+          // Admin endpoints
+          if (pathname === '/api/admin/resets') {
+            if (request.method === 'GET') {
+              return await handleAdminGetResets(request, env);
+            }
+            if (request.method === 'POST') {
+              return await handleAdminCreateReset(request, env);
+            }
           }
-          if (request.method === 'PUT') {
-            return await handleAdminPutWatchBanner(request, env);
-          }
-        }
 
-        if (pathname === '/api/admin/ops-notify' && request.method === 'POST') {
-          return await handleAdminOpsNotify(request, env);
-        }
+          if (pathname.startsWith('/api/admin/resets/') && request.method === 'PATCH') {
+            const idStr = pathname.replace('/api/admin/resets/', '');
+            return await handleAdminPatchReset(request, env, idStr);
+          }
 
-        if (pathname === '/api/admin/visitor-blocks') {
-          if (request.method === 'GET') {
-            return await handleAdminGetVisitorBlocks(request, env);
+          if (pathname === '/api/admin/subscribers' && request.method === 'GET') {
+            return await handleAdminGetSubscribers(request, env);
           }
-          if (request.method === 'PUT') {
-            return await handleAdminPutVisitorBlocks(request, env);
-          }
-          if (request.method === 'DELETE') {
-            return await handleAdminDeleteVisitorBlocks(request, env);
-          }
-        }
 
-        return jsonResponse({ error: 'Endpoint Not Found' }, 404);
-      } catch (err: any) {
-        return jsonResponse({ error: 'Internal Server Error', message: err.message || String(err) }, 500);
-      }
+          if (pathname === '/api/admin/subscribers/resend' && request.method === 'POST') {
+            return await handleAdminResendSubscriber(request, env);
+          }
+
+          if (pathname === '/api/admin/logs' && request.method === 'GET') {
+            return await handleAdminGetLogs(request, env);
+          }
+
+          if (pathname === '/api/admin/overview' && request.method === 'GET') {
+            return await handleAdminOverview(request, env);
+          }
+
+          if (pathname === '/api/admin/growth') {
+            if (request.method === 'GET') {
+              return await handleAdminGetGrowth(request, env);
+            }
+            if (request.method === 'POST') {
+              return await handleAdminCreateGrowth(request, env);
+            }
+          }
+
+          if (pathname.startsWith('/api/admin/growth/')) {
+            const idStr = pathname.replace('/api/admin/growth/', '');
+            if (request.method === 'PATCH') {
+              return await handleAdminPatchGrowth(request, env, idStr);
+            }
+            if (request.method === 'DELETE') {
+              return await handleAdminDeleteGrowth(request, env, idStr);
+            }
+          }
+
+          if (pathname === '/api/admin/watch-banner') {
+            if (request.method === 'GET') {
+              return await handleAdminGetWatchBanner(request, env);
+            }
+            if (request.method === 'PUT') {
+              return await handleAdminPutWatchBanner(request, env);
+            }
+          }
+
+          if (pathname === '/api/admin/ops-notify' && request.method === 'POST') {
+            return await handleAdminOpsNotify(request, env);
+          }
+
+          if (pathname === '/api/admin/visitor-blocks') {
+            if (request.method === 'GET') {
+              return await handleAdminGetVisitorBlocks(request, env);
+            }
+            if (request.method === 'PUT') {
+              return await handleAdminPutVisitorBlocks(request, env);
+            }
+            if (request.method === 'PATCH') {
+              return await handleAdminPatchVisitorBlocks(request, env);
+            }
+            if (request.method === 'DELETE') {
+              return await handleAdminDeleteVisitorBlocks(request, env);
+            }
+          }
+
+          return jsonResponse({ error: 'Endpoint Not Found' }, 404);
+        } catch (err: any) {
+          return jsonResponse({ error: 'Internal Server Error', message: err.message || String(err) }, 500);
+        }
+      })();
+      return finalizeResponse(apiRes);
     }
 
     // 2. Non-/api/* requests fallback to Cloudflare Pages/Worker static assets
@@ -261,19 +272,19 @@ export default {
         if (cacheControl) {
           const headers = new Headers(assetRes.headers);
           headers.set('Cache-Control', cacheControl);
-          return new Response(assetRes.body, {
+          return finalizeResponse(new Response(assetRes.body, {
             status: assetRes.status,
             statusText: assetRes.statusText,
             headers
-          });
+          }));
         }
       }
-      return assetRes;
+      return finalizeResponse(assetRes);
     }
 
-    return new Response('Antigravity Resets Telemetry API is running.', {
+    return finalizeResponse(new Response('Antigravity Resets Telemetry API is running.', {
       status: 200,
       headers: { 'Content-Type': 'text/plain; charset=utf-8' }
-    });
+    }));
   }
 };

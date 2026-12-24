@@ -3,7 +3,9 @@ import { isSafeWatchBannerHref, parseActiveWatchBanner, purgeResetsEdgeCache, WA
 import { dispatchVerificationEmail } from './subscribe.ts';
 import {
   findMatchingVisitorBlock,
+  generateBlockId,
   loadVisitorBlocks,
+  normalizeBlockId,
   normalizeBlockMessage,
   normalizeIpHash,
   saveVisitorBlocks,
@@ -575,17 +577,66 @@ export async function handleAdminPutVisitorBlocks(request: Request, env: Env): P
   }
 
   const message = normalizeBlockMessage(body?.message);
+  const stickyCookie = body?.stickyCookie !== false;
+  const cookieOnly = Boolean(body?.cookieOnly);
   const existing = await loadVisitorBlocks(env, { bypassCache: true });
+  const prev = existing.find((item) => item.ipHash === ipHash);
   const next = existing.filter((item) => item.ipHash !== ipHash);
   const entry: VisitorBlockEntry = {
+    id: prev?.id || generateBlockId(),
     ipHash,
     message,
-    createdAt: new Date().toISOString()
+    stickyCookie,
+    cookieOnly,
+    createdAt: prev?.createdAt || new Date().toISOString()
   };
   next.unshift(entry);
 
   await saveVisitorBlocks(env, next);
   return jsonResponse({ success: true, block: entry, blocks: next });
+}
+
+export async function handleAdminPatchVisitorBlocks(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const targetId = normalizeBlockId(body?.id);
+  const targetHash = normalizeIpHash(body?.ipHash ?? body?.ip_hash);
+  if (!targetId && !targetHash) {
+    return jsonResponse({ error: 'Valid id or ipHash is required' }, 400);
+  }
+
+  const existing = await loadVisitorBlocks(env, { bypassCache: true });
+  let updated: VisitorBlockEntry | null = null;
+  const next = existing.map((item) => {
+    const matched =
+      (targetId && item.id === targetId) ||
+      (targetHash && (item.ipHash === targetHash || item.ipHash.startsWith(targetHash)));
+    if (!matched) return item;
+    const nextItem: VisitorBlockEntry = {
+      ...item,
+      message: body?.message !== undefined ? normalizeBlockMessage(body.message) : item.message,
+      stickyCookie: body?.stickyCookie !== undefined ? Boolean(body.stickyCookie) : item.stickyCookie,
+      cookieOnly: body?.cookieOnly !== undefined ? Boolean(body.cookieOnly) : item.cookieOnly
+    };
+    updated = nextItem;
+    return nextItem;
+  });
+
+  if (!updated) {
+    return jsonResponse({ error: 'Visitor block rule not found' }, 404);
+  }
+
+  await saveVisitorBlocks(env, next);
+  return jsonResponse({ success: true, block: updated, blocks: next });
 }
 
 export async function handleAdminDeleteVisitorBlocks(request: Request, env: Env): Promise<Response> {
@@ -609,18 +660,26 @@ export async function handleAdminDeleteVisitorBlocks(request: Request, env: Env)
   }
 
   const url = new URL(request.url);
+  const targetId = normalizeBlockId(body?.id ?? url.searchParams.get('id'));
   const rawTarget = body?.ipHash ?? body?.ip_hash ?? url.searchParams.get('ipHash') ?? '';
-  const target = normalizeIpHash(rawTarget);
-  if (!target) {
-    return jsonResponse({ error: 'Valid ipHash (8-32 hex characters) or clearAll=true is required' }, 400);
+  const targetHash = normalizeIpHash(rawTarget);
+  if (!targetId && !targetHash) {
+    return jsonResponse({ error: 'Valid id, ipHash (8-32 hex characters), or clearAll=true is required' }, 400);
   }
 
   const existing = await loadVisitorBlocks(env, { bypassCache: true });
-  const next = existing.filter(
-    (item) => item.ipHash !== target && !item.ipHash.startsWith(target) && !target.startsWith(item.ipHash)
-  );
+  const next = existing.filter((item) => {
+    if (targetId && item.id === targetId) return false;
+    if (
+      targetHash &&
+      (item.ipHash === targetHash || item.ipHash.startsWith(targetHash) || targetHash.startsWith(item.ipHash))
+    ) {
+      return false;
+    }
+    return true;
+  });
   await saveVisitorBlocks(env, next);
-  return jsonResponse({ success: true, removed: target, blocks: next });
+  return jsonResponse({ success: true, removed: targetId || targetHash, blocks: next });
 }
 
 interface GrowthItem {

@@ -291,6 +291,12 @@ export const en: Translations = {
     activeCountTemplate: '{n}+ devs subscribed',
     alreadySubscribed: '✓ This email is already subscribed and active—no need to re-verify!',
     siteXRole: '@Antigravity_res · Live Reset Bot & Tips',
+    previewBadge: 'SAMPLE ALERT · <60s',
+    previewSubject: '⚡ [CONFIRMED] Google Antigravity Global Quota Reset',
+    previewSnippet: 'Includes verified X source proof, exact UTC & local reset timestamp, and affected tier scope (Global / Pro).',
+    previewPerk1: 'Official X proof link',
+    previewPerk2: 'Confirmed & planned',
+    previewPerk3: '1-click unsubscribe',
   },
 
   timelineUi: {

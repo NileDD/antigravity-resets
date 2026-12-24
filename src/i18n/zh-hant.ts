@@ -291,6 +291,12 @@ export const zhHant: Translations = {
     activeCountTemplate: '已有 {n}+ 開發者訂閱',
     alreadySubscribed: '✓ 此信箱已在訂閱名單中，無需重複驗證！',
     siteXRole: '@Antigravity_res · 本站即時播報與省額度快訊',
+    previewBadge: '通知信件預覽 · 秒級送達',
+    previewSubject: '⚡ [官方實證] Google Antigravity 全球配額已重置',
+    previewSnippet: '內含官方原推直連證明、精確本地與 UTC 重置時間，以及影響層級範圍（全員 / Pro），依語系自動寄送。',
+    previewPerk1: '附官方原推直連',
+    previewPerk2: '實證 + 預告雙推播',
+    previewPerk3: '零廣告 · 一鍵退訂',
   },
 
   timelineUi: {

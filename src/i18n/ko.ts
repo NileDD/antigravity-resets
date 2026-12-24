@@ -291,6 +291,12 @@ export const ko: Translations = {
     activeCountTemplate: '{n}+명 개발자 구독 중',
     alreadySubscribed: '✓ 이미 구독이 활성화된 이메일입니다(재인증 불필요)!',
     siteXRole: '@Antigravity_res · 본 사이트 실시간 알림 봇',
+    previewBadge: '알림 메일 미리보기 · 즉시 발송',
+    previewSubject: '⚡ [공식 확인] Google Antigravity 글로벌 쿼터 리셋',
+    previewSnippet: '공식 X 원문 링크, 정확한 UTC 및 현지 리셋 시각, 적용 플랜 범위(전체 / Pro)를 선택한 언어로 즉시 전송합니다.',
+    previewPerk1: '공식 X 출처 링크 포함',
+    previewPerk2: '확정·예고 모두 발송',
+    previewPerk3: '원클릭 수신 거부',
   },
 
   timelineUi: {

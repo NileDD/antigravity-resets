@@ -53,6 +53,46 @@ const clientI18n = {
       </p>
     </div>
 
+    <!-- Live Alert Email Preview Card (fills card balance + shows real deliverable) -->
+    <div class="rounded-xl border border-[var(--border-subtle)] bg-[var(--bg-canvas)]/70 dark:bg-black/30 overflow-hidden shadow-[inset_0_1px_0_rgba(255,255,255,0.04)]">
+      <div class="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-[var(--border-subtle)] bg-[var(--bg-subtle)]/55 text-[11px] font-mono">
+        <div class="flex items-center gap-2 min-w-0 text-[var(--text-secondary)]">
+          <span class="relative flex h-2 w-2 shrink-0">
+            <span class="animate-beacon-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400/80"></span>
+            <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+          </span>
+          <span class="truncate">alerts@reset-antigravity.com</span>
+        </div>
+        <span class="shrink-0 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-amber-500/12 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+          {s.previewBadge}
+        </span>
+      </div>
+
+      <div class="px-3.5 py-3 space-y-1.5">
+        <div class="text-xs sm:text-[13px] font-semibold text-[var(--text-primary)] leading-snug">
+          {s.previewSubject}
+        </div>
+        <p class="text-xs text-[var(--text-muted)] leading-relaxed">
+          {s.previewSnippet}
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-3 gap-1.5 px-3.5 py-2.5 border-t border-[var(--border-subtle)]/80 bg-[var(--bg-subtle)]/25 text-[11px] font-mono text-[var(--text-secondary)]">
+        <div class="flex items-center gap-1.5">
+          <span class="text-emerald-600 dark:text-emerald-400">✓</span>
+          <span class="truncate">{s.previewPerk1}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-amber-600 dark:text-amber-300">✓</span>
+          <span class="truncate">{s.previewPerk2}</span>
+        </div>
+        <div class="flex items-center gap-1.5">
+          <span class="text-cyan-600 dark:text-cyan-400">✓</span>
+          <span class="truncate">{s.previewPerk3}</span>
+        </div>
+      </div>
+    </div>
+
     <!-- Form Container (novalidate to suppress native browser bubbles) -->
     <form id="subscribe-form" class="space-y-3" novalidate data-locale={locale} data-i18n={JSON.stringify(clientI18n)}>
       <div class="flex flex-col sm:flex-row gap-2.5">
@@ -117,60 +157,83 @@ const clientI18n = {
       </p>
     </div>
 
-    <!-- Official accounts ribbon -->
+    <!-- Official accounts ribbon (Real locally cached 400x400 X avatars) -->
     <div class="space-y-2.5">
       <a
         href="https://x.com/Antigravity_res"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center justify-between p-3.5 rounded-xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-500/30 transition-colors group"
+        class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-500/[0.06] hover:bg-amber-500/[0.11] border border-amber-500/30 transition-colors group"
       >
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-full bg-amber-500/15 border border-amber-500/35 flex items-center justify-center text-amber-700 dark:text-amber-300 font-mono text-xs font-bold">
-            ⚡
-          </div>
-          <div>
-            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">Antigravity Resets</div>
-            <div class="text-xs font-mono text-[var(--text-muted)]">{s.siteXRole}</div>
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <img
+            src="/avatars/antigravity-res.jpg"
+            alt="Antigravity Resets (@Antigravity_res)"
+            width="40"
+            height="40"
+            loading="lazy"
+            decoding="async"
+            class="w-10 h-10 rounded-full object-cover shrink-0 ring-2 ring-amber-400/50 shadow-[0_0_12px_-2px_rgba(251,191,36,0.45)]"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="flex items-center gap-1.5 text-sm font-bold text-[var(--text-primary)] group-hover:text-amber-600 dark:group-hover:text-amber-300 transition-colors">
+              <span class="truncate">Antigravity Resets</span>
+              <svg class="w-3.5 h-3.5 shrink-0 text-sky-500" viewBox="0 0 24 24" fill="currentColor" aria-label="Verified">
+                <path d="M22.25 12c0-1.43-.88-2.67-2.19-3.34.46-1.39.2-2.9-.81-3.91s-2.52-1.27-3.91-.81c-.66-1.31-1.91-2.19-3.34-2.19s-2.67.88-3.33 2.19c-1.4-.46-2.91-.2-3.92.81s-1.26 2.52-.8 3.91c-1.31.67-2.2 1.91-2.2 3.34s.89 2.67 2.2 3.34c-.46 1.39-.21 2.9.8 3.91s2.52 1.26 3.91.81c.67 1.31 1.91 2.19 3.34 2.19s2.68-.88 3.34-2.19c1.39.45 2.9.2 3.91-.81s1.27-2.52.81-3.91c1.31-.67 2.19-1.91 2.19-3.34zm-11.71 4.2L6.8 12.46l1.41-1.42 2.26 2.26 4.8-5.23 1.47 1.36-6.2 6.77z" />
+              </svg>
+            </div>
+            <div class="text-xs font-mono text-[var(--text-muted)] truncate">{s.siteXRole}</div>
           </div>
         </div>
-        <span class="text-sm font-mono text-amber-600 dark:text-amber-300 group-hover:translate-x-0.5 transition-transform">↗</span>
+        <span class="shrink-0 text-sm font-mono text-amber-600 dark:text-amber-300 group-hover:translate-x-0.5 transition-transform">↗</span>
       </a>
 
       <a
         href="https://x.com/_mohansolo"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
+        class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
       >
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-full bg-cyan-500/12 border border-cyan-500/25 flex items-center justify-center text-cyan-700 dark:text-cyan-400 font-mono text-xs font-bold">
-            VM
-          </div>
-          <div>
-            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors">Varun Mohan</div>
-            <div class="text-xs font-mono text-[var(--text-muted)]">@_mohansolo · Antigravity Lead</div>
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <img
+            src="/avatars/mohansolo.jpg"
+            alt="Varun Mohan (@_mohansolo)"
+            width="40"
+            height="40"
+            loading="lazy"
+            decoding="async"
+            class="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-[var(--border-strong)]"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-cyan-600 dark:group-hover:text-cyan-400 transition-colors truncate">Varun Mohan</div>
+            <div class="text-xs font-mono text-[var(--text-muted)] truncate">@_mohansolo · Antigravity Lead</div>
           </div>
         </div>
-        <span class="text-sm font-mono text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform">↗</span>
+        <span class="shrink-0 text-sm font-mono text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition-transform">↗</span>
       </a>
 
       <a
         href="https://x.com/kevinhou22"
         target="_blank"
         rel="noopener noreferrer"
-        class="flex items-center justify-between p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
+        class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--bg-subtle)] hover:bg-[var(--bg-surface-hover)] border border-[var(--border-subtle)] transition-colors group"
       >
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-full bg-emerald-500/12 border border-emerald-500/25 flex items-center justify-center text-emerald-700 dark:text-emerald-400 font-mono text-xs font-bold">
-            KH
-          </div>
-          <div>
-            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors">Kevin Hou</div>
-            <div class="text-xs font-mono text-[var(--text-muted)]">@kevinhou22 · Antigravity Team</div>
+        <div class="flex items-center gap-3 min-w-0 flex-1">
+          <img
+            src="/avatars/kevinhou22.jpg"
+            alt="Kevin Hou (@kevinhou22)"
+            width="40"
+            height="40"
+            loading="lazy"
+            decoding="async"
+            class="w-10 h-10 rounded-full object-cover shrink-0 ring-1 ring-[var(--border-strong)]"
+          />
+          <div class="min-w-0 flex-1">
+            <div class="text-sm font-bold text-[var(--text-primary)] group-hover:text-emerald-600 dark:group-hover:text-emerald-400 transition-colors truncate">Kevin Hou</div>
+            <div class="text-xs font-mono text-[var(--text-muted)] truncate">@kevinhou22 · Antigravity Team</div>
           </div>
         </div>
-        <span class="text-sm font-mono text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">↗</span>
+        <span class="shrink-0 text-sm font-mono text-emerald-600 dark:text-emerald-400 group-hover:translate-x-0.5 transition-transform">↗</span>
       </a>
     </div>
 

@@ -291,6 +291,12 @@ export const ja: Translations = {
     activeCountTemplate: '{n}人以上が購読中',
     alreadySubscribed: '✓ このメールアドレスはすでに登録済みです（再確認不要）！',
     siteXRole: '@Antigravity_res · 当サイト公式ボット & 速報',
+    previewBadge: '通知メール見本 · 即時配信',
+    previewSubject: '⚡ [公式確認] Google Antigravity グローバルクォータリセット',
+    previewSnippet: '公式 X 投稿の直接リンク、正確な UTC・ローカル時刻、対象プラン範囲（全体 / Pro）を選択言語で即時お届けします。',
+    previewPerk1: '公式 X 根拠リンク付',
+    previewPerk2: '確定・予告どちらも配信',
+    previewPerk3: '1クリック配信停止',
   },
 
   timelineUi: {

@@ -1,6 +1,7 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
 import type { ResetItem } from '../lib/telemetry-client';
+import HolidayOrnament from './HolidayOrnament.astro';
 
 interface Props {
   locale?: Locale;
@@ -25,12 +26,13 @@ const initialMedianDays = (medianIntervalSeconds / 86400).toFixed(1);
 
 <div
   id="countdown"
-  class="openstatus-card p-5 md:p-6 h-full flex flex-col justify-between gap-4"
+  class="relative openstatus-card p-5 md:p-6 h-full flex flex-col justify-between gap-4"
   data-last-reset={lastResetIso}
   data-median-interval={medianIntervalSeconds}
   data-locale={locale}
   data-i18n={JSON.stringify(c)}
 >
+  <HolidayOrnament variant="hat-card" position="top-left" />
   <!-- Card Header -->
   <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
     <div class="flex items-center gap-2 min-w-0 text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">

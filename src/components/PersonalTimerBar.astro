@@ -1,5 +1,6 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
+import HolidayOrnament from './HolidayOrnament.astro';
 
 interface Props {
   locale?: Locale;
@@ -15,8 +16,9 @@ const p = translations[locale].personalTimer;
   id="personal-timer-bar"
   data-locale={locale}
   data-i18n={JSON.stringify(p)}
-  class:list={['openstatus-card flex flex-col justify-between gap-3', stacked ? 'h-full p-5 md:p-6 gap-4' : 'px-4 md:px-5 py-3 sm:flex-row sm:items-center']}
+  class:list={['relative openstatus-card flex flex-col justify-between gap-3', stacked ? 'h-full p-5 md:p-6 gap-4' : 'px-4 md:px-5 py-3 sm:flex-row sm:items-center']}
 >
+  <HolidayOrnament variant="hat-card" position="top-left" />
   <div class="flex items-start sm:items-center gap-3 min-w-0">
     <div class="w-8 h-8 rounded-lg bg-cyan-500/12 border border-cyan-500/25 flex items-center justify-center text-cyan-600 dark:text-cyan-400 shrink-0">
       <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">

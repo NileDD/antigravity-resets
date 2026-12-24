@@ -1,5 +1,6 @@
 ---
 import { translations, LOCALE_META, localePath, type Locale } from '../i18n/translations';
+import HolidayOrnament from './HolidayOrnament.astro';
 
 interface Props {
   locale?: Locale;
@@ -31,7 +32,8 @@ const clientI18n = {
 
 <section id="subscribe" class="grid grid-cols-1 lg:grid-cols-12 gap-4 md:gap-6 items-stretch">
   <!-- Left Card (Col 7): Email Subscription with Double Opt-In -->
-  <div class="lg:col-span-7 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
+  <div class="relative lg:col-span-7 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
+    <HolidayOrnament variant="hat-card" position="top-left" />
     <div class="space-y-2">
       <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2 min-w-0 text-xs font-medium uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
@@ -141,7 +143,8 @@ const clientI18n = {
   </div>
 
   <!-- Right Card (Col 5): X (Twitter) Official Broadcast Alerts -->
-  <div class="lg:col-span-5 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
+  <div class="relative lg:col-span-5 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
+    <HolidayOrnament variant="hat-card" position="top-right" />
     <div class="space-y-2">
       <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
         <svg class="w-4 h-4 text-[var(--text-primary)] shrink-0" fill="currentColor" viewBox="0 0 24 24">

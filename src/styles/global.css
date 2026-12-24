@@ -281,19 +281,33 @@ html[data-holiday="1"] .holiday-top-ribbon {
   );
 }
 
-/* Rich festive ambient glow in both Dark & Light modes during Dec 20 – Jan 2 */
+/* Rich festive ambient glow spanning the ENTIRE viewport & scroll depth during Dec 20 – Jan 2 */
 html[data-holiday="1"].dark {
-  --ambient-glow:
-    radial-gradient(ellipse 65% 38% at 15% -5%, rgba(220, 38, 38, 0.16), transparent 68%),
-    radial-gradient(ellipse 70% 42% at 52% -8%, rgba(245, 158, 11, 0.18), transparent 70%),
-    radial-gradient(ellipse 55% 35% at 88% 4%, rgba(16, 185, 129, 0.14), transparent 68%);
+  --ambient-glow: none;
 }
 
 html[data-holiday="1"].light {
-  --ambient-glow:
-    radial-gradient(ellipse 65% 38% at 14% -4%, rgba(220, 38, 38, 0.12), transparent 68%),
-    radial-gradient(ellipse 70% 40% at 52% -8%, rgba(217, 119, 6, 0.16), transparent 70%),
-    radial-gradient(ellipse 55% 35% at 88% 4%, rgba(5, 150, 105, 0.12), transparent 68%);
+  --ambient-glow: none;
+}
+
+html[data-holiday="1"].dark #holiday-ambient-aurora {
+  background-image:
+    radial-gradient(ellipse 46% 52% at 6% 18%, rgba(220, 38, 38, 0.22), transparent 72%),
+    radial-gradient(ellipse 46% 54% at 94% 22%, rgba(16, 185, 129, 0.20), transparent 72%),
+    radial-gradient(ellipse 68% 38% at 50% -4%, rgba(245, 158, 11, 0.20), transparent 70%),
+    radial-gradient(ellipse 48% 50% at 8% 82%, rgba(16, 185, 129, 0.18), transparent 72%),
+    radial-gradient(ellipse 48% 52% at 92% 84%, rgba(220, 38, 38, 0.20), transparent 72%),
+    radial-gradient(ellipse 60% 34% at 50% 102%, rgba(245, 158, 11, 0.15), transparent 72%);
+}
+
+html[data-holiday="1"].light #holiday-ambient-aurora {
+  background-image:
+    radial-gradient(ellipse 46% 52% at 6% 18%, rgba(220, 38, 38, 0.14), transparent 72%),
+    radial-gradient(ellipse 46% 54% at 94% 22%, rgba(5, 150, 105, 0.14), transparent 72%),
+    radial-gradient(ellipse 68% 38% at 50% -4%, rgba(217, 119, 6, 0.16), transparent 70%),
+    radial-gradient(ellipse 48% 50% at 8% 82%, rgba(5, 150, 105, 0.13), transparent 72%),
+    radial-gradient(ellipse 48% 52% at 92% 84%, rgba(220, 38, 38, 0.13), transparent 72%),
+    radial-gradient(ellipse 60% 34% at 50% 102%, rgba(217, 119, 6, 0.12), transparent 72%);
 }
 
 .holiday-title-gradient {
@@ -317,6 +331,11 @@ html.light .holiday-title-gradient {
   50% { opacity: 0.45; }
 }
 
+@keyframes snowman-sway {
+  0%, 100% { transform: rotate(-2deg); }
+  50% { transform: rotate(2.4deg); }
+}
+
 .holiday-twinkle {
   animation: holiday-twinkle 2.4s ease-in-out infinite;
 }
@@ -325,12 +344,18 @@ html.light .holiday-title-gradient {
   animation: holiday-twinkle 2.8s ease-in-out infinite;
 }
 
+.holiday-snowman-sway {
+  transform-origin: bottom center;
+  animation: snowman-sway 4.2s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #holiday-snow-canvas {
     display: none !important;
   }
   .holiday-twinkle,
-  .holiday-bulb {
+  .holiday-bulb,
+  .holiday-snowman-sway {
     animation: none;
   }
 }

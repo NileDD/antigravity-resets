@@ -1,6 +1,14 @@
 import { jsonResponse, sha256Hex, type Env, type ResetItem, type WatchBannerItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
 import { isSafeWatchBannerHref, parseActiveWatchBanner, purgeResetsEdgeCache, WATCH_BANNER_KV_KEY } from './resets.ts';
 import { dispatchVerificationEmail } from './subscribe.ts';
+import {
+  findMatchingVisitorBlock,
+  loadVisitorBlocks,
+  normalizeBlockMessage,
+  normalizeIpHash,
+  saveVisitorBlocks,
+  type VisitorBlockEntry
+} from './visitor-blocks.ts';
 
 const WATCH_BANNER_LOCALES: WatchBannerLocale[] = ['en', 'zh', 'zh-Hant', 'ja', 'ko'];
 const DEFAULT_OPS_NOTIFY_EMAIL = 'zixiagdai@gmail.com';
@@ -430,6 +438,7 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
   let recentVisits: Array<{ day: string; pv: number; uv: number; admin_pv: number }> = [];
   let recentVisitors: Array<{
     day: string;
+    ip_hash: string;
     visitor_id: string;
     hits: number;
     country: string;
@@ -438,7 +447,10 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     device: string;
     is_admin: number;
     last_seen_at: string;
+    blocked: boolean;
+    block_message: string;
   }> = [];
+  let visitorBlocks: VisitorBlockEntry[] = [];
   let recentLocaleBreakdown: Array<{ locale: string; pv: number }> = [];
   let recentTopPages: Array<{ page_path: string; locale: string; pv: number }> = [];
 
@@ -460,13 +472,16 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     ).all<{ day: string; pv: number; uv: number; admin_pv: number }>();
     recentVisits = visitRows || [];
 
+    visitorBlocks = await loadVisitorBlocks(env, { bypassCache: true });
+
     const { results: visitorRows } = await env.DB.prepare(
-      `SELECT day, substr(ip_hash, 1, 8) as visitor_id, hits, country, city, referer, device, is_admin, last_seen_at
+      `SELECT day, ip_hash, substr(ip_hash, 1, 8) as visitor_id, hits, country, city, referer, device, is_admin, last_seen_at
        FROM daily_visit_uniques
        ORDER BY day DESC, hits DESC, last_seen_at DESC
        LIMIT 100`
     ).all<{
       day: string;
+      ip_hash: string;
       visitor_id: string;
       hits: number;
       country: string;
@@ -476,7 +491,14 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
       is_admin: number;
       last_seen_at: string;
     }>();
-    recentVisitors = visitorRows || [];
+    recentVisitors = (visitorRows || []).map((row) => {
+      const matchedBlock = findMatchingVisitorBlock(row.ip_hash || row.visitor_id || '', visitorBlocks);
+      return {
+        ...row,
+        blocked: Boolean(matchedBlock),
+        block_message: matchedBlock?.message || ''
+      };
+    });
 
     try {
       const sevenDaysAgo = new Date(hktNow.getTime() - 6 * 24 * 3600 * 1000).toISOString().slice(0, 10);
@@ -521,9 +543,84 @@ export async function handleAdminOverview(request: Request, env: Env): Promise<R
     totalPv,
     recentVisits,
     recentVisitors,
+    visitorBlocks,
     recentLocaleBreakdown,
     recentTopPages
   });
+}
+
+export async function handleAdminGetVisitorBlocks(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+  const blocks = await loadVisitorBlocks(env, { bypassCache: true });
+  return jsonResponse({ blocks });
+}
+
+export async function handleAdminPutVisitorBlocks(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: any;
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const ipHash = normalizeIpHash(body?.ipHash ?? body?.ip_hash);
+  if (!ipHash) {
+    return jsonResponse({ error: 'Valid ipHash (8-32 hex characters) is required' }, 400);
+  }
+
+  const message = normalizeBlockMessage(body?.message);
+  const existing = await loadVisitorBlocks(env, { bypassCache: true });
+  const next = existing.filter((item) => item.ipHash !== ipHash);
+  const entry: VisitorBlockEntry = {
+    ipHash,
+    message,
+    createdAt: new Date().toISOString()
+  };
+  next.unshift(entry);
+
+  await saveVisitorBlocks(env, next);
+  return jsonResponse({ success: true, block: entry, blocks: next });
+}
+
+export async function handleAdminDeleteVisitorBlocks(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: any = {};
+  try {
+    const text = await request.text();
+    if (text.trim()) {
+      body = JSON.parse(text);
+    }
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  if (body?.clearAll === true) {
+    await saveVisitorBlocks(env, []);
+    return jsonResponse({ success: true, cleared: true, blocks: [] });
+  }
+
+  const url = new URL(request.url);
+  const rawTarget = body?.ipHash ?? body?.ip_hash ?? url.searchParams.get('ipHash') ?? '';
+  const target = normalizeIpHash(rawTarget);
+  if (!target) {
+    return jsonResponse({ error: 'Valid ipHash (8-32 hex characters) or clearAll=true is required' }, 400);
+  }
+
+  const existing = await loadVisitorBlocks(env, { bypassCache: true });
+  const next = existing.filter(
+    (item) => item.ipHash !== target && !item.ipHash.startsWith(target) && !target.startsWith(item.ipHash)
+  );
+  await saveVisitorBlocks(env, next);
+  return jsonResponse({ success: true, removed: target, blocks: next });
 }
 
 interface GrowthItem {

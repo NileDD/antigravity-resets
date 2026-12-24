@@ -846,6 +846,142 @@ test('Admin Ops Notify - enforces Bearer auth, honest 503/502 errors, default re
   }
 });
 
+test('API Worker - visitor ip_hash blocklist renders custom HTML/JSON, exempts admin, and supports PUT/GET/DELETE', async () => {
+  const { computeClientIpHash } = await import('../src/api/resets.ts');
+  const { clearVisitorBlockCache } = await import('../src/api/visitor-blocks.ts');
+
+  const kvStore = new Map();
+  const fakeDb = {
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...params) {
+          args = params;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM system_kv')) {
+            const val = kvStore.get(args[0]);
+            return val !== undefined ? { value: val, updated_at: '2026-12-24 10:00:00' } : null;
+          }
+          return null;
+        },
+        async all() {
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('INSERT INTO system_kv')) {
+            kvStore.set(args[0], args[1]);
+          } else if (sql.includes('DELETE FROM system_kv')) {
+            kvStore.delete(args[0]);
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+
+  const env = {
+    DB: fakeDb,
+    ADMIN_TOKEN: 'secret-adm',
+    IP_HASH_SALT: 'block-test-salt',
+    ASSETS: {
+      async fetch() {
+        return new Response('<html>normal page</html>', {
+          status: 200,
+          headers: { 'Content-Type': 'text/html; charset=utf-8' }
+        });
+      }
+    }
+  };
+  const ctx = { waitUntil() {} };
+
+  const friendReq = new Request('https://reset-antigravity.com/', {
+    headers: { 'cf-connecting-ip': '203.0.113.77' }
+  });
+  const friendHash = await computeClientIpHash(friendReq, env);
+
+  // 1. Add block rule via admin API
+  const putRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/visitor-blocks', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+      body: JSON.stringify({ ipHash: friendHash, message: 'HSYPIG' })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(putRes.status, 200);
+  const putBody = await putRes.json();
+  assert.equal(putBody.success, true);
+  assert.equal(putBody.blocks.length, 1);
+
+  // 2. Blocked visitor gets 403 HTML with HSYPIG and no-store cache headers
+  clearVisitorBlockCache();
+  const blockedPageRes = await worker.fetch(friendReq, env, ctx);
+  assert.equal(blockedPageRes.status, 403);
+  assert.match(blockedPageRes.headers.get('Cache-Control') || '', /no-store/);
+  const blockedHtml = await blockedPageRes.text();
+  assert.ok(blockedHtml.includes('HSYPIG'));
+
+  // 3. Blocked visitor hitting /api/resets gets 403 JSON
+  const blockedApiRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/resets', {
+      headers: { 'cf-connecting-ip': '203.0.113.77' }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(blockedApiRes.status, 403);
+  const blockedJson = await blockedApiRes.json();
+  assert.equal(blockedJson.blocked, true);
+  assert.equal(blockedJson.error, 'HSYPIG');
+
+  // 4. Other visitor is NOT blocked
+  const otherRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/', {
+      headers: { 'cf-connecting-ip': '198.51.100.9' }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(otherRes.status, 200);
+  assert.ok((await otherRes.text()).includes('normal page'));
+
+  // 5. Admin paths & admin token always bypass block even from blocked IP
+  const adminPageRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/admin/', {
+      headers: { 'cf-connecting-ip': '203.0.113.77' }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(adminPageRes.status, 200);
+
+  const adminTokenRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/', {
+      headers: { 'cf-connecting-ip': '203.0.113.77', 'X-Agy-Admin': 'secret-adm' }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(adminTokenRes.status, 200);
+
+  // 6. Unblock via DELETE restores normal access immediately
+  const delRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/visitor-blocks', {
+      method: 'DELETE',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+      body: JSON.stringify({ ipHash: friendHash })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(delRes.status, 200);
+  const restoredRes = await worker.fetch(friendReq, env, ctx);
+  assert.equal(restoredRes.status, 200);
+});
+
 test('API Worker - handleGetResets aggregates all-time geo countries, excludes admin/invalid codes, and degrades gracefully', async () => {
   const ctx = { waitUntil() {}, passThroughOnException() {} };
   const rawRows = [

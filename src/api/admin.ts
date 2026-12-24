@@ -1,4 +1,4 @@
-import { jsonResponse, sha256Hex, type Env, type ResetItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
+import { jsonResponse, sha256Hex, type Env, type ResetItem, type WatchBannerItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
 import { isSafeWatchBannerHref, parseActiveWatchBanner, purgeResetsEdgeCache, WATCH_BANNER_KV_KEY } from './resets.ts';
 import { dispatchVerificationEmail } from './subscribe.ts';
 
@@ -730,32 +730,76 @@ export async function handleAdminPutWatchBanner(request: Request, env: Env): Pro
     return jsonResponse({ error: 'Valid banner id (2-64 chars, alphanumeric/._-) is required' }, 400);
   }
 
-  const localizedBody = normalizeLocalizedField(body?.body, body?.locales, 'body', 280);
-  if (!localizedBody) {
-    return jsonResponse({ error: 'At least one non-empty body translation is required' }, 400);
+  const buildItem = (raw: any, fallbackItemId: string): { item?: WatchBannerItem; error?: string } => {
+    const localizedBody = normalizeLocalizedField(raw?.body, raw?.locales, 'body', 280);
+    if (!localizedBody) {
+      return { error: 'At least one non-empty body translation is required for each banner item' };
+    }
+
+    const localizedTag = normalizeLocalizedField(raw?.tag, raw?.locales, 'tag', 48) || {
+      en: 'BREAKING',
+      zh: '官方动态',
+      'zh-Hant': '官方動態',
+      ja: '公式速報',
+      ko: '공식 속보'
+    };
+
+    const localizedCta = normalizeLocalizedField(raw?.ctaLabel, raw?.locales, 'ctaLabel', 64) || {
+      en: 'Read details →',
+      zh: '查看详情 →',
+      'zh-Hant': '查看詳情 →',
+      ja: '詳細を見る →',
+      ko: '자세히 보기 →'
+    };
+
+    const ctaHref = typeof raw?.ctaHref === 'string' && raw.ctaHref.trim()
+      ? raw.ctaHref.trim()
+      : '#helium-guide';
+    if (!isSafeWatchBannerHref(ctaHref)) {
+      return { error: 'ctaHref must be a relative path/hash or http(s) URL' };
+    }
+
+    const rawItemId = typeof raw?.id === 'string' ? raw.id.trim() : '';
+    const itemId = /^[a-zA-Z0-9._-]{2,64}$/.test(rawItemId) ? rawItemId : fallbackItemId;
+
+    return {
+      item: {
+        id: itemId,
+        tag: localizedTag,
+        body: localizedBody,
+        ctaLabel: localizedCta,
+        ctaHref
+      }
+    };
+  };
+
+  const items: WatchBannerItem[] = [];
+  if (Array.isArray(body?.items)) {
+    if (body.items.length === 0 || body.items.length > 5) {
+      return jsonResponse({ error: 'items must contain between 1 and 5 banner entries' }, 400);
+    }
+    for (let i = 0; i < body.items.length; i++) {
+      const built = buildItem(body.items[i], `${id}-${i + 1}`);
+      if (built.error || !built.item) {
+        return jsonResponse({ error: built.error || 'Invalid banner item' }, 400);
+      }
+      items.push(built.item);
+    }
+  } else {
+    const built = buildItem(body, id);
+    if (built.error || !built.item) {
+      return jsonResponse({ error: built.error || 'Invalid banner payload' }, 400);
+    }
+    items.push(built.item);
   }
 
-  const localizedTag = normalizeLocalizedField(body?.tag, body?.locales, 'tag', 48) || {
-    en: 'BREAKING',
-    zh: '官方动态',
-    'zh-Hant': '官方動態',
-    ja: '公式速報',
-    ko: '공식 속보'
-  };
-
-  const localizedCta = normalizeLocalizedField(body?.ctaLabel, body?.locales, 'ctaLabel', 64) || {
-    en: 'Read details →',
-    zh: '查看详情 →',
-    'zh-Hant': '查看詳情 →',
-    ja: '詳細を見る →',
-    ko: '자세히 보기 →'
-  };
-
-  const ctaHref = typeof body?.ctaHref === 'string' && body.ctaHref.trim()
-    ? body.ctaHref.trim()
-    : '#helium-guide';
-  if (!isSafeWatchBannerHref(ctaHref)) {
-    return jsonResponse({ error: 'ctaHref must be a relative path/hash or http(s) URL' }, 400);
+  let rotateMs = 6000;
+  if (body?.rotateMs !== undefined && body?.rotateMs !== null) {
+    const parsedRotate = Number(body.rotateMs);
+    if (!Number.isFinite(parsedRotate) || parsedRotate < 3000 || parsedRotate > 30000) {
+      return jsonResponse({ error: 'rotateMs must be a number between 3000 and 30000' }, 400);
+    }
+    rotateMs = Math.round(parsedRotate);
   }
 
   let expiresAt: string | null = null;
@@ -767,12 +811,15 @@ export async function handleAdminPutWatchBanner(request: Request, env: Env): Pro
     expiresAt = new Date(parsedExp).toISOString();
   }
 
+  const primary = items[0];
   const record: WatchBannerOverride = {
     id,
-    tag: localizedTag,
-    body: localizedBody,
-    ctaLabel: localizedCta,
-    ctaHref,
+    tag: primary.tag,
+    body: primary.body,
+    ctaLabel: primary.ctaLabel,
+    ctaHref: primary.ctaHref,
+    items,
+    rotateMs,
     expiresAt,
     updatedAt: new Date().toISOString()
   };

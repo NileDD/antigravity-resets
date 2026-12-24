@@ -43,13 +43,13 @@ const dateLocale = LOCALE_META[locale].dateLocale;
   </div>
 </div>
 
-<!-- Community Watch Banner (shown when no active official planned notice) -->
+<!-- Community Watch Banner (shown when no active official planned notice; supports multi-item carousel) -->
 <div
   id="community-watch-banner"
   class="mb-4 rounded-xl border border-cyan-500/30 bg-cyan-500/[0.06] dark:bg-cyan-500/[0.07] px-4 py-3 transition-all"
 >
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-    <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+    <div id="community-watch-content" class="flex items-start sm:items-center gap-2.5 min-w-0 transition-opacity duration-200">
       <span class="inline-flex items-center gap-1.5 shrink-0 px-2.5 py-1 rounded-md text-xs font-mono font-semibold tracking-wide bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30">
         <span class="w-1.5 h-1.5 rounded-full bg-cyan-500"></span>
         <span id="community-watch-tag">{t.watchTag}</span>
@@ -59,7 +59,7 @@ const dateLocale = LOCALE_META[locale].dateLocale;
       </p>
     </div>
 
-    <div class="flex items-center gap-3 shrink-0 text-xs font-mono">
+    <div class="flex items-center gap-2.5 shrink-0 text-xs font-mono">
       <a
         id="community-watch-cta"
         href="#helium-guide"
@@ -67,6 +67,28 @@ const dateLocale = LOCALE_META[locale].dateLocale;
       >
         {t.watchFaqLink}
       </a>
+      <div
+        id="community-watch-pager"
+        class="hidden items-center gap-0.5 rounded-md border border-cyan-500/25 bg-cyan-500/10 px-1 py-0.5 text-[11px] text-cyan-700 dark:text-cyan-300 select-none"
+      >
+        <button
+          type="button"
+          id="community-watch-prev"
+          aria-label="Previous alert"
+          class="px-1 leading-none hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          ‹
+        </button>
+        <span id="community-watch-index" class="px-0.5 tabular-nums">1/2</span>
+        <button
+          type="button"
+          id="community-watch-next"
+          aria-label="Next alert"
+          class="px-1 leading-none hover:text-[var(--text-primary)] cursor-pointer"
+        >
+          ›
+        </button>
+      </div>
       <button
         type="button"
         id="community-watch-close"
@@ -80,7 +102,7 @@ const dateLocale = LOCALE_META[locale].dateLocale;
 </div>
 
 <script>
-  import { fetchTelemetry, pickEventSummary, normalizeClientLocale } from '../lib/telemetry-client';
+  import { fetchTelemetry, pickEventSummary, normalizeClientLocale, type WatchBannerItem } from '../lib/telemetry-client';
 
   function isSafeHref(href: string): boolean {
     const trimmed = href.trim();
@@ -92,13 +114,26 @@ const dateLocale = LOCALE_META[locale].dateLocale;
   function initPlannedBanner() {
     const banner = document.getElementById('planned-notice-banner');
     const watchBanner = document.getElementById('community-watch-banner');
+    const watchContent = document.getElementById('community-watch-content');
     const watchClose = document.getElementById('community-watch-close');
     const watchTagEl = document.getElementById('community-watch-tag');
     const watchBodyEl = document.getElementById('community-watch-body');
     const watchCtaEl = document.getElementById('community-watch-cta') as HTMLAnchorElement | null;
+    const watchPager = document.getElementById('community-watch-pager');
+    const watchPrev = document.getElementById('community-watch-prev');
+    const watchNext = document.getElementById('community-watch-next');
+    const watchIndexEl = document.getElementById('community-watch-index');
     if (!banner) return;
 
     let activeDismissKey = 'agy_watch_subagents_dismissed';
+    let rotateTimer: number | null = null;
+
+    const stopRotation = () => {
+      if (rotateTimer !== null) {
+        window.clearInterval(rotateTimer);
+        rotateTimer = null;
+      }
+    };
 
     if (watchBanner) {
       try {
@@ -107,6 +142,7 @@ const dateLocale = LOCALE_META[locale].dateLocale;
         }
       } catch {}
       watchClose?.addEventListener('click', () => {
+        stopRotation();
         watchBanner.classList.add('hidden');
         try { localStorage.setItem(activeDismissKey, '1'); } catch {}
       });
@@ -117,6 +153,41 @@ const dateLocale = LOCALE_META[locale].dateLocale;
     const summaryEl = document.getElementById('planned-notice-summary');
     const timeEl = document.getElementById('planned-notice-time');
     const linkEl = document.getElementById('planned-notice-link') as HTMLAnchorElement | null;
+
+    const applyWatchSlide = (slide: WatchBannerItem, idx: number, total: number, animate: boolean) => {
+      const render = () => {
+        const tagText = slide.tag?.[locale] || slide.tag?.en || '';
+        const bodyText = slide.body?.[locale] || slide.body?.en || '';
+        const ctaText = slide.ctaLabel?.[locale] || slide.ctaLabel?.en || '';
+
+        if (watchTagEl && tagText) watchTagEl.textContent = tagText;
+        if (watchBodyEl && bodyText) watchBodyEl.textContent = bodyText;
+        if (watchCtaEl && ctaText) watchCtaEl.textContent = ctaText;
+        if (watchCtaEl && slide.ctaHref && isSafeHref(slide.ctaHref)) {
+          watchCtaEl.href = slide.ctaHref;
+          if (/^https?:\/\//i.test(slide.ctaHref)) {
+            watchCtaEl.target = '_blank';
+            watchCtaEl.rel = 'noopener noreferrer';
+          } else {
+            watchCtaEl.removeAttribute('target');
+            watchCtaEl.removeAttribute('rel');
+          }
+        }
+        if (watchIndexEl && total > 1) {
+          watchIndexEl.textContent = `${idx + 1}/${total}`;
+        }
+      };
+
+      if (animate && watchContent) {
+        watchContent.style.opacity = '0';
+        window.setTimeout(() => {
+          render();
+          watchContent.style.opacity = '1';
+        }, 160);
+      } else {
+        render();
+      }
+    };
 
     fetchTelemetry()
       .then((data) => {
@@ -129,23 +200,12 @@ const dateLocale = LOCALE_META[locale].dateLocale;
             const notExpired = !wb.expiresAt || (Number.isFinite(Date.parse(wb.expiresAt)) && Date.parse(wb.expiresAt) > Date.now());
             if (notExpired) {
               activeDismissKey = `agy_watch_banner_${wb.id}`;
-              const tagText = wb.tag?.[locale] || wb.tag?.en || '';
-              const bodyText = wb.body?.[locale] || wb.body?.en || '';
-              const ctaText = wb.ctaLabel?.[locale] || wb.ctaLabel?.en || '';
+              const slides: WatchBannerItem[] = Array.isArray(wb.items) && wb.items.length > 0
+                ? wb.items
+                : [{ id: wb.id, tag: wb.tag, body: wb.body, ctaLabel: wb.ctaLabel, ctaHref: wb.ctaHref }];
 
-              if (watchTagEl && tagText) watchTagEl.textContent = tagText;
-              if (watchBodyEl && bodyText) watchBodyEl.textContent = bodyText;
-              if (watchCtaEl && ctaText) watchCtaEl.textContent = ctaText;
-              if (watchCtaEl && wb.ctaHref && isSafeHref(wb.ctaHref)) {
-                watchCtaEl.href = wb.ctaHref;
-                if (/^https?:\/\//i.test(wb.ctaHref)) {
-                  watchCtaEl.target = '_blank';
-                  watchCtaEl.rel = 'noopener noreferrer';
-                } else {
-                  watchCtaEl.removeAttribute('target');
-                  watchCtaEl.removeAttribute('rel');
-                }
-              }
+              let currentIdx = 0;
+              applyWatchSlide(slides[0], 0, slides.length, false);
 
               let dismissed = false;
               try {
@@ -153,13 +213,54 @@ const dateLocale = LOCALE_META[locale].dateLocale;
               } catch {}
               if (dismissed) {
                 watchBanner.classList.add('hidden');
-              } else {
-                watchBanner.classList.remove('hidden');
+                return;
+              }
+              watchBanner.classList.remove('hidden');
+
+              if (slides.length > 1) {
+                watchPager?.classList.remove('hidden');
+                watchPager?.classList.add('inline-flex');
+
+                const rotateMs = typeof wb.rotateMs === 'number' && wb.rotateMs >= 3000 ? wb.rotateMs : 6000;
+                const reducedMotion = typeof window.matchMedia === 'function'
+                  && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+                let paused = false;
+
+                const goTo = (nextIdx: number) => {
+                  currentIdx = (nextIdx + slides.length) % slides.length;
+                  applyWatchSlide(slides[currentIdx], currentIdx, slides.length, !reducedMotion);
+                };
+
+                const startRotation = () => {
+                  stopRotation();
+                  if (reducedMotion) return;
+                  rotateTimer = window.setInterval(() => {
+                    if (!paused && !document.hidden) {
+                      goTo(currentIdx + 1);
+                    }
+                  }, rotateMs);
+                };
+
+                watchPrev?.addEventListener('click', () => {
+                  goTo(currentIdx - 1);
+                  startRotation();
+                });
+                watchNext?.addEventListener('click', () => {
+                  goTo(currentIdx + 1);
+                  startRotation();
+                });
+                watchBanner.addEventListener('mouseenter', () => { paused = true; });
+                watchBanner.addEventListener('mouseleave', () => { paused = false; });
+                watchBanner.addEventListener('focusin', () => { paused = true; });
+                watchBanner.addEventListener('focusout', () => { paused = false; });
+
+                startRotation();
               }
             }
           }
           return;
         }
+        stopRotation();
         watchBanner?.classList.add('hidden');
 
         if (summaryEl) summaryEl.textContent = pickEventSummary(planned, locale);

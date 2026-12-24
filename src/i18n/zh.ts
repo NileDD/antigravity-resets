@@ -267,6 +267,21 @@ export const zh: Translations = {
     posterFooter: '数据开源协议：CC BY 4.0 · 来源：reset-antigravity.com',
   },
 
+  worldMapUi: {
+    kicker: '星轨访客遥测',
+    title: '全球访客足迹图',
+    litCountTemplate: '已点亮 {n} 个国家/地区',
+    totalVisitorsTemplate: '累计 {n} 位独立访客',
+    legendLow: '少',
+    legendHigh: '多',
+    loadingText: '正在同步全球访客足迹…',
+    defaultHint: '悬停或点击地图任意区域，查看真实访客分布',
+    visitedTemplate: '{visitors} 位独立访客 · {hits} 次访问',
+    unvisitedLabel: '静候首位访客点亮',
+    autoTrackNote: '建站累计永久点亮 · 新地区访客到达自动激活（不存明文 IP）',
+    chipsLabel: '已点亮地区:',
+  },
+
   subscribeUi: {
     emailKicker: '邮件秒级预警',
     socialKicker: '社交实时广播源',

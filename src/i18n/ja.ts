@@ -267,6 +267,21 @@ export const ja: Translations = {
     posterFooter: 'ライセンス: CC BY 4.0 · 出典: reset-antigravity.com',
   },
 
+  worldMapUi: {
+    kicker: '軌道ビジター計測',
+    title: 'グローバル訪問マップ',
+    litCountTemplate: '{n} か国・地域を点灯',
+    totalVisitorsTemplate: '累計 {n} ユニーク訪問者',
+    legendLow: '少',
+    legendHigh: '多',
+    loadingText: 'グローバル訪問データを同期中…',
+    defaultHint: '点灯している国・地域にカーソルを合わせるかタップして詳細を表示',
+    visitedTemplate: '{visitors} 名の訪問者 · {hits} 回アクセス',
+    unvisitedLabel: '初訪問のシグナル待機中',
+    autoTrackNote: '開設以来の累計 · 新しい地域からのアクセスで自動点灯（生 IP 非保存）',
+    chipsLabel: '点灯済み地域:',
+  },
+
   subscribeUi: {
     emailKicker: 'メール即時通知チャンネル',
     socialKicker: '公式ソーシャル配信',

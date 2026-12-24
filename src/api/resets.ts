@@ -318,11 +318,53 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
     watchBanner = null;
   }
 
+  let geo: {
+    totalCountries: number;
+    totalVisitors: number;
+    countries: Array<{ code: string; visitors: number; hits: number }>;
+  } = {
+    totalCountries: 0,
+    totalVisitors: 0,
+    countries: []
+  };
+  try {
+    const { results: geoRows } = await env.DB.prepare(
+      `SELECT UPPER(TRIM(country)) AS code,
+              COUNT(DISTINCT ip_hash) AS visitors,
+              COALESCE(SUM(hits), COUNT(*)) AS hits
+       FROM daily_visit_uniques
+       WHERE is_admin = 0
+         AND country IS NOT NULL
+         AND LENGTH(TRIM(country)) = 2
+         AND UPPER(TRIM(country)) NOT IN ('XX', 'T1')
+       GROUP BY UPPER(TRIM(country))
+       ORDER BY visitors DESC, hits DESC`
+    ).all<{ code: string; visitors: number; hits: number }>();
+
+    if (geoRows && geoRows.length > 0) {
+      const normalized = geoRows
+        .map((r) => ({
+          code: String(r.code || '').toUpperCase(),
+          visitors: Number(r.visitors || 0),
+          hits: Number(r.hits || 0)
+        }))
+        .filter((r) => /^[A-Z]{2}$/.test(r.code) && r.visitors > 0);
+      geo = {
+        totalCountries: normalized.length,
+        totalVisitors: normalized.reduce((sum, r) => sum + r.visitors, 0),
+        countries: normalized
+      };
+    }
+  } catch {
+    // Graceful empty fallback when daily_visit_uniques or country column is unavailable
+  }
+
   const body = JSON.stringify({
     items: items || [],
     latest: latestItem,
     planned: activePlanned,
     watchBanner,
+    geo,
     stats: {
       totalCount: allTimestamps ? allTimestamps.length : 0,
       averageIntervalSeconds,

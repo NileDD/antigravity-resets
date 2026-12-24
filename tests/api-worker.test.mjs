@@ -845,3 +845,87 @@ test('Admin Ops Notify - enforces Bearer auth, honest 503/502 errors, default re
     globalThis.fetch = prevFetch;
   }
 });
+
+test('API Worker - handleGetResets aggregates all-time geo countries, excludes admin/invalid codes, and degrades gracefully', async () => {
+  const ctx = { waitUntil() {}, passThroughOnException() {} };
+  const rawRows = [
+    { day: '2026-12-20', ip_hash: 'u1', country: 'CN', hits: 3, is_admin: 0 },
+    { day: '2026-12-21', ip_hash: 'u1', country: 'cn', hits: 2, is_admin: 0 }, // same user across 2 days -> 1 UV, 5 hits
+    { day: '2026-12-21', ip_hash: 'u2', country: 'CN', hits: 1, is_admin: 0 },
+    { day: '2026-12-21', ip_hash: 'u3', country: 'HK', hits: 4, is_admin: 0 },
+    { day: '2026-12-21', ip_hash: 'adm', country: 'JP', hits: 9, is_admin: 1 }, // admin excluded
+    { day: '2026-12-21', ip_hash: 'u4', country: 'XX', hits: 2, is_admin: 0 }, // unknown excluded
+    { day: '2026-12-21', ip_hash: 'u5', country: 'T1', hits: 1, is_admin: 0 }, // Tor excluded
+    { day: '2026-12-21', ip_hash: 'u6', country: '', hits: 1, is_admin: 0 },   // empty excluded
+  ];
+
+  const db = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() {
+          if (sql.includes('FROM tap_rate_limits')) return null;
+          if (sql.includes('COUNT(*) as cnt FROM subscribers')) return { cnt: 12 };
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM daily_visit_uniques')) {
+            const agg = new Map();
+            for (const r of rawRows) {
+              const code = String(r.country || '').trim().toUpperCase();
+              if (r.is_admin !== 0 || code.length !== 2 || code === 'XX' || code === 'T1') continue;
+              const entry = agg.get(code) || { ips: new Set(), hits: 0 };
+              entry.ips.add(r.ip_hash);
+              entry.hits += r.hits;
+              agg.set(code, entry);
+            }
+            const results = Array.from(agg.entries())
+              .map(([code, v]) => ({ code, visitors: v.ips.size, hits: v.hits }))
+              .sort((a, b) => b.visitors - a.visitors || b.hits - a.hits);
+            return { results };
+          }
+          if (sql.includes('FROM resets')) return { results: [] };
+          return { results: [] };
+        },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+
+  const res = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/resets?limit=10'),
+    { DB: db, IP_HASH_SALT: 'geo-test-salt' },
+    ctx
+  );
+  assert.equal(res.status, 200);
+  const body = await res.json();
+  assert.equal(body.geo.totalCountries, 2);
+  assert.equal(body.geo.totalVisitors, 3);
+  assert.deepEqual(body.geo.countries, [
+    { code: 'CN', visitors: 2, hits: 6 },
+    { code: 'HK', visitors: 1, hits: 4 },
+  ]);
+
+  // Graceful degradation if daily_visit_uniques throws
+  const brokenGeoDb = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() { return null; },
+        async all() {
+          if (sql.includes('FROM daily_visit_uniques')) throw new Error('no such table');
+          return { results: [] };
+        },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+  const res2 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/resets?limit=10'),
+    { DB: brokenGeoDb, IP_HASH_SALT: 'geo-test-salt' },
+    ctx
+  );
+  assert.equal(res2.status, 200);
+  const body2 = await res2.json();
+  assert.deepEqual(body2.geo, { totalCountries: 0, totalVisitors: 0, countries: [] });
+});

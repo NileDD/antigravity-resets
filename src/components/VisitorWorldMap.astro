@@ -1,0 +1,546 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+import worldMap from '../data/world-map-110m.json';
+import HolidayOrnament from './HolidayOrnament.astro';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const ui = translations[locale].worldMapUi;
+---
+
+<section
+  id="visitor-map"
+  class="relative openstatus-card p-5 md:p-6 space-y-4"
+  data-locale={locale}
+  data-i18n={JSON.stringify(ui)}
+>
+  <HolidayOrnament variant="hat-card" position="top-left" />
+
+  <!-- Top Bar: Kicker + Title + Live Counters + Neon Heat Legend -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
+    <div class="space-y-1 min-w-0">
+      <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+        <span class="relative flex h-2 w-2 shrink-0">
+          <span class="animate-beacon-pulse absolute inline-flex h-full w-full rounded-full bg-cyan-400 opacity-75"></span>
+          <span class="relative inline-flex rounded-full h-2 w-2 bg-cyan-500"></span>
+        </span>
+        <span>{ui.kicker}</span>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
+        <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight inline-flex items-center gap-2">
+          <span>{ui.title}</span>
+          <HolidayOrnament variant="holly" />
+        </h2>
+        <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
+        <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono-telemetry text-[var(--text-secondary)]">
+          <span id="world-map-lit-stat" class="text-cyan-700 dark:text-cyan-300 font-semibold">—</span>
+          <span>·</span>
+          <span id="world-map-visitors-stat">—</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Neon Heat Scale Legend -->
+    <div class="flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-muted)] self-start sm:self-auto shrink-0">
+      <span>{ui.legendLow}</span>
+      <span class="w-3 h-2.5 rounded-xs bg-[var(--pulse-bar-empty)] border border-[var(--border-subtle)]" title="0"></span>
+      <span class="w-3 h-2.5 rounded-xs bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.45)]" title="1–2"></span>
+      <span class="w-3 h-2.5 rounded-xs bg-amber-500 shadow-[0_0_8px_rgba(245,158,11,0.45)]" title="3–9"></span>
+      <span class="w-3 h-2.5 rounded-xs bg-cyan-400 shadow-[0_0_10px_rgba(34,211,238,0.65)]" title="10+"></span>
+      <span>{ui.legendHigh}</span>
+    </div>
+  </div>
+
+  <!-- Antigravity Neon Orbital Map Stage -->
+  <div class="world-map-stage relative w-full overflow-hidden rounded-xl border border-[var(--border-subtle)]">
+    <!-- Subtle top orbital cyan-amber hairline shimmer -->
+    <div
+      aria-hidden="true"
+      class="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-cyan-400/50 to-transparent dark:via-cyan-300/60"
+    ></div>
+
+    <svg
+      id="visitor-world-svg"
+      viewBox={worldMap.viewBox}
+      class="w-full h-auto block select-none"
+      role="img"
+      aria-label={ui.title}
+    >
+      <!-- Orbital Curved Graticule -->
+      <g class="world-graticule" fill="none" stroke-width="0.65" stroke-dasharray="3 5">
+        {worldMap.graticule.map((d) => (
+          <path d={d} />
+        ))}
+      </g>
+
+      <!-- Natural Earth 110m Country Polygons -->
+      <g id="visitor-map-countries">
+        {worldMap.countries.map((c) => (
+          <path
+            d={c.d}
+            class="world-country"
+            data-code={c.code}
+            data-tier="0"
+            tabindex="0"
+            role="button"
+            aria-label={c.code}
+          />
+        ))}
+      </g>
+
+      <!-- Small Hub / Territory Radar Beacons (revealed dynamically only when visited) -->
+      <g id="visitor-map-hubs">
+        {worldMap.hubs.map((h) => (
+          <g
+            class="world-hub hidden"
+            data-hub-code={h.code}
+            data-tier="0"
+            tabindex="0"
+            role="button"
+            aria-label={h.code}
+          >
+            <circle cx={h.x} cy={h.y} r="9" class="world-hub-ring" />
+            <circle cx={h.x} cy={h.y} r="3.6" class="world-hub-core" />
+          </g>
+        ))}
+      </g>
+    </svg>
+  </div>
+
+  <!-- Live Inspector Bar (matches Heatmap26Weeks rhythm) -->
+  <div class="pt-3 border-t border-[var(--border-subtle)] space-y-3">
+    <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs sm:text-sm">
+      <div class="flex items-center gap-2 min-w-0">
+        <span id="world-insp-dot" class="w-2 h-2 rounded-full bg-[var(--text-muted)]/50 shrink-0"></span>
+        <span id="world-insp-name" class="font-semibold text-[var(--text-primary)] truncate">
+          {ui.loadingText}
+        </span>
+        <span
+          id="world-insp-code"
+          class="hidden px-1.5 py-0.5 rounded-md text-[11px] font-mono-telemetry bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)] shrink-0"
+        ></span>
+      </div>
+
+      <div id="world-insp-metric" class="font-mono-telemetry text-xs sm:text-sm text-[var(--text-secondary)] shrink-0">
+        —
+      </div>
+    </div>
+
+    <!-- Compact Lit Countries/Regions Chips Ribbon (ensures HK / SG / TW etc. are immediately visible & clickable) -->
+    <div id="world-chips-row" class="hidden flex-wrap items-center gap-1.5">
+      <span class="text-[11px] font-mono text-[var(--text-muted)] mr-1 shrink-0">{ui.chipsLabel}</span>
+      <div id="world-chips-list" class="flex flex-wrap items-center gap-1.5"></div>
+    </div>
+
+    <div class="text-[11px] font-mono text-[var(--text-muted)]">
+      {ui.autoTrackNote}
+    </div>
+  </div>
+</section>
+
+<style>
+  .world-map-stage {
+    background:
+      radial-gradient(ellipse 85% 65% at 50% 42%, rgba(6, 182, 212, 0.09), transparent 72%),
+      radial-gradient(ellipse 60% 45% at 80% 78%, rgba(245, 158, 11, 0.06), transparent 70%),
+      rgba(7, 7, 12, 0.62);
+  }
+
+  :global(html.light) .world-map-stage {
+    background:
+      radial-gradient(ellipse 85% 65% at 50% 42%, rgba(8, 145, 178, 0.07), transparent 72%),
+      radial-gradient(ellipse 60% 45% at 80% 78%, rgba(217, 119, 6, 0.07), transparent 70%),
+      rgba(243, 236, 224, 0.72);
+  }
+
+  .world-graticule {
+    stroke: rgba(255, 255, 255, 0.06);
+  }
+
+  :global(html.light) .world-graticule {
+    stroke: rgba(36, 31, 26, 0.09);
+  }
+
+  .world-country {
+    fill: #181a24;
+    stroke: rgba(255, 255, 255, 0.09);
+    stroke-width: 0.65;
+    stroke-linejoin: round;
+    cursor: pointer;
+    transition: stroke 0.15s ease, filter 0.15s ease;
+    outline: none;
+  }
+
+  :global(html.light) .world-country {
+    fill: #e5dac7;
+    stroke: rgba(36, 31, 26, 0.14);
+  }
+
+  .world-country[data-tier='0']:hover,
+  .world-country[data-tier='0']:focus-visible,
+  .world-country[data-tier='0'][data-active='1'] {
+    fill: #252838;
+    stroke: rgba(255, 255, 255, 0.38);
+    stroke-width: 1;
+  }
+
+  :global(html.light) .world-country[data-tier='0']:hover,
+  :global(html.light) .world-country[data-tier='0']:focus-visible,
+  :global(html.light) .world-country[data-tier='0'][data-active='1'] {
+    fill: #d8c8ad;
+    stroke: rgba(36, 31, 26, 0.42);
+    stroke-width: 1;
+  }
+
+  /* Tier 1 (1–2 visitors): Neon Emerald */
+  .world-country[data-tier='1'] {
+    fill: #10b981;
+    stroke: #6ee7b7;
+    stroke-width: 0.75;
+    filter: drop-shadow(0 0 5px rgba(16, 185, 129, 0.45));
+  }
+  :global(html.light) .world-country[data-tier='1'] {
+    fill: #059669;
+    stroke: #064e3b;
+    filter: none;
+  }
+
+  /* Tier 2 (3–9 visitors): Luminous Champagne-Amber */
+  .world-country[data-tier='2'] {
+    fill: #f59e0b;
+    stroke: #fde68a;
+    stroke-width: 0.85;
+    filter: drop-shadow(0 0 7px rgba(245, 158, 11, 0.55));
+  }
+  :global(html.light) .world-country[data-tier='2'] {
+    fill: #d97706;
+    stroke: #78350f;
+    filter: none;
+  }
+
+  /* Tier 3 (10+ visitors): Electric Antigravity Neon Cyan */
+  .world-country[data-tier='3'] {
+    fill: #22d3ee;
+    stroke: #cffafe;
+    stroke-width: 0.9;
+    filter: drop-shadow(0 0 9px rgba(34, 211, 238, 0.68));
+  }
+  :global(html.light) .world-country[data-tier='3'] {
+    fill: #0891b2;
+    stroke: #164e63;
+    filter: none;
+  }
+
+  .world-country[data-tier='1']:hover,
+  .world-country[data-tier='2']:hover,
+  .world-country[data-tier='3']:hover,
+  .world-country[data-tier='1'][data-active='1'],
+  .world-country[data-tier='2'][data-active='1'],
+  .world-country[data-tier='3'][data-active='1'],
+  .world-country[data-tier='1']:focus-visible,
+  .world-country[data-tier='2']:focus-visible,
+  .world-country[data-tier='3']:focus-visible {
+    filter: brightness(1.2) drop-shadow(0 0 11px rgba(255, 255, 255, 0.35));
+    stroke: #ffffff;
+    stroke-width: 1.25;
+  }
+
+  :global(html.light) .world-country[data-tier='1']:hover,
+  :global(html.light) .world-country[data-tier='2']:hover,
+  :global(html.light) .world-country[data-tier='3']:hover,
+  :global(html.light) .world-country[data-tier='1'][data-active='1'],
+  :global(html.light) .world-country[data-tier='2'][data-active='1'],
+  :global(html.light) .world-country[data-tier='3'][data-active='1'] {
+    filter: brightness(1.12);
+    stroke: #241f1a;
+    stroke-width: 1.25;
+  }
+
+  /* Hub Beacons (HK, SG, TW, etc.) */
+  .world-hub {
+    cursor: pointer;
+    outline: none;
+  }
+
+  .world-hub-ring {
+    opacity: 0.28;
+    transform-box: fill-box;
+    transform-origin: center;
+    animation: hub-ping 2.6s ease-out infinite;
+  }
+
+  .world-hub-core {
+    stroke: var(--bg-canvas);
+    stroke-width: 1.3;
+    transition: r 0.15s ease;
+  }
+
+  .world-hub[data-tier='1'] .world-hub-ring,
+  .world-hub[data-tier='1'] .world-hub-core {
+    fill: #10b981;
+  }
+
+  .world-hub[data-tier='2'] .world-hub-ring,
+  .world-hub[data-tier='2'] .world-hub-core {
+    fill: #f59e0b;
+  }
+
+  .world-hub[data-tier='3'] .world-hub-ring,
+  .world-hub[data-tier='3'] .world-hub-core {
+    fill: #22d3ee;
+  }
+
+  :global(html.light) .world-hub[data-tier='1'] .world-hub-ring,
+  :global(html.light) .world-hub[data-tier='1'] .world-hub-core {
+    fill: #059669;
+  }
+
+  :global(html.light) .world-hub[data-tier='2'] .world-hub-ring,
+  :global(html.light) .world-hub[data-tier='2'] .world-hub-core {
+    fill: #d97706;
+  }
+
+  :global(html.light) .world-hub[data-tier='3'] .world-hub-ring,
+  :global(html.light) .world-hub[data-tier='3'] .world-hub-core {
+    fill: #0891b2;
+  }
+
+  .world-hub[data-active='1'] .world-hub-core,
+  .world-hub:hover .world-hub-core {
+    stroke: #ffffff;
+    stroke-width: 2;
+  }
+
+  @keyframes hub-ping {
+    0% {
+      transform: scale(0.75);
+      opacity: 0.45;
+    }
+    70% {
+      transform: scale(1.65);
+      opacity: 0;
+    }
+    100% {
+      transform: scale(0.75);
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .world-hub-ring {
+      animation: none;
+    }
+  }
+</style>
+
+<script>
+  import { fetchTelemetry, normalizeClientLocale, type GeoCountryStat } from '../lib/telemetry-client';
+
+  function tierChipDot(tier: string): string {
+    if (tier === '3') return 'w-1.5 h-1.5 rounded-full bg-cyan-500 dark:bg-cyan-400 shrink-0';
+    if (tier === '2') return 'w-1.5 h-1.5 rounded-full bg-amber-500 dark:bg-amber-400 shrink-0';
+    if (tier === '1') return 'w-1.5 h-1.5 rounded-full bg-emerald-600 dark:bg-emerald-400 shrink-0';
+    return 'w-1.5 h-1.5 rounded-full bg-[var(--text-muted)] shrink-0';
+  }
+
+  function tierForVisitors(visitors: number): '0' | '1' | '2' | '3' {
+    if (visitors <= 0) return '0';
+    if (visitors >= 10) return '3';
+    if (visitors >= 3) return '2';
+    return '1';
+  }
+
+  function tierDotClass(tier: string): string {
+    if (tier === '3') return 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_rgba(34,211,238,0.8)] shrink-0';
+    if (tier === '2') return 'w-2 h-2 rounded-full bg-amber-400 shadow-[0_0_8px_rgba(245,158,11,0.7)] shrink-0';
+    if (tier === '1') return 'w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.7)] shrink-0';
+    return 'w-2 h-2 rounded-full bg-[var(--text-muted)]/50 shrink-0';
+  }
+
+  function initVisitorWorldMap() {
+    const root = document.getElementById('visitor-map');
+    if (!root) return;
+
+    const locale = normalizeClientLocale(root.getAttribute('data-locale'));
+    const i18n = JSON.parse(root.getAttribute('data-i18n') || '{}');
+
+    const litStatEl = document.getElementById('world-map-lit-stat');
+    const visitorsStatEl = document.getElementById('world-map-visitors-stat');
+    const inspDot = document.getElementById('world-insp-dot');
+    const inspName = document.getElementById('world-insp-name');
+    const inspCode = document.getElementById('world-insp-code');
+    const inspMetric = document.getElementById('world-insp-metric');
+    const chipsRow = document.getElementById('world-chips-row');
+    const chipsList = document.getElementById('world-chips-list');
+
+    const intlLocale = locale === 'zh-Hant' ? 'zh-Hant' : locale === 'zh' ? 'zh-Hans' : locale;
+    let regionNames: Intl.DisplayNames | null = null;
+    try {
+      regionNames = new Intl.DisplayNames([intlLocale], { type: 'region' });
+    } catch {
+      regionNames = null;
+    }
+
+    const displayName = (code: string): string => {
+      try {
+        return regionNames?.of(code) || code;
+      } catch {
+        return code;
+      }
+    };
+
+    const statsByCode = new Map<string, GeoCountryStat>();
+    let activeCode = '';
+
+    const setHighlight = (code: string) => {
+      if (activeCode) {
+        root.querySelectorAll(`[data-code="${activeCode}"], [data-hub-code="${activeCode}"], [data-chip-code="${activeCode}"]`).forEach((el) => {
+          el.removeAttribute('data-active');
+        });
+      }
+      activeCode = code;
+      if (code) {
+        root.querySelectorAll(`[data-code="${code}"], [data-hub-code="${code}"], [data-chip-code="${code}"]`).forEach((el) => {
+          el.setAttribute('data-active', '1');
+        });
+      }
+    };
+
+    const inspectRegion = (code: string) => {
+      const stat = statsByCode.get(code);
+      const tier = stat ? tierForVisitors(stat.visitors) : '0';
+      setHighlight(code);
+
+      if (inspDot) inspDot.className = tierDotClass(tier);
+      if (inspName) inspName.textContent = displayName(code);
+      if (inspCode) {
+        inspCode.textContent = code;
+        inspCode.classList.remove('hidden');
+      }
+      if (inspMetric) {
+        if (stat && stat.visitors > 0) {
+          inspMetric.textContent = String(i18n.visitedTemplate || '{visitors} visitors · {hits} visits')
+            .replace('{visitors}', stat.visitors.toLocaleString())
+            .replace('{hits}', stat.hits.toLocaleString());
+        } else {
+          inspMetric.textContent = i18n.unvisitedLabel || 'Awaiting first visitor';
+        }
+      }
+    };
+
+    // Attach listeners to all country polygons & hub beacons
+    root.querySelectorAll<SVGElement>('.world-country').forEach((el) => {
+      const code = el.getAttribute('data-code') || '';
+      if (!code) return;
+      el.setAttribute('aria-label', displayName(code));
+      el.addEventListener('mouseenter', () => inspectRegion(code));
+      el.addEventListener('focus', () => inspectRegion(code));
+      el.addEventListener('click', () => inspectRegion(code));
+    });
+
+    root.querySelectorAll<SVGElement>('.world-hub').forEach((el) => {
+      const code = el.getAttribute('data-hub-code') || '';
+      if (!code) return;
+      el.setAttribute('aria-label', displayName(code));
+      el.addEventListener('mouseenter', () => inspectRegion(code));
+      el.addEventListener('focus', () => inspectRegion(code));
+      el.addEventListener('click', () => inspectRegion(code));
+    });
+
+    fetchTelemetry()
+      .then((data) => {
+        const geo = data?.geo;
+        const countries = Array.isArray(geo?.countries) ? geo.countries : [];
+
+        for (const item of countries) {
+          const code = String(item.code || '').toUpperCase();
+          if (!/^[A-Z]{2}$/.test(code) || item.visitors <= 0) continue;
+          statsByCode.set(code, { code, visitors: item.visitors, hits: item.hits });
+        }
+
+        const totalCountries = Number(geo?.totalCountries || statsByCode.size);
+        const totalVisitors = Number(geo?.totalVisitors || 0);
+
+        if (litStatEl) {
+          litStatEl.textContent = String(i18n.litCountTemplate || '{n} regions lit')
+            .replace('{n}', totalCountries.toLocaleString());
+        }
+        if (visitorsStatEl) {
+          visitorsStatEl.textContent = String(i18n.totalVisitorsTemplate || '{n} unique visitors')
+            .replace('{n}', totalVisitors.toLocaleString());
+        }
+
+        // Light up polygons and small hub beacons
+        statsByCode.forEach((stat, code) => {
+          const tier = tierForVisitors(stat.visitors);
+          const poly = root.querySelector(`.world-country[data-code="${code}"]`);
+          if (poly) {
+            poly.setAttribute('data-tier', tier);
+            poly.setAttribute('aria-label', `${displayName(code)}: ${stat.visitors}`);
+          }
+          const hub = root.querySelector(`.world-hub[data-hub-code="${code}"]`);
+          if (hub) {
+            hub.classList.remove('hidden');
+            hub.setAttribute('data-tier', tier);
+            hub.setAttribute('aria-label', `${displayName(code)}: ${stat.visitors}`);
+          }
+        });
+
+        // Build interactive lit region chips ribbon
+        if (chipsRow && chipsList && countries.length > 0) {
+          chipsList.replaceChildren();
+          const maxChips = 24;
+          countries.slice(0, maxChips).forEach((item) => {
+            const code = String(item.code || '').toUpperCase();
+            if (!statsByCode.has(code)) return;
+            const tier = tierForVisitors(item.visitors);
+            const btn = document.createElement('button');
+            btn.type = 'button';
+            btn.setAttribute('data-chip-code', code);
+
+            const accentCls =
+              tier === '3'
+                ? 'border-cyan-500/35 bg-cyan-500/10 text-cyan-800 dark:text-cyan-200 hover:bg-cyan-500/20'
+                : tier === '2'
+                ? 'border-amber-500/35 bg-amber-500/10 text-amber-800 dark:text-amber-200 hover:bg-amber-500/20'
+                : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 hover:bg-emerald-500/20';
+
+            btn.className = `inline-flex items-center gap-1.5 px-2.5 py-1 min-h-[32px] rounded-lg border text-xs font-medium transition-colors cursor-pointer ${accentCls}`;
+            btn.innerHTML = `<span class="${tierChipDot(tier)}"></span><span class="truncate max-w-[120px]">${displayName(code)}</span><span class="font-mono-telemetry opacity-80">${item.visitors.toLocaleString()}</span>`;
+            btn.addEventListener('mouseenter', () => inspectRegion(code));
+            btn.addEventListener('click', () => inspectRegion(code));
+            chipsList.appendChild(btn);
+          });
+          if (countries.length > maxChips) {
+            const more = document.createElement('span');
+            more.className = 'px-2 py-1 text-xs font-mono-telemetry text-[var(--text-muted)]';
+            more.textContent = `+${countries.length - maxChips}`;
+            chipsList.appendChild(more);
+          }
+          chipsRow.classList.remove('hidden');
+          chipsRow.classList.add('flex');
+        }
+
+        // Default inspector to #1 top country or default hint
+        if (countries.length > 0 && countries[0]?.code) {
+          inspectRegion(String(countries[0].code).toUpperCase());
+        } else {
+          if (inspName) inspName.textContent = i18n.defaultHint || '';
+          if (inspMetric) inspMetric.textContent = i18n.unvisitedLabel || '—';
+        }
+      })
+      .catch(() => {
+        if (inspName) inspName.textContent = i18n.defaultHint || '';
+      });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initVisitorWorldMap);
+  } else {
+    initVisitorWorldMap();
+  }
+</script>

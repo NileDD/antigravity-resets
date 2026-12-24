@@ -90,16 +90,25 @@ body {
   padding-right: var(--sar);
 }
 
-/* Open Editorial Elevated Card */
+/* Open Editorial Elevated Card (passive data/reading surface: border shift only on hover) */
 .openstatus-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 16px;
   box-shadow: var(--card-shadow);
-  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.25s ease;
 }
 
 .openstatus-card:hover {
+  border-color: var(--border-strong);
+}
+
+/* Interactive clickable cards only get subtle vertical lift */
+.openstatus-card-interactive {
+  transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.25s ease, transform 0.2s ease;
+}
+
+.openstatus-card-interactive:hover {
   border-color: var(--border-strong);
   transform: translateY(-2px);
 }
@@ -147,11 +156,9 @@ main > *:nth-child(6) { animation-delay: 0.30s; }
 
 @media (prefers-reduced-motion: reduce) {
   main > * { animation: none; }
-  .openstatus-card:hover { transform: none; }
-}
-
-.openstatus-card:hover {
-  border-color: var(--border-strong);
+  .openstatus-card-interactive:hover { transform: none; }
+  .animate-beacon-pulse { animation: none; }
+  .is-blessed .divine-rays { animation: none; }
 }
 
 /* Monospace telemetry numbers (tabular numerals) */

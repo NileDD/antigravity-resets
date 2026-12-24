@@ -25,46 +25,46 @@ const initialMedianDays = (medianIntervalSeconds / 86400).toFixed(1);
 
 <div
   id="countdown"
-  class="openstatus-card p-5 sm:p-6 h-full flex flex-col justify-between space-y-4"
+  class="openstatus-card p-5 md:p-6 h-full flex flex-col justify-between gap-4"
   data-last-reset={lastResetIso}
   data-median-interval={medianIntervalSeconds}
   data-locale={locale}
   data-i18n={JSON.stringify(c)}
 >
   <!-- Card Header -->
-  <div class="flex items-center justify-between pb-3 border-b border-[var(--border-subtle)]">
-    <div class="flex items-center gap-2 text-xs sm:text-sm font-medium text-amber-600 dark:text-amber-400 tracking-wide">
-      <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+  <div class="flex items-center justify-between gap-2 pb-3 border-b border-[var(--border-subtle)]">
+    <div class="flex items-center gap-2 min-w-0 text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
+      <svg class="w-4 h-4 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24">
         <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" />
       </svg>
-      <span>{c.cardTitle}</span>
+      <span class="truncate">{c.cardTitle}</span>
     </div>
 
-    <div id="countdown-status-badge" class="px-2.5 py-0.5 rounded text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30">
+    <div id="countdown-status-badge" class="shrink-0 px-2.5 py-0.5 rounded-lg text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30">
       <span id="countdown-status-text">{c.calculating}</span>
     </div>
   </div>
 
   <!-- Countdown Body -->
-  <div class="space-y-3.5 my-auto">
+  <div class="space-y-3 my-auto">
     <div id="countdown-label-text" class="text-sm text-[var(--text-secondary)]">
       {c.remainingLabel}
     </div>
 
-    <div class="font-mono-telemetry text-3xl sm:text-4xl font-bold text-[var(--text-primary)] tracking-tight">
+    <div class="font-mono-telemetry text-3xl sm:text-4xl font-bold leading-none text-[var(--text-primary)] tracking-tight">
       <span id="target-countdown-display">--:--:--</span>
     </div>
 
-    <!-- Slim Progress Bar -->
-    <div class="space-y-1.5 pt-1">
-      <div class="flex items-center justify-between text-xs sm:text-sm text-[var(--text-secondary)]">
-        <span>{c.progressLabel}: <span id="progress-percent" class="text-amber-600 dark:text-amber-400 font-mono font-semibold">--%</span></span>
-        <span id="progress-median-label" class="font-mono">{c.medianTemplate.replace('{days}', initialMedianDays)}</span>
+    <!-- Slim Progress Bar (single semantic accent) -->
+    <div class="space-y-2 pt-1">
+      <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">
+        <span class="min-w-0 truncate">{c.progressLabel}: <span id="progress-percent" class="text-amber-600 dark:text-amber-400 font-mono-telemetry font-semibold">--%</span></span>
+        <span id="progress-median-label" class="font-mono-telemetry text-[var(--text-muted)] shrink-0">{c.medianTemplate.replace('{days}', initialMedianDays)}</span>
       </div>
-      <div class="w-full h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden relative">
+      <div class="w-full h-2 rounded-full bg-[var(--bg-subtle)] overflow-hidden relative">
         <div
           id="countdown-progress-bar"
-          class="h-full bg-gradient-to-r from-emerald-500 via-amber-400 to-cyan-400 rounded-full transition-all duration-500"
+          class="h-full bg-gradient-to-r from-amber-600 via-amber-500 to-amber-300 dark:from-amber-500 dark:via-amber-400 dark:to-yellow-200 rounded-full transition-all duration-500"
           style="width: 0%;"
         ></div>
       </div>
@@ -74,14 +74,14 @@ const initialMedianDays = (medianIntervalSeconds / 86400).toFixed(1);
   <!-- Footer Range & Disclaimer -->
   <div class="pt-3 border-t border-[var(--border-subtle)] space-y-1.5 text-xs text-[var(--text-muted)]">
     <div class="flex items-center justify-between gap-2">
-      <span>{c.projectedRangeLabel}</span>
-      <span id="estimated-range-text" class="font-mono text-[var(--text-primary)] font-medium">--</span>
+      <span class="min-w-0 truncate">{c.projectedRangeLabel}</span>
+      <span id="estimated-range-text" class="font-mono-telemetry text-[var(--text-primary)] font-medium shrink-0">--</span>
     </div>
     <div class="flex items-center justify-between gap-2">
-      <span>{c.weeklyRolloverLabel}</span>
-      <span id="weekly-rollover-text" class="font-mono text-emerald-600 dark:text-emerald-400 font-medium">--</span>
+      <span class="min-w-0 truncate">{c.weeklyRolloverLabel}</span>
+      <span id="weekly-rollover-text" class="font-mono-telemetry text-[var(--text-secondary)] font-medium shrink-0">--</span>
     </div>
-    <div class="text-[11px]">
+    <div class="text-[11px] leading-relaxed">
       {c.footnote}
     </div>
   </div>
@@ -189,10 +189,10 @@ const initialMedianDays = (medianIntervalSeconds / 86400).toFixed(1);
         if (labelEl) labelEl.textContent = i18n.remainingLabel || '';
         if (statusBadge && statusText) {
           if (progressRatio < 0.8) {
-            statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
+            statusBadge.className = 'shrink-0 px-2.5 py-0.5 rounded-lg text-xs font-medium border bg-emerald-500/12 text-emerald-700 dark:text-emerald-400 border-emerald-500/30';
             statusText.textContent = i18n.statusActive || 'Quota Active';
           } else {
-            statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30';
+            statusBadge.className = 'shrink-0 px-2.5 py-0.5 rounded-lg text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30';
             statusText.textContent = i18n.statusImminent || 'Window Imminent';
           }
         }
@@ -207,10 +207,10 @@ const initialMedianDays = (medianIntervalSeconds / 86400).toFixed(1);
         }
         if (statusBadge && statusText) {
           if (windowLapsed) {
-            statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30';
+            statusBadge.className = 'shrink-0 px-2.5 py-0.5 rounded-lg text-xs font-medium border bg-amber-500/12 text-amber-700 dark:text-amber-400 border-amber-500/30';
             statusText.textContent = i18n.statusPastWindow || 'Past Window';
           } else {
-            statusBadge.className = 'px-2.5 py-0.5 rounded text-xs font-medium border bg-cyan-500/12 text-cyan-700 dark:text-cyan-400 border-cyan-500/30';
+            statusBadge.className = 'shrink-0 px-2.5 py-0.5 rounded-lg text-xs font-medium border bg-cyan-500/12 text-cyan-700 dark:text-cyan-400 border-cyan-500/30';
             statusText.textContent = i18n.statusWindowOpen || 'Window Open';
           }
         }

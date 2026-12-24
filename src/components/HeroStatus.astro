@@ -35,13 +35,13 @@ const clientI18n = {
 
 <div
   id="telemetry"
-  class="space-y-6 pt-2 pb-4"
+  class="space-y-5 pt-0 pb-2"
   data-locale={locale}
   data-reset-at={event.reset_at}
   data-i18n={JSON.stringify(clientI18n)}
 >
   <!-- Top line: Status capsule + Scope + Source Provenance -->
-  <div class="flex flex-wrap items-center gap-2.5 text-xs sm:text-sm">
+  <div class="flex flex-wrap items-center gap-2 text-xs">
     <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[var(--bg-surface)] border border-[var(--border-subtle)]">
       <span class="relative flex h-2 w-2">
         <span class="animate-beacon-pulse absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
@@ -54,40 +54,40 @@ const clientI18n = {
 
     <span class="text-[var(--text-muted)]">·</span>
 
-    <span id="hero-scope-badge" class={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${scopeInfo.badgeClass}`}>
+    <span id="hero-scope-badge" class={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium border ${scopeInfo.badgeClass}`}>
       <span id="hero-scope-text">{scopeInfo.label}</span>
     </span>
 
-    <span id="hero-source-badge" class={`inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${sourceBadge.badgeClass}`}>
+    <span id="hero-source-badge" class={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium border ${sourceBadge.badgeClass}`}>
       <span id="hero-source-text">{sourceBadge.label}</span>
     </span>
 
-    <span id="hero-event-id" class="text-xs text-[var(--text-muted)] font-mono hidden sm:inline">
+    <span id="hero-event-id" class="text-xs text-[var(--text-muted)] font-mono-telemetry hidden sm:inline">
       {event.event_uid}
     </span>
   </div>
 
   <!-- Primary Page H1 & Subtitle -->
   <div class="space-y-2">
-    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
+    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
       {h.h1}
     </h1>
-    <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+    <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
       {h.subtitle}
     </p>
-    <p id="hero-answer" class="text-sm sm:text-base font-semibold text-[var(--text-primary)]" aria-live="polite"></p>
+    <p id="hero-answer" class="text-sm sm:text-base font-semibold text-[var(--text-primary)] max-w-[65ch]" aria-live="polite"></p>
   </div>
 
   <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
-  <div class="space-y-2">
-    <div class="text-xs sm:text-sm font-medium text-[var(--text-muted)] tracking-wide">
+  <div class="space-y-2.5">
+    <div class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
       {h.elapsedLabel}
     </div>
 
     <!-- Ticker Numbers -->
     <div
       id="hero-time-counter"
-      class="hero-number-gradient font-mono-telemetry text-6xl sm:text-8xl font-extrabold tracking-tighter flex flex-wrap items-baseline gap-x-2 sm:gap-x-4 drop-shadow-[0_0_28px_rgba(245,158,11,0.18)]"
+      class="hero-number-gradient font-mono-telemetry text-6xl sm:text-8xl font-extrabold leading-none tracking-tight flex flex-wrap items-baseline gap-x-3 sm:gap-x-4 drop-shadow-[0_0_28px_rgba(245,158,11,0.18)]"
       data-reset-at={event.reset_at}
     >
       <div id="hero-days-wrap" class="hidden items-baseline">
@@ -109,26 +109,26 @@ const clientI18n = {
     </div>
 
     <!-- Dual Time Single-Line Comparison -->
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs sm:text-sm text-[var(--text-secondary)] pt-1">
+    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[var(--text-secondary)] pt-1">
       <div class="flex items-center gap-1.5">
         <span class="text-[var(--text-muted)]">{h.localTimeLabel}</span>
-        <span id="hero-local-time" class="text-emerald-600 dark:text-emerald-400 font-mono font-semibold" data-utc={event.reset_at}>--:--</span>
+        <span id="hero-local-time" class="text-emerald-600 dark:text-emerald-400 font-mono-telemetry font-semibold" data-utc={event.reset_at}>--:--</span>
       </div>
       <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
       <div class="flex items-center gap-1.5">
         <span class="text-[var(--text-muted)]">UTC:</span>
-        <span id="hero-utc-time" class="text-[var(--text-primary)] font-mono">{event.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')}</span>
+        <span id="hero-utc-time" class="text-[var(--text-primary)] font-mono-telemetry">{event.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')}</span>
       </div>
     </div>
   </div>
 
   <!-- Latest Evidence Strip -->
-  <div class="openstatus-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3.5">
-    <div class="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 flex-1 min-w-0">
-      <span id="hero-author-tag" class="self-start sm:self-auto shrink-0 font-mono text-xs sm:text-sm font-semibold px-2.5 py-1 rounded bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
+  <div class="openstatus-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4">
+    <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-1 min-w-0">
+      <span id="hero-author-tag" class="self-start sm:self-auto shrink-0 font-mono text-xs sm:text-sm font-semibold px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
         {event.source_author || (event.source_type === 'primary_tracker' ? 'Tracker' : 'Ops')}
       </span>
-      <p id="hero-summary-text" class="text-[var(--text-primary)] text-sm sm:text-base font-sans leading-relaxed">
+      <p id="hero-summary-text" class="text-[var(--text-primary)] text-sm sm:text-base font-sans leading-relaxed min-w-0 max-w-[65ch]">
         "{summary}"
       </p>
     </div>
@@ -138,7 +138,7 @@ const clientI18n = {
       href={event.source_url}
       target="_blank"
       rel="noopener noreferrer"
-      class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs sm:text-sm font-medium transition-colors min-h-[44px] sm:min-h-[38px]"
+      class="shrink-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] text-xs sm:text-sm font-medium transition-colors min-h-[44px] sm:min-h-[40px]"
     >
       <span id="hero-evidence-label">{isXSource ? h.viewOnX : h.viewSource}</span>
     </a>
@@ -270,7 +270,7 @@ const clientI18n = {
         if (srcTextEl) srcTextEl.textContent = srcInfo.label;
         const srcBadgeEl = document.getElementById('hero-source-badge');
         if (srcBadgeEl) {
-          srcBadgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${srcInfo.badgeClass}`;
+          srcBadgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium border ${srcInfo.badgeClass}`;
         }
 
         const scopeInfo = formatScope(live.scope, locale);
@@ -278,7 +278,7 @@ const clientI18n = {
         if (scopeTextEl) scopeTextEl.textContent = scopeInfo.label;
         const scopeBadgeEl = document.getElementById('hero-scope-badge');
         if (scopeBadgeEl) {
-          scopeBadgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-md text-xs font-medium border ${scopeInfo.badgeClass}`;
+          scopeBadgeEl.className = `inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-medium border ${scopeInfo.badgeClass}`;
         }
       }
     });

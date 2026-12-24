@@ -267,6 +267,21 @@ export const en: Translations = {
     posterFooter: 'Data License: CC BY 4.0 · Source: reset-antigravity.com',
   },
 
+  worldMapUi: {
+    kicker: 'Orbital Visitor Telemetry',
+    title: 'Global Visitor Footprint',
+    litCountTemplate: '{n} countries/regions lit',
+    totalVisitorsTemplate: '{n} unique visitors',
+    legendLow: 'Low',
+    legendHigh: 'High',
+    loadingText: 'Syncing live regional telemetry…',
+    defaultHint: 'Hover or tap any lit region to inspect visitor telemetry',
+    visitedTemplate: '{visitors} unique visitors · {hits} visits',
+    unvisitedLabel: 'Awaiting first visitor signal',
+    autoTrackNote: 'All-time cumulative · auto-lit on new region arrival (zero raw IP)',
+    chipsLabel: 'Lit regions:',
+  },
+
   subscribeUi: {
     emailKicker: 'Email Dispatch Channel',
     socialKicker: 'Social Broadcast',

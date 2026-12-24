@@ -5,6 +5,7 @@ import PlannedNoticeBanner from '../PlannedNoticeBanner.astro';
 import CountdownModule from '../CountdownModule.astro';
 import PersonalTimerBar from '../PersonalTimerBar.astro';
 import Heatmap26Weeks from '../Heatmap26Weeks.astro';
+import VisitorWorldMap from '../VisitorWorldMap.astro';
 import TapButton from '../TapButton.astro';
 import SubscribeBox from '../SubscribeBox.astro';
 import EventHistoryTable from '../EventHistoryTable.astro';
@@ -62,6 +63,10 @@ const medianInterval = intervals.length === 0
 
   <section>
     <Heatmap26Weeks locale={locale} events={events} />
+  </section>
+
+  <section>
+    <VisitorWorldMap locale={locale} />
   </section>
 
   <section>

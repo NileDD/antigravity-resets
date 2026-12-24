@@ -267,6 +267,21 @@ export const zhHant: Translations = {
     posterFooter: '資料授權：CC BY 4.0 · 來源：reset-antigravity.com',
   },
 
+  worldMapUi: {
+    kicker: '星軌訪客遙測',
+    title: '全球訪客足跡圖',
+    litCountTemplate: '已點亮 {n} 個國家/地區',
+    totalVisitorsTemplate: '累計 {n} 位獨立訪客',
+    legendLow: '少',
+    legendHigh: '多',
+    loadingText: '正在同步全球訪客足跡…',
+    defaultHint: '懸停或點擊地圖任意區域，查看真實訪客分佈',
+    visitedTemplate: '{visitors} 位獨立訪客 · {hits} 次造訪',
+    unvisitedLabel: '靜候首位訪客點亮',
+    autoTrackNote: '建站累計永久點亮 · 新地區訪客到達自動啟用（不存明文 IP）',
+    chipsLabel: '已點亮地區:',
+  },
+
   subscribeUi: {
     emailKicker: '電子郵件即時通知',
     socialKicker: '社群即時廣播來源',

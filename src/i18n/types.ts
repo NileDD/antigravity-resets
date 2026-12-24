@@ -277,6 +277,21 @@ export interface Translations {
     posterFooter: string;
   };
 
+  worldMapUi: {
+    kicker: string;
+    title: string;
+    litCountTemplate: string;
+    totalVisitorsTemplate: string;
+    legendLow: string;
+    legendHigh: string;
+    loadingText: string;
+    defaultHint: string;
+    visitedTemplate: string;
+    unvisitedLabel: string;
+    autoTrackNote: string;
+    chipsLabel: string;
+  };
+
   subscribeUi: {
     emailKicker: string;
     socialKicker: string;

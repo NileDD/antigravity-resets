@@ -55,11 +55,24 @@ export interface WatchBannerOverride {
   updatedAt?: string;
 }
 
+export interface GeoCountryStat {
+  code: string;
+  visitors: number;
+  hits: number;
+}
+
+export interface GeoTelemetry {
+  totalCountries: number;
+  totalVisitors: number;
+  countries: GeoCountryStat[];
+}
+
 export interface TelemetryResponse {
   items: ResetItem[];
   latest?: ResetItem | null;
   planned?: ResetItem | null;
   watchBanner?: WatchBannerOverride | null;
+  geo?: GeoTelemetry;
   stats?: {
     totalCount: number;
     averageIntervalSeconds: number;

@@ -267,6 +267,21 @@ export const ko: Translations = {
     posterFooter: '데이터 라이선스: CC BY 4.0 · 출처: reset-antigravity.com',
   },
 
+  worldMapUi: {
+    kicker: '궤도 방문자 텔레메트리',
+    title: '글로벌 방문자 발자취 지도',
+    litCountTemplate: '{n}개 국가/지역 점등',
+    totalVisitorsTemplate: '누적 {n}명 순 방문자',
+    legendLow: '적음',
+    legendHigh: '많음',
+    loadingText: '글로벌 방문자 데이터를 동기화하는 중…',
+    defaultHint: '점등된 국가/지역에 마우스를 올리거나 탭해 상세 통계를 확인하세요',
+    visitedTemplate: '순 방문자 {visitors}명 · 총 {hits}회 방문',
+    unvisitedLabel: '첫 방문자 신호 대기 중',
+    autoTrackNote: '누적 영구 점등 · 신규 지역 방문 시 자동 활성화(원본 IP 미저장)',
+    chipsLabel: '점등된 지역:',
+  },
+
   subscribeUi: {
     emailKicker: '이메일 실시간 알림 채널',
     socialKicker: '공식 소셜 알림',

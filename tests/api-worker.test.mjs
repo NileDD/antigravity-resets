@@ -678,7 +678,66 @@ test('Admin Watch Banner - enforces Bearer auth, validates inputs, updates syste
     const expBody = await expRes.json();
     assert.equal(expBody.watchBanner, null);
 
-    // 5. { clear: true } removes KV entry and purges cache
+    // 5. Multi-item carousel payload stores all items, mirrors primary item, and validates every item's href
+    const badItemHref = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({
+          id: 'carousel-bad',
+          items: [
+            { body: { en: 'Valid item 1' }, ctaHref: '#subscribe' },
+            { body: { en: 'Bad item 2' }, ctaHref: 'javascript:evil()' }
+          ]
+        })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(badItemHref.status, 400);
+
+    const carouselPut = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/watch-banner', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+        body: JSON.stringify({
+          id: 'holiday-and-neon2-2026-12-24',
+          rotateMs: 6500,
+          expiresAt: futureIso,
+          items: [
+            {
+              id: 'holiday-243',
+              tag: { en: '2.43.0 WATCH', zh: '2.43.0 实测拆包' },
+              body: { en: 'Holiday reset UI verified in 2.43.0.', zh: '2.43.0 客户端实锤圣诞重置彩蛋。' },
+              ctaLabel: { en: 'Get Alert →', zh: '订阅提醒 →' },
+              ctaHref: '#subscribe'
+            },
+            {
+              id: 'gcp-neon2',
+              tag: { en: 'GCP LEAK', zh: 'GCP 配额曝光' },
+              body: { en: 'gemini-4-neon-2-qcd spotted in Google Cloud quotas.', zh: 'Google Cloud 配额表曝光 gemini-4-neon-2-qcd。' },
+              ctaLabel: { en: 'Track Updates →', zh: '关注动态 →' },
+              ctaHref: '#subscribe'
+            }
+          ]
+        })
+      }),
+      env,
+      ctx
+    );
+    assert.equal(carouselPut.status, 200);
+    const carouselPutBody = await carouselPut.json();
+    assert.equal(carouselPutBody.watchBanner.items.length, 2);
+    assert.equal(carouselPutBody.watchBanner.rotateMs, 6500);
+    assert.equal(carouselPutBody.watchBanner.items[1].tag.zh, 'GCP 配额曝光');
+    assert.equal(carouselPutBody.watchBanner.body.en, 'Holiday reset UI verified in 2.43.0.');
+
+    const carouselPublicRes = await worker.fetch(new Request('https://reset-antigravity.com/api/resets?limit=50'), env, ctx);
+    const carouselPublicBody = await carouselPublicRes.json();
+    assert.equal(carouselPublicBody.watchBanner.items.length, 2);
+    assert.equal(carouselPublicBody.watchBanner.items[1].id, 'gcp-neon2');
+
+    // 6. { clear: true } removes KV entry and purges cache
     const clearRes = await worker.fetch(
       new Request('https://reset-antigravity.com/api/admin/watch-banner', {
         method: 'PUT',

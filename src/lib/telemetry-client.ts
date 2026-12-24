@@ -35,12 +35,22 @@ export interface ResetItem {
   created_at?: string;
 }
 
+export interface WatchBannerItem {
+  id: string;
+  tag: Record<ClientLocale, string>;
+  body: Record<ClientLocale, string>;
+  ctaLabel: Record<ClientLocale, string>;
+  ctaHref: string;
+}
+
 export interface WatchBannerOverride {
   id: string;
   tag: Record<ClientLocale, string>;
   body: Record<ClientLocale, string>;
   ctaLabel: Record<ClientLocale, string>;
   ctaHref: string;
+  items?: WatchBannerItem[];
+  rotateMs?: number;
   expiresAt: string | null;
   updatedAt?: string;
 }

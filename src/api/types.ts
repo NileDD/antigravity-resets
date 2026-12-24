@@ -32,12 +32,22 @@ export interface ResetItem {
 
 export type WatchBannerLocale = 'en' | 'zh' | 'zh-Hant' | 'ja' | 'ko';
 
+export interface WatchBannerItem {
+  id: string;
+  tag: Record<WatchBannerLocale, string>;
+  body: Record<WatchBannerLocale, string>;
+  ctaLabel: Record<WatchBannerLocale, string>;
+  ctaHref: string;
+}
+
 export interface WatchBannerOverride {
   id: string;
   tag: Record<WatchBannerLocale, string>;
   body: Record<WatchBannerLocale, string>;
   ctaLabel: Record<WatchBannerLocale, string>;
   ctaHref: string;
+  items?: WatchBannerItem[];
+  rotateMs?: number;
   expiresAt: string | null;
   updatedAt: string;
 }

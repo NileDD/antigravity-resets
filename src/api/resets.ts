@@ -1,7 +1,8 @@
-import { jsonResponse, rawJsonResponse, resolveIpHashSalt, sha256Hex, type Env, type ResetItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
+import { jsonResponse, rawJsonResponse, resolveIpHashSalt, sha256Hex, type Env, type ResetItem, type WatchBannerItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
 
 export const WATCH_BANNER_KV_KEY = 'watch_banner_override';
 const WATCH_BANNER_LOCALES: WatchBannerLocale[] = ['en', 'zh', 'zh-Hant', 'ja', 'ko'];
+const DEFAULT_ROTATE_MS = 6000;
 
 export function isSafeWatchBannerHref(href: string): boolean {
   const trimmed = href.trim();
@@ -17,13 +18,43 @@ export function isSafeWatchBannerHref(href: string): boolean {
   }
 }
 
+function normalizeParsedItem(rawItem: any, fallbackId: string): WatchBannerItem | null {
+  if (!rawItem || typeof rawItem !== 'object') return null;
+  if (!rawItem.body || typeof rawItem.body !== 'object') return null;
+
+  const fallbackBody = String(rawItem.body.en || rawItem.body.zh || '').trim();
+  if (!fallbackBody) return null;
+
+  const itemId = typeof rawItem.id === 'string' && /^[a-zA-Z0-9._-]{2,64}$/.test(rawItem.id)
+    ? rawItem.id
+    : fallbackId;
+
+  const ctaHref = typeof rawItem.ctaHref === 'string' && isSafeWatchBannerHref(rawItem.ctaHref)
+    ? rawItem.ctaHref.trim()
+    : '#helium-guide';
+
+  const tag = {} as Record<WatchBannerLocale, string>;
+  const body = {} as Record<WatchBannerLocale, string>;
+  const ctaLabel = {} as Record<WatchBannerLocale, string>;
+
+  const fallbackTag = String(rawItem.tag?.en || rawItem.tag?.zh || 'BREAKING').trim();
+  const fallbackCta = String(rawItem.ctaLabel?.en || rawItem.ctaLabel?.zh || 'Learn more →').trim();
+
+  for (const loc of WATCH_BANNER_LOCALES) {
+    tag[loc] = String(rawItem.tag?.[loc] || fallbackTag).trim().slice(0, 48);
+    body[loc] = String(rawItem.body?.[loc] || fallbackBody).trim().slice(0, 280);
+    ctaLabel[loc] = String(rawItem.ctaLabel?.[loc] || fallbackCta).trim().slice(0, 64);
+  }
+
+  return { id: itemId, tag, body, ctaLabel, ctaHref };
+}
+
 export function parseActiveWatchBanner(raw: string | null | undefined, nowMs = Date.now()): WatchBannerOverride | null {
   if (!raw) return null;
   try {
     const parsed = JSON.parse(raw) as Partial<WatchBannerOverride>;
     if (!parsed || typeof parsed !== 'object') return null;
     if (typeof parsed.id !== 'string' || !/^[a-zA-Z0-9._-]{2,64}$/.test(parsed.id)) return null;
-    if (!parsed.body || typeof parsed.body !== 'object') return null;
 
     if (parsed.expiresAt) {
       const expMs = Date.parse(parsed.expiresAt);
@@ -32,32 +63,34 @@ export function parseActiveWatchBanner(raw: string | null | undefined, nowMs = D
       }
     }
 
-    const fallbackBody = String(parsed.body.en || parsed.body.zh || '').trim();
-    if (!fallbackBody) return null;
-
-    const ctaHref = typeof parsed.ctaHref === 'string' && isSafeWatchBannerHref(parsed.ctaHref)
-      ? parsed.ctaHref.trim()
-      : '#helium-guide';
-
-    const tag = {} as Record<WatchBannerLocale, string>;
-    const body = {} as Record<WatchBannerLocale, string>;
-    const ctaLabel = {} as Record<WatchBannerLocale, string>;
-
-    const fallbackTag = String(parsed.tag?.en || parsed.tag?.zh || 'BREAKING').trim();
-    const fallbackCta = String(parsed.ctaLabel?.en || parsed.ctaLabel?.zh || 'Learn more →').trim();
-
-    for (const loc of WATCH_BANNER_LOCALES) {
-      tag[loc] = String(parsed.tag?.[loc] || fallbackTag).trim().slice(0, 48);
-      body[loc] = String(parsed.body?.[loc] || fallbackBody).trim().slice(0, 280);
-      ctaLabel[loc] = String(parsed.ctaLabel?.[loc] || fallbackCta).trim().slice(0, 64);
+    const items: WatchBannerItem[] = [];
+    if (Array.isArray(parsed.items) && parsed.items.length > 0) {
+      for (let i = 0; i < Math.min(parsed.items.length, 5); i++) {
+        const normalized = normalizeParsedItem(parsed.items[i], `${parsed.id}-${i + 1}`);
+        if (normalized) items.push(normalized);
+      }
     }
+
+    if (items.length === 0) {
+      const single = normalizeParsedItem(parsed, parsed.id);
+      if (!single) return null;
+      items.push(single);
+    }
+
+    const primary = items[0];
+    const rawRotate = Number(parsed.rotateMs);
+    const rotateMs = Number.isFinite(rawRotate)
+      ? Math.min(Math.max(Math.round(rawRotate), 3000), 30000)
+      : DEFAULT_ROTATE_MS;
 
     return {
       id: parsed.id,
-      tag,
-      body,
-      ctaLabel,
-      ctaHref,
+      tag: primary.tag,
+      body: primary.body,
+      ctaLabel: primary.ctaLabel,
+      ctaHref: primary.ctaHref,
+      items,
+      rotateMs,
       expiresAt: parsed.expiresAt ? new Date(Date.parse(parsed.expiresAt)).toISOString() : null,
       updatedAt: typeof parsed.updatedAt === 'string' ? parsed.updatedAt : new Date(nowMs).toISOString()
     };

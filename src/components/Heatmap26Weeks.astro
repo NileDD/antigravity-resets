@@ -1,6 +1,7 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
 import { pickEventSummary, type ResetItem } from '../lib/telemetry-client';
+import HolidayOrnament from './HolidayOrnament.astro';
 
 interface Props {
   locale?: Locale;
@@ -118,19 +119,21 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
 
 <section 
   id="heatmap" 
-  class="openstatus-card p-5 md:p-6 space-y-5"
+  class="relative openstatus-card p-5 md:p-6 space-y-5"
   data-locale={locale}
   data-i18n={JSON.stringify(ui)}
   data-initial-date={initialSelectedDate}
   data-total-count={totalResetsCount}
   data-active-days={totalDaysWithResets}
 >
+  <HolidayOrnament variant="hat-card" position="top-right" />
   <!-- Top Bar: Title + Inline Stats + View Switcher + Export -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-[var(--border-subtle)]">
     <div class="space-y-1 min-w-0">
       <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1">
-        <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
-          {ui.title}
+        <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight inline-flex items-center gap-2">
+          <span>{ui.title}</span>
+          <HolidayOrnament variant="holly" />
         </h2>
         <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
         <div class="flex flex-wrap items-center gap-2 text-xs sm:text-sm font-mono-telemetry text-[var(--text-secondary)]">

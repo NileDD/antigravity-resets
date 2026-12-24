@@ -1,6 +1,7 @@
 ---
 import { translations, type Locale } from '../i18n/translations';
 import { formatScope, formatSourceBadge, pickEventSummary, type ResetItem } from '../lib/telemetry-client';
+import HolidayOrnament from './HolidayOrnament.astro';
 
 export type ResetEvent = ResetItem;
 
@@ -67,63 +68,73 @@ const clientI18n = {
     </span>
   </div>
 
-  <!-- Primary Page H1 & Subtitle -->
-  <div class="space-y-2">
-    <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
-      {h.h1}
-    </h1>
-    <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
-      {h.subtitle}
-    </p>
-    <p id="hero-answer" class="text-sm sm:text-base font-semibold text-[var(--text-primary)] max-w-[65ch]" aria-live="polite"></p>
-  </div>
+  <!-- Primary Page H1 (full width, single crisp line on desktop) -->
+  <h1 class="text-3xl sm:text-5xl font-extrabold tracking-tight text-[var(--text-primary)] leading-[1.12]">
+    {h.h1}
+  </h1>
 
-  <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
-  <div class="space-y-2.5">
-    <div class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-      {h.elapsedLabel}
+  <!-- Subtitle + Big Timer (left) & Seasonal Merry Christmas Crest (right empty space) -->
+  <div class="flex flex-col lg:flex-row lg:items-end justify-between gap-6">
+    <div class="space-y-4 min-w-0 flex-1">
+      <div class="space-y-2">
+        <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+          {h.subtitle}
+        </p>
+        <p id="hero-answer" class="text-sm sm:text-base font-semibold text-[var(--text-primary)] max-w-[65ch]" aria-live="polite"></p>
+      </div>
+
+      <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
+      <div class="space-y-2.5">
+        <div class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+          {h.elapsedLabel}
+        </div>
+
+        <!-- Ticker Numbers -->
+        <div
+          id="hero-time-counter"
+          class="hero-number-gradient font-mono-telemetry text-6xl sm:text-8xl font-extrabold leading-none tracking-tight flex flex-wrap items-baseline gap-x-3 sm:gap-x-4 drop-shadow-[0_0_28px_rgba(245,158,11,0.18)]"
+          data-reset-at={event.reset_at}
+        >
+          <div id="hero-days-wrap" class="hidden items-baseline">
+            <span id="hero-days">0</span>
+            <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitD}</span>
+          </div>
+          <div class="flex items-baseline">
+            <span id="hero-hours">--</span>
+            <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitH}</span>
+          </div>
+          <div class="flex items-baseline">
+            <span id="hero-minutes">--</span>
+            <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitM}</span>
+          </div>
+          <div class="flex items-baseline">
+            <span id="hero-seconds" class="text-[var(--text-secondary)] text-4xl sm:text-6xl" style="-webkit-text-fill-color: currentColor;">--</span>
+            <span class="text-base sm:text-lg text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitS}</span>
+          </div>
+        </div>
+
+        <!-- Dual Time Single-Line Comparison -->
+        <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[var(--text-secondary)] pt-1">
+          <div class="flex items-center gap-1.5">
+            <span class="text-[var(--text-muted)]">{h.localTimeLabel}</span>
+            <span id="hero-local-time" class="text-emerald-600 dark:text-emerald-400 font-mono-telemetry font-semibold" data-utc={event.reset_at}>--:--</span>
+          </div>
+          <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
+          <div class="flex items-center gap-1.5">
+            <span class="text-[var(--text-muted)]">UTC:</span>
+            <span id="hero-utc-time" class="text-[var(--text-primary)] font-mono-telemetry">{event.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')}</span>
+          </div>
+        </div>
+      </div>
     </div>
 
-    <!-- Ticker Numbers -->
-    <div
-      id="hero-time-counter"
-      class="hero-number-gradient font-mono-telemetry text-6xl sm:text-8xl font-extrabold leading-none tracking-tight flex flex-wrap items-baseline gap-x-3 sm:gap-x-4 drop-shadow-[0_0_28px_rgba(245,158,11,0.18)]"
-      data-reset-at={event.reset_at}
-    >
-      <div id="hero-days-wrap" class="hidden items-baseline">
-        <span id="hero-days">0</span>
-        <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitD}</span>
-      </div>
-      <div class="flex items-baseline">
-        <span id="hero-hours">--</span>
-        <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitH}</span>
-      </div>
-      <div class="flex items-baseline">
-        <span id="hero-minutes">--</span>
-        <span class="text-xl sm:text-2xl text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitM}</span>
-      </div>
-      <div class="flex items-baseline">
-        <span id="hero-seconds" class="text-[var(--text-secondary)] text-4xl sm:text-6xl" style="-webkit-text-fill-color: currentColor;">--</span>
-        <span class="text-base sm:text-lg text-[var(--text-muted)] font-sans ml-1 font-normal">{h.unitS}</span>
-      </div>
-    </div>
-
-    <!-- Dual Time Single-Line Comparison -->
-    <div class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs sm:text-sm text-[var(--text-secondary)] pt-1">
-      <div class="flex items-center gap-1.5">
-        <span class="text-[var(--text-muted)]">{h.localTimeLabel}</span>
-        <span id="hero-local-time" class="text-emerald-600 dark:text-emerald-400 font-mono-telemetry font-semibold" data-utc={event.reset_at}>--:--</span>
-      </div>
-      <span class="text-[var(--border-strong)] hidden sm:inline">|</span>
-      <div class="flex items-center gap-1.5">
-        <span class="text-[var(--text-muted)]">UTC:</span>
-        <span id="hero-utc-time" class="text-[var(--text-primary)] font-mono-telemetry">{event.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', '')}</span>
-      </div>
-    </div>
+    <!-- Festive Merry Christmas Centerpiece (auto-shown Dec 20 – Jan 2 in the right-hand space) -->
+    <HolidayOrnament variant="hero-crest" class="w-full lg:w-[348px] shrink-0" />
   </div>
 
   <!-- Latest Evidence Strip -->
-  <div class="openstatus-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4">
+  <div class="relative openstatus-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4">
+    <HolidayOrnament variant="hat-card" position="top-left" />
     <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-1 min-w-0">
       <span id="hero-author-tag" class="self-start sm:self-auto shrink-0 font-mono text-xs sm:text-sm font-semibold px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
         {event.source_author || (event.source_type === 'primary_tracker' ? 'Tracker' : 'Ops')}

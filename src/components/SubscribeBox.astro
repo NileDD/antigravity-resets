@@ -47,8 +47,9 @@ const clientI18n = {
           class="hidden inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-mono-telemetry font-medium bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 shrink-0"
         ></span>
       </div>
-      <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight">
-        {t.subscription.title}
+      <h2 class="text-lg md:text-xl font-semibold text-[var(--text-primary)] tracking-tight inline-flex items-center gap-2">
+        <span>{t.subscription.title}</span>
+        <HolidayOrnament variant="snowman-mini" />
       </h2>
       <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {t.subscription.subtitle}
@@ -145,6 +146,7 @@ const clientI18n = {
   <!-- Right Card (Col 5): X (Twitter) Official Broadcast Alerts -->
   <div class="relative lg:col-span-5 openstatus-card p-5 md:p-6 flex flex-col justify-between gap-5 min-w-0">
     <HolidayOrnament variant="hat-card" position="top-right" />
+    <HolidayOrnament variant="snowman-card" position="bottom-right" />
     <div class="space-y-2">
       <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
         <svg class="w-4 h-4 text-[var(--text-primary)] shrink-0" fill="currentColor" viewBox="0 0 24 24">

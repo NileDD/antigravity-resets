@@ -164,12 +164,27 @@ const shouldTrackSubpage = trackSubpage && !noindex;
     class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400"
     data-track-subpage={shouldTrackSubpage ? '1' : '0'}
   >
+    <!-- Full-Viewport Festive Ambient Halo (ruby + emerald + gold glow across the ENTIRE page, Dec 20 – Jan 2) -->
+    <div
+      id="holiday-ambient-aurora"
+      aria-hidden="true"
+      class="holiday-only-block fixed inset-0 pointer-events-none z-0"
+    ></div>
+
     <!-- Subtle Ambient Holiday Snowfall Canvas (active Dec 20 – Jan 2 only, pointer-events-none) -->
     <canvas
       id="holiday-snow-canvas"
       aria-hidden="true"
       class="holiday-only-block fixed inset-0 pointer-events-none z-[2] w-full h-full"
     ></canvas>
+
+    <!-- Wide-Screen Margin Snowmen Guardians (2xl+ only so they float in the red/green side halos without ever touching cards) -->
+    <div aria-hidden="true" class="hidden 2xl:block fixed bottom-5 left-5 z-[3] pointer-events-none">
+      <HolidayOrnament variant="snowman-side" />
+    </div>
+    <div aria-hidden="true" class="hidden 2xl:block fixed bottom-5 right-5 z-[3] pointer-events-none -scale-x-100">
+      <HolidayOrnament variant="snowman-side" />
+    </div>
 
     <!-- Header (Aligned to max-w-[1020px]) -->
     <header class="sticky top-0 z-40 w-full border-b border-[var(--border-subtle)] bg-[var(--bg-canvas)]/85 backdrop-blur-md">
@@ -286,8 +301,9 @@ const shouldTrackSubpage = trackSubpage && !noindex;
     </main>
 
     <!-- Footer (Aligned to max-w-[1020px], zero /admin links) -->
-    <footer class="mt-auto w-full border-t border-[var(--border-subtle)] text-xs sm:text-sm text-[var(--text-secondary)] py-8">
-      <div class="max-w-[1020px] mx-auto px-4 sm:px-6 space-y-4">
+    <footer class="relative mt-auto w-full border-t border-[var(--border-subtle)] text-xs sm:text-sm text-[var(--text-secondary)] py-8">
+      <div class="relative max-w-[1020px] mx-auto px-4 sm:px-6 space-y-4">
+        <HolidayOrnament variant="snowman-card" position="top-right" class="-top-14 right-4 sm:right-6" />
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -338,7 +354,10 @@ const shouldTrackSubpage = trackSubpage && !noindex;
 
         <div class="text-[11px] text-[var(--text-muted)] font-mono flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-[var(--border-subtle)]">
           <span>HOST: reset-antigravity.com</span>
-          <span>© 2026 Antigravity Resets</span>
+          <span class="inline-flex items-center gap-1.5">
+            <HolidayOrnament variant="snowman-mini" class="w-4 h-5" />
+            <span>© 2026 Antigravity Resets</span>
+          </span>
         </div>
       </div>
     </footer>

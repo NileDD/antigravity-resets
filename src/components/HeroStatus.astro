@@ -85,8 +85,9 @@ const clientI18n = {
 
       <!-- Big Timer Section (Clean, Open-Frame, No Nested Box!) -->
       <div class="space-y-2.5">
-        <div class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
-          {h.elapsedLabel}
+        <div class="flex items-center gap-2 text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+          <span>{h.elapsedLabel}</span>
+          <HolidayOrnament variant="snowman-mini" class="w-5 h-6" />
         </div>
 
         <!-- Ticker Numbers -->
@@ -135,6 +136,7 @@ const clientI18n = {
   <!-- Latest Evidence Strip -->
   <div class="relative openstatus-card p-4 md:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 md:gap-4">
     <HolidayOrnament variant="hat-card" position="top-left" />
+    <HolidayOrnament variant="snowman-card" position="top-right" />
     <div class="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-3 flex-1 min-w-0">
       <span id="hero-author-tag" class="self-start sm:self-auto shrink-0 font-mono text-xs sm:text-sm font-semibold px-2.5 py-1 rounded-lg bg-[var(--bg-subtle)] text-[var(--text-primary)] border border-[var(--border-subtle)]">
         {event.source_author || (event.source_type === 'primary_tracker' ? 'Tracker' : 'Ops')}

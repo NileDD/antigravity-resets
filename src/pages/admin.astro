@@ -804,17 +804,27 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           }
           bar.classList.remove('hidden');
           bar.innerHTML = `
-            <div class="flex items-center justify-between gap-2 text-rose-600 dark:text-rose-400 font-bold">
-              <span>🚫 当前生效封禁规则（${allVisitorBlocks.length} 条）</span>
+            <div class="flex flex-wrap items-center justify-between gap-2 text-rose-600 dark:text-rose-400 font-bold">
+              <span>🚫 当前生效封禁规则（${allVisitorBlocks.length} 条 · 命中后自动种 🍪 浏览器标记，换梯子照样拦截）</span>
             </div>
             <div class="flex flex-wrap gap-2">
-              ${allVisitorBlocks.map((b: any) => `
-                <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[var(--text-primary)]">
-                  <strong class="text-rose-600 dark:text-rose-400">#${escapeHtml(String(b.ipHash || '').slice(0, 8))}</strong>
-                  <span class="text-[var(--text-secondary)]">显示：${escapeHtml(b.message || 'Access Denied')}</span>
-                  <button type="button" class="btn-visitor-unblock px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer" data-hash="${escapeHtml(b.ipHash)}">解封</button>
-                </span>
-              `).join('')}
+              ${allVisitorBlocks.map((b: any) => {
+                const modeLabel = b.cookieOnly
+                  ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">🍪 仅锁已标记浏览器</span>'
+                  : '<span class="px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-700 dark:text-rose-300 text-[10px]">🍪 IP + 浏览器粘性</span>';
+                const toggleBtn = b.cookieOnly
+                  ? `<button type="button" class="btn-visitor-toggle-mode px-2 py-0.5 rounded bg-zinc-600 hover:bg-zinc-500 text-white text-[11px] font-bold cursor-pointer" data-id="${escapeHtml(b.id || '')}" data-hash="${escapeHtml(b.ipHash)}" data-cookie-only="false">恢复IP+浏览器</button>`
+                  : `<button type="button" class="btn-visitor-toggle-mode px-2 py-0.5 rounded bg-amber-600 hover:bg-amber-500 text-white text-[11px] font-bold cursor-pointer" data-id="${escapeHtml(b.id || '')}" data-hash="${escapeHtml(b.ipHash)}" data-cookie-only="true" title="释放共享机场 IP 给其他正常用户，但继续拦截已种上 Cookie 的目标浏览器">释放共享IP</button>`;
+                return `
+                  <span class="inline-flex flex-wrap items-center gap-2 px-2.5 py-1.5 rounded-lg bg-rose-500/10 border border-rose-500/30 text-[var(--text-primary)]">
+                    <strong class="text-rose-600 dark:text-rose-400">#${escapeHtml(String(b.ipHash || '').slice(0, 8))}</strong>
+                    ${modeLabel}
+                    <span class="text-[var(--text-secondary)]">显示：${escapeHtml(b.message || 'Access Denied')}</span>
+                    ${toggleBtn}
+                    <button type="button" class="btn-visitor-unblock px-2 py-0.5 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer" data-id="${escapeHtml(b.id || '')}" data-hash="${escapeHtml(b.ipHash)}">解封</button>
+                  </span>
+                `;
+              }).join('')}
             </div>
           `;
         }
@@ -892,12 +902,12 @@ import BaseLayout from '../layouts/BaseLayout.astro';
                   const targetHash = String(v.ip_hash || v.visitor_id || '');
                   const activeBlock = findVisitorBlock(targetHash);
                   const blockedBadge = activeBlock
-                    ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">🚫 ${escapeHtml(activeBlock.message)}</span>`
+                    ? `<span class="ml-1.5 inline-flex items-center px-1.5 py-0.5 rounded text-[10px] font-bold bg-rose-500/15 text-rose-600 dark:text-rose-400">${activeBlock.cookieOnly ? '🍪' : '🚫'} ${escapeHtml(activeBlock.message)}</span>`
                     : '';
                   const actionBtn = isAdmin
                     ? '<span class="text-[11px] text-[var(--text-muted)]">—</span>'
                     : activeBlock
-                      ? `<button type="button" class="btn-visitor-unblock px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer" data-hash="${escapeHtml(activeBlock.ipHash)}">解封</button>`
+                      ? `<button type="button" class="btn-visitor-unblock px-2.5 py-1 rounded bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-bold cursor-pointer" data-id="${escapeHtml(activeBlock.id || '')}" data-hash="${escapeHtml(activeBlock.ipHash)}">解封</button>`
                       : `<button type="button" class="btn-visitor-block px-2.5 py-1 rounded bg-rose-600/90 hover:bg-rose-500 text-white text-[11px] font-bold cursor-pointer" data-hash="${escapeHtml(targetHash)}" data-vid="${escapeHtml(v.visitor_id)}">封禁</button>`;
                   return `
                     <tr>
@@ -949,14 +959,39 @@ import BaseLayout from '../layouts/BaseLayout.astro';
             return;
           }
 
+          const toggleBtn = target.closest('.btn-visitor-toggle-mode') as HTMLButtonElement | null;
+          if (toggleBtn) {
+            const id = toggleBtn.dataset.id || '';
+            const hash = toggleBtn.dataset.hash || '';
+            const nextCookieOnly = toggleBtn.dataset.cookieOnly === 'true';
+            toggleBtn.disabled = true;
+            try {
+              const res = await apiFetch('/api/admin/visitor-blocks', {
+                method: 'PATCH',
+                body: JSON.stringify({ id: id || undefined, ipHash: hash, cookieOnly: nextCookieOnly })
+              });
+              const data = await res.json();
+              if (!res.ok) {
+                alert(data?.error || '切换模式失败');
+              } else {
+                allVisitorBlocks = data.blocks || [];
+                renderVisitors();
+              }
+            } finally {
+              toggleBtn.disabled = false;
+            }
+            return;
+          }
+
           const unblockBtn = target.closest('.btn-visitor-unblock') as HTMLButtonElement | null;
           if (unblockBtn) {
+            const id = unblockBtn.dataset.id || '';
             const hash = unblockBtn.dataset.hash || '';
             unblockBtn.disabled = true;
             try {
               const res = await apiFetch('/api/admin/visitor-blocks', {
                 method: 'DELETE',
-                body: JSON.stringify({ ipHash: hash })
+                body: JSON.stringify({ id: id || undefined, ipHash: hash })
               });
               const data = await res.json();
               if (!res.ok) {

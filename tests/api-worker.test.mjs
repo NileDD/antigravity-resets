@@ -916,13 +916,69 @@ test('API Worker - visitor ip_hash blocklist renders custom HTML/JSON, exempts a
   assert.equal(putBody.success, true);
   assert.equal(putBody.blocks.length, 1);
 
-  // 2. Blocked visitor gets 403 HTML with HSYPIG and no-store cache headers
+  // 2. Blocked visitor gets 403 HTML with HSYPIG, no-store cache headers, and sticky HttpOnly cookie
   clearVisitorBlockCache();
   const blockedPageRes = await worker.fetch(friendReq, env, ctx);
   assert.equal(blockedPageRes.status, 403);
   assert.match(blockedPageRes.headers.get('Cache-Control') || '', /no-store/);
+  assert.equal(blockedPageRes.headers.get('Vary'), 'Cookie');
+  const setCookie = blockedPageRes.headers.get('Set-Cookie') || '';
+  assert.match(setCookie, /^agy_vb=[a-f0-9]{16};/);
+  assert.match(setCookie, /HttpOnly/);
+  assert.match(setCookie, /Secure/);
+  const blockCookiePair = setCookie.split(';')[0];
   const blockedHtml = await blockedPageRes.text();
   assert.ok(blockedHtml.includes('HSYPIG'));
+
+  // 2b. Visitor switches VPN/proxy node (brand new IP) but carries sticky cookie -> STILL blocked!
+  const switchedNodeRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/zh/', {
+      headers: {
+        'cf-connecting-ip': '198.51.100.200',
+        Cookie: blockCookiePair
+      }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(switchedNodeRes.status, 403);
+  assert.ok((await switchedNodeRes.text()).includes('HSYPIG'));
+
+  // 2c. Admin toggles cookieOnly=true to release shared airport IP while keeping tagged browser blocked
+  const patchRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/visitor-blocks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+      body: JSON.stringify({ id: putBody.block.id, cookieOnly: true })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(patchRes.status, 200);
+  // Another clean user on the same shared IP (without cookie) is now allowed
+  const sharedIpCleanUserRes = await worker.fetch(friendReq, env, ctx);
+  assert.equal(sharedIpCleanUserRes.status, 200);
+  // The tagged friend on a different IP is STILL blocked
+  const stillTaggedRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/', {
+      headers: { 'cf-connecting-ip': '198.51.100.200', Cookie: blockCookiePair }
+    }),
+    env,
+    ctx
+  );
+  assert.equal(stillTaggedRes.status, 403);
+
+  // Restore cookieOnly=false for remaining IP-based assertions
+  const restoreModeRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/visitor-blocks', {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
+      body: JSON.stringify({ id: putBody.block.id, cookieOnly: false })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(restoreModeRes.status, 200);
 
   // 3. Blocked visitor hitting /api/resets gets 403 JSON
   const blockedApiRes = await worker.fetch(
@@ -937,7 +993,7 @@ test('API Worker - visitor ip_hash blocklist renders custom HTML/JSON, exempts a
   assert.equal(blockedJson.blocked, true);
   assert.equal(blockedJson.error, 'HSYPIG');
 
-  // 4. Other visitor is NOT blocked
+  // 4. Other visitor is NOT blocked and gets NO visitor-block Set-Cookie
   const otherRes = await worker.fetch(
     new Request('https://reset-antigravity.com/', {
       headers: { 'cf-connecting-ip': '198.51.100.9' }
@@ -946,12 +1002,13 @@ test('API Worker - visitor ip_hash blocklist renders custom HTML/JSON, exempts a
     ctx
   );
   assert.equal(otherRes.status, 200);
+  assert.equal(otherRes.headers.get('Set-Cookie'), null);
   assert.ok((await otherRes.text()).includes('normal page'));
 
-  // 5. Admin paths & admin token always bypass block even from blocked IP
+  // 5. Admin paths & admin token always bypass block even from blocked IP or with sticky cookie
   const adminPageRes = await worker.fetch(
     new Request('https://reset-antigravity.com/admin/', {
-      headers: { 'cf-connecting-ip': '203.0.113.77' }
+      headers: { 'cf-connecting-ip': '203.0.113.77', Cookie: blockCookiePair }
     }),
     env,
     ctx
@@ -960,26 +1017,34 @@ test('API Worker - visitor ip_hash blocklist renders custom HTML/JSON, exempts a
 
   const adminTokenRes = await worker.fetch(
     new Request('https://reset-antigravity.com/', {
-      headers: { 'cf-connecting-ip': '203.0.113.77', 'X-Agy-Admin': 'secret-adm' }
+      headers: { 'cf-connecting-ip': '203.0.113.77', Cookie: blockCookiePair, 'X-Agy-Admin': 'secret-adm' }
     }),
     env,
     ctx
   );
   assert.equal(adminTokenRes.status, 200);
 
-  // 6. Unblock via DELETE restores normal access immediately
+  // 6. Unblock via DELETE restores normal access immediately AND auto-clears stale agy_vb cookie
   const delRes = await worker.fetch(
     new Request('https://reset-antigravity.com/api/admin/visitor-blocks', {
       method: 'DELETE',
       headers: { 'Content-Type': 'application/json', Authorization: 'Bearer secret-adm' },
-      body: JSON.stringify({ ipHash: friendHash })
+      body: JSON.stringify({ id: putBody.block.id })
     }),
     env,
     ctx
   );
   assert.equal(delRes.status, 200);
-  const restoredRes = await worker.fetch(friendReq, env, ctx);
+  const restoredRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/', {
+      headers: { 'cf-connecting-ip': '198.51.100.200', Cookie: blockCookiePair }
+    }),
+    env,
+    ctx
+  );
   assert.equal(restoredRes.status, 200);
+  assert.match(restoredRes.headers.get('Set-Cookie') || '', /^agy_vb=;.*Max-Age=0/);
+  assert.match(restoredRes.headers.get('Cache-Control') || '', /no-store/);
 });
 
 test('API Worker - handleGetResets aggregates all-time geo countries, excludes admin/invalid codes, and degrades gracefully', async () => {

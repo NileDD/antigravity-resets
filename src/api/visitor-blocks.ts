@@ -2,12 +2,22 @@ import { jsonResponse, type Env } from './types.ts';
 import { computeClientIpHash } from './resets.ts';
 
 export const VISITOR_BLOCKS_KV_KEY = 'visitor_blocks_v1';
+export const VISITOR_BLOCK_COOKIE_NAME = 'agy_vb';
+const VISITOR_BLOCK_COOKIE_MAX_AGE = 604_800; // 7 days
 const BLOCKLIST_CACHE_TTL_MS = 5_000;
 
 export interface VisitorBlockEntry {
+  id: string;
   ipHash: string;
   message: string;
+  stickyCookie: boolean;
+  cookieOnly: boolean;
   createdAt: string;
+}
+
+export interface VisitorBlockCheckResult {
+  response: Response | null;
+  clearStaleCookie: boolean;
 }
 
 let cachedBlocks: { expiresAt: number; entries: VisitorBlockEntry[] } | null = null;
@@ -19,6 +29,21 @@ function escapeHtml(input: string): string {
     .replace(/>/g, '&gt;')
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
+}
+
+export function generateBlockId(): string {
+  const bytes = new Uint8Array(8);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes)
+    .map((b) => b.toString(16).padStart(2, '0'))
+    .join('');
+}
+
+export function normalizeBlockId(raw: unknown): string | null {
+  if (typeof raw !== 'string') return null;
+  const cleaned = raw.trim().toLowerCase();
+  if (!/^[a-f0-9]{8,32}$/.test(cleaned)) return null;
+  return cleaned;
 }
 
 export function normalizeIpHash(raw: unknown): string | null {
@@ -44,11 +69,17 @@ export function parseVisitorBlocks(raw: string | null | undefined): VisitorBlock
     for (const item of parsed) {
       if (!item || typeof item !== 'object') continue;
       const ipHash = normalizeIpHash((item as any).ipHash);
-      if (!ipHash || seen.has(ipHash)) continue;
-      seen.add(ipHash);
+      if (!ipHash) continue;
+      const id = normalizeBlockId((item as any).id) || ipHash.slice(0, 16);
+      const dedupeKey = `${id}:${ipHash}`;
+      if (seen.has(dedupeKey)) continue;
+      seen.add(dedupeKey);
       entries.push({
+        id,
         ipHash,
         message: normalizeBlockMessage((item as any).message),
+        stickyCookie: (item as any).stickyCookie !== false,
+        cookieOnly: Boolean((item as any).cookieOnly),
         createdAt: typeof (item as any).createdAt === 'string' ? (item as any).createdAt : new Date().toISOString()
       });
     }
@@ -105,15 +136,48 @@ export async function saveVisitorBlocks(env: Env, entries: VisitorBlockEntry[]):
 
 export function findMatchingVisitorBlock(
   ipHash: string,
-  entries: VisitorBlockEntry[]
+  entries: VisitorBlockEntry[],
+  options?: { skipCookieOnly?: boolean }
 ): VisitorBlockEntry | null {
   const normalized = ipHash.toLowerCase();
   for (const entry of entries) {
+    if (options?.skipCookieOnly && entry.cookieOnly) continue;
     if (normalized === entry.ipHash || normalized.startsWith(entry.ipHash)) {
       return entry;
     }
   }
   return null;
+}
+
+export function parseVisitorBlockCookie(cookieHeader: string | null): string | null {
+  if (!cookieHeader) return null;
+  const parts = cookieHeader.split(';');
+  for (const part of parts) {
+    const eqIdx = part.indexOf('=');
+    if (eqIdx <= 0) continue;
+    const name = part.slice(0, eqIdx).trim();
+    if (name !== VISITOR_BLOCK_COOKIE_NAME) continue;
+    const rawVal = part.slice(eqIdx + 1).trim();
+    return normalizeBlockId(rawVal);
+  }
+  return null;
+}
+
+export function buildVisitorBlockSetCookie(request: Request, value: string, maxAge: number): string {
+  const isHttps = new URL(request.url).protocol === 'https:';
+  return `${VISITOR_BLOCK_COOKIE_NAME}=${value}; Path=/; Max-Age=${maxAge}; HttpOnly; SameSite=Lax${isHttps ? '; Secure' : ''}`;
+}
+
+export function attachClearVisitorBlockCookie(request: Request, response: Response): Response {
+  const headers = new Headers(response.headers);
+  headers.append('Set-Cookie', buildVisitorBlockSetCookie(request, '', 0));
+  headers.set('Cache-Control', 'private, no-store');
+  headers.set('Vary', 'Cookie');
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers
+  });
 }
 
 export function isVisitorBlockBypassPath(pathname: string): boolean {
@@ -140,14 +204,23 @@ export function isAdminBypassRequest(request: Request, env: Env): boolean {
 export function renderBlockedResponse(
   request: Request,
   entry: VisitorBlockEntry,
-  ipHash: string
+  displayHash: string
 ): Response {
   const pathname = new URL(request.url).pathname;
-  const noStoreHeaders: Record<string, string> = {
+  const extraHeaders: Record<string, string> = {
     'Cache-Control': 'no-store, no-cache, must-revalidate',
     Pragma: 'no-cache',
+    Vary: 'Cookie',
     'X-Robots-Tag': 'noindex, nofollow'
   };
+
+  if (entry.stickyCookie) {
+    extraHeaders['Set-Cookie'] = buildVisitorBlockSetCookie(
+      request,
+      entry.id,
+      VISITOR_BLOCK_COOKIE_MAX_AGE
+    );
+  }
 
   if (pathname.startsWith('/api/') || pathname.endsWith('/feed.xml')) {
     return jsonResponse(
@@ -156,12 +229,12 @@ export function renderBlockedResponse(
         blocked: true
       },
       403,
-      noStoreHeaders
+      extraHeaders
     );
   }
 
   const safeMsg = escapeHtml(entry.message);
-  const shortId = escapeHtml(ipHash.slice(0, 8));
+  const shortId = escapeHtml(displayHash.slice(0, 8));
   const html = `<!DOCTYPE html>
 <html lang="zh-CN">
 <head>
@@ -235,33 +308,51 @@ export function renderBlockedResponse(
     status: 403,
     headers: {
       'Content-Type': 'text/html; charset=utf-8',
-      ...noStoreHeaders
+      ...extraHeaders
     }
   });
 }
 
-export async function checkVisitorBlock(request: Request, env: Env): Promise<Response | null> {
+export async function checkVisitorBlock(request: Request, env: Env): Promise<VisitorBlockCheckResult> {
   const { pathname } = new URL(request.url);
   if (isVisitorBlockBypassPath(pathname) || isAdminBypassRequest(request, env)) {
-    return null;
+    return { response: null, clearStaleCookie: false };
   }
 
+  const cookieBlockId = parseVisitorBlockCookie(request.headers.get('Cookie'));
   const blocks = await loadVisitorBlocks(env);
+
   if (blocks.length === 0) {
-    return null;
+    return { response: null, clearStaleCookie: Boolean(cookieBlockId) };
   }
 
-  let ipHash = '';
-  try {
-    ipHash = await computeClientIpHash(request, env);
-  } catch {
-    return null;
+  // 1. Sticky browser cookie match (persists across VPN/proxy node switches, zero hashing cost)
+  if (cookieBlockId) {
+    const cookieMatch = blocks.find((entry) => entry.stickyCookie && entry.id === cookieBlockId);
+    if (cookieMatch) {
+      return {
+        response: renderBlockedResponse(request, cookieMatch, cookieMatch.ipHash),
+        clearStaleCookie: false
+      };
+    }
   }
 
-  const matched = findMatchingVisitorBlock(ipHash, blocks);
-  if (!matched) {
-    return null;
+  // 2. IP hash match (only for rules that are not cookieOnly)
+  if (blocks.some((entry) => !entry.cookieOnly)) {
+    try {
+      const ipHash = await computeClientIpHash(request, env);
+      const ipMatch = findMatchingVisitorBlock(ipHash, blocks, { skipCookieOnly: true });
+      if (ipMatch) {
+        return {
+          response: renderBlockedResponse(request, ipMatch, ipHash),
+          clearStaleCookie: false
+        };
+      }
+    } catch {
+      // Fail open if salt is unavailable in a non-production test harness
+    }
   }
 
-  return renderBlockedResponse(request, matched, ipHash);
+  // 3. Not blocked; if visitor still carries an unblocked/expired agy_vb cookie, wipe it cleanly
+  return { response: null, clearStaleCookie: Boolean(cookieBlockId) };
 }

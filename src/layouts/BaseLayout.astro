@@ -93,12 +93,14 @@ const shouldTrackSubpage = trackSubpage && !noindex;
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonicalUrl} />
 
-    <!-- Anti-FOUC Theme & Auto-Expiring Holiday Window Init (Dec 20 – Jan 2) -->
+    <!-- Anti-FOUC Theme (always dark on fresh entry; session-scoped toggle) & Holiday Init (Dec 20 – Jan 2) -->
     <script is:inline>
       (function() {
         try {
-          var saved = localStorage.getItem('agy-theme');
-          var isDark = saved ? saved === 'dark' : true;
+          // Clear legacy persistent light preference so every fresh visit defaults to Dark Mode
+          localStorage.removeItem('agy-theme');
+          var sessionTheme = sessionStorage.getItem('agy-theme-session');
+          var isDark = sessionTheme !== 'light';
           if (isDark) {
             document.documentElement.classList.add('dark');
             document.documentElement.classList.remove('light');
@@ -124,7 +126,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="alternate icon" href="/favicon.ico" />
     <link rel="apple-touch-icon" href="/icon-192.png" />
-    <meta name="theme-color" content="#09090b" />
+    <meta name="theme-color" content="#07070b" />
     <meta name="color-scheme" content="dark light" />
 
     <!-- OpenGraph / Facebook -->
@@ -366,11 +368,11 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             if (isDark) {
               document.documentElement.classList.remove('dark');
               document.documentElement.classList.add('light');
-              try { localStorage.setItem('agy-theme', 'light'); } catch (e) {}
+              try { sessionStorage.setItem('agy-theme-session', 'light'); } catch (e) {}
             } else {
               document.documentElement.classList.remove('light');
               document.documentElement.classList.add('dark');
-              try { localStorage.setItem('agy-theme', 'dark'); } catch (e) {}
+              try { sessionStorage.setItem('agy-theme-session', 'dark'); } catch (e) {}
             }
           });
         }

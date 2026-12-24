@@ -247,3 +247,54 @@ main > *:nth-child(6) { animation-delay: 0.30s; }
   background: var(--border-strong);
   border-radius: 4px;
 }
+
+/* Seasonal Holiday Mode (auto-enabled Dec 20 – Jan 2 via html[data-holiday="1"]) */
+.holiday-only,
+.holiday-only-block,
+.holiday-only-sm {
+  display: none;
+}
+
+html[data-holiday="1"] .holiday-only {
+  display: inline-flex;
+}
+
+html[data-holiday="1"] .holiday-only-block {
+  display: block;
+}
+
+@media (min-width: 640px) {
+  html[data-holiday="1"] .holiday-only-sm {
+    display: inline-flex;
+  }
+}
+
+.holiday-top-ribbon {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(220, 38, 38, 0.72) 18%,
+    rgba(245, 158, 11, 0.85) 45%,
+    rgba(16, 185, 129, 0.75) 72%,
+    rgba(252, 217, 160, 0.85) 88%,
+    transparent 100%
+  );
+}
+
+html.light .holiday-top-ribbon {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(185, 28, 28, 0.65) 18%,
+    rgba(217, 119, 6, 0.8) 45%,
+    rgba(5, 150, 105, 0.68) 72%,
+    rgba(180, 83, 9, 0.7) 88%,
+    transparent 100%
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #holiday-snow-canvas {
+    display: none !important;
+  }
+}

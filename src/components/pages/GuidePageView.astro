@@ -44,78 +44,78 @@ const articleJsonLd = {
   extraStructuredData={[articleJsonLd]}
 >
   <article class="space-y-6">
-    <header class="openstatus-card p-6 sm:p-8 space-y-3">
-      <div class="text-xs font-mono uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
+    <header class="openstatus-card p-5 md:p-6 space-y-3">
+      <div class="text-xs font-medium uppercase tracking-wider text-emerald-600 dark:text-emerald-400">
         {p.guideKicker}
       </div>
-      <h1 class="text-2xl sm:text-3xl font-extrabold tracking-tight text-[var(--text-primary)]">
+      <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
         {p.guideH1}
       </h1>
-      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {p.guideIntro}
       </p>
       <div class="pt-2 flex flex-wrap gap-3 text-xs font-mono">
-        <a href={homeHref} class="px-3.5 py-2 rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-bold hover:opacity-90 transition-opacity">
+        <a href={homeHref} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-bold hover:opacity-90 transition-opacity">
           {p.backToDashboard}
         </a>
-        <a href={faqHref} class="px-3.5 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
+        <a href={faqHref} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
           {p.toFaqBtn}
         </a>
       </div>
     </header>
 
-    <section class="openstatus-card p-6 sm:p-8 space-y-3">
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s1Title}</h2>
-      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed" set:html={g.s1BodyHtml} />
+    <section class="openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">{g.s1Title}</h2>
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]" set:html={g.s1BodyHtml} />
     </section>
 
-    <section class="openstatus-card p-6 sm:p-8 space-y-3">
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s2Title}</h2>
+    <section class="openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">{g.s2Title}</h2>
       <p
-        class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed"
+        class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]"
         set:html={g.s2BodyHtml.replace('{subscribeHref}', subscribeHref)}
       />
     </section>
 
-    <section id="badge" class="openstatus-card p-6 sm:p-8 space-y-3">
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s3Title}</h2>
-      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+    <section id="badge" class="scroll-mt-20 openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">{g.s3Title}</h2>
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {g.s3Body}
       </p>
-      <div class="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] space-y-2 overflow-x-auto">
+      <div class="px-4 py-3 rounded-xl bg-[var(--bg-subtle)]/70 border border-[var(--border-subtle)] font-mono-telemetry text-xs text-[var(--text-primary)] space-y-2 overflow-x-auto">
         <div><strong>EN RSS:</strong> https://reset-antigravity.com/feed.xml</div>
         <div><strong>ZH RSS:</strong> https://reset-antigravity.com/zh/feed.xml</div>
         <div><strong>Markdown Badge:</strong> [![Antigravity Reset](https://reset-antigravity.com/api/badge.svg)](https://reset-antigravity.com)</div>
       </div>
     </section>
 
-    <section class="openstatus-card p-6 sm:p-8 space-y-3">
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s4Title}</h2>
-      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+    <section class="openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">{g.s4Title}</h2>
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {g.s4Body}
       </p>
-      <div class="p-4 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] font-mono text-xs text-[var(--text-primary)] overflow-x-auto">
+      <div class="px-4 py-3 rounded-xl bg-[var(--bg-subtle)]/70 border border-[var(--border-subtle)] font-mono-telemetry text-xs text-[var(--text-primary)] overflow-x-auto">
         GET https://reset-antigravity.com/api/resets?limit=20
       </div>
     </section>
 
     <HeliumQuotaGuide locale={locale} id="gemini-helium" inGuide={true} />
 
-    <section class="openstatus-card p-6 sm:p-8 space-y-3">
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s5Title}</h2>
-      <ul class="list-disc pl-5 space-y-2 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+    <section class="openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">{g.s5Title}</h2>
+      <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {g.s5Bullets.map((item) => (
-          <li><strong>{item.lead}</strong> {item.text}</li>
+          <li><strong class="text-[var(--text-primary)]">{item.lead}</strong> {item.text}</li>
         ))}
       </ul>
     </section>
 
-    <section class="openstatus-card p-6 sm:p-8 space-y-3">
-      <h2 class="text-lg sm:text-xl font-bold text-[var(--text-primary)]">{g.s6Title}</h2>
-      <ul class="list-disc pl-5 space-y-2 text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed">
+    <section class="openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">{g.s6Title}</h2>
+      <ul class="list-disc pl-5 space-y-2 text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
         {g.s6Bullets.map((item) => (
           <li>
-            <strong>{item.lead}</strong>{' '}
+            <strong class="text-[var(--text-primary)]">{item.lead}</strong>{' '}
             <span set:html={item.textHtml.replace('{timerHref}', timerHref)} />
           </li>
         ))}

@@ -118,5 +118,17 @@
     "source_author": "@_mohansolo",
     "summary_en": "Global Antigravity Gemini quota reset confirmed by Varun Mohan.",
     "summary_zh": "Varun Mohan 宣布 Google Antigravity 全球 Gemini 配额再次全量重置。"
+  },
+  {
+    "event_uid": "x-status-2136233307503525904",
+    "reset_at": "2026-12-24T22:51:24Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "global",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2136233307503525904",
+    "source_author": "@_mohansolo",
+    "summary_en": "Holiday Gemini quota reset confirmed by Varun Mohan (weekly refresh timers remain unchanged).",
+    "summary_zh": "Varun Mohan 宣布 Antigravity 圣诞惊喜 Gemini 配额全量重置，且保留原有周刷新周期不变。"
   }
 ]

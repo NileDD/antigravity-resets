@@ -3,7 +3,9 @@ import {
   fetchSocialDataTweets,
   fetchConfiguredRssFeeds,
   fetchAntigravityResetOrg,
-  fetchAntigravityResetOnline
+  fetchAntigravityResetOnline,
+  fetchAgyResetsCom,
+  verifyTweetViaOEmbed
 } from './sources.ts';
 import { isDuplicateEvent, classifyCandidate, findPendingTrackerRow } from './classifier.ts';
 import { generateResetSummary } from './summarizer.ts';
@@ -21,6 +23,7 @@ export interface IngestCycleResult {
     rss_count: number;
     org_count: number;
     online_count: number;
+    agyresets_count?: number;
   };
   sources_status: SourceHealthStatus;
   errors: string[];
@@ -36,20 +39,22 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
       socialdata_count: 0,
       rss_count: 0,
       org_count: 0,
-      online_count: 0
+      online_count: 0,
+      agyresets_count: 0
     },
     sources_status: {
       socialdata: 'unconfigured',
       rss: 'unconfigured',
       org: 'unknown',
-      online: 'unknown'
+      online: 'unknown',
+      agyresets: 'unknown'
     },
     errors: []
   };
 
   try {
     // 1. Gather candidates from primary sources (SocialData, RSS) & secondary backups in parallel
-    const [socialDataRes, rssRes, orgRes, onlineRes] = await Promise.all([
+    const [socialDataRes, rssRes, orgRes, onlineRes, agyRes] = await Promise.all([
       fetchSocialDataTweets(env).catch((err) => {
         result.errors.push(`socialdata error: ${err.message || String(err)}`);
         return { candidates: [] as RawCandidate[], status: 'error', error: String(err) };
@@ -65,6 +70,10 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
       fetchAntigravityResetOnline().catch((err) => {
         result.errors.push(`online error: ${err.message || String(err)}`);
         return { candidates: [] as RawCandidate[], status: 'error', error: String(err) };
+      }),
+      fetchAgyResetsCom().catch((err) => {
+        result.errors.push(`agyresets error: ${err.message || String(err)}`);
+        return { candidates: [] as RawCandidate[], status: 'error', error: String(err) };
       })
     ]);
 
@@ -72,28 +81,59 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
     result.sources.rss_count = rssRes.candidates.length;
     result.sources.org_count = orgRes.candidates.length;
     result.sources.online_count = onlineRes.candidates.length;
+    result.sources.agyresets_count = agyRes.candidates.length;
 
     result.sources_status.socialdata = socialDataRes.status;
     result.sources_status.rss = rssRes.status;
     result.sources_status.org = orgRes.status;
     result.sources_status.online = onlineRes.status;
+    result.sources_status.agyresets = agyRes.status;
 
     if (socialDataRes.error) result.errors.push(`socialdata: ${socialDataRes.error}`);
     if (rssRes.error) result.errors.push(`rss: ${rssRes.error}`);
     if (orgRes.error) result.errors.push(`org: ${orgRes.error}`);
     if (onlineRes.error) result.errors.push(`online: ${onlineRes.error}`);
+    if (agyRes.error) result.errors.push(`agyresets: ${agyRes.error}`);
 
     // Priority ordering: Primary sources first, then backups
     const candidates = [
       ...socialDataRes.candidates,
       ...rssRes.candidates,
+      ...agyRes.candidates,
       ...orgRes.candidates,
       ...onlineRes.candidates
     ];
     result.processed = candidates.length;
 
-    for (const candidate of candidates) {
+    for (const rawCandidate of candidates) {
+      let candidate = rawCandidate;
       try {
+        // Skip already-known duplicates BEFORE calling external X oEmbed verification
+        const earlyDup =
+          candidate.source_type === 'primary_tracker'
+            ? await isDuplicateEvent(env.DB, candidate.event_uid, candidate.reset_at, candidate.source_url)
+            : false;
+        if (earlyDup) {
+          result.skipped++;
+          continue;
+        }
+
+        // Zero-API-key first-hand corroboration: verify newly discovered tracker tweet URLs
+        // directly against X's official public oEmbed endpoint for verbatim official text
+        if (candidate.source_type === 'primary_tracker' && /status\/\d{15,22}/.test(candidate.source_url)) {
+          const verified = await verifyTweetViaOEmbed(candidate.source_url);
+          if (verified) {
+            candidate = {
+              event_uid: `x-status-${verified.tweetId}`,
+              reset_at: verified.resetAt,
+              source_type: 'x_rss',
+              source_url: verified.canonicalUrl,
+              source_author: verified.authorHandle,
+              raw_text: verified.text
+            };
+          }
+        }
+
         // Corroboration: an official first-hand post may promote a tracker-sourced pending row
         const preClassified =
           candidate.source_type !== 'primary_tracker' ? classifyCandidate(candidate) : null;

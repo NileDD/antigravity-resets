@@ -1147,3 +1147,189 @@ export async function handleAdminOpsNotify(request: Request, env: Env): Promise<
     );
   }
 }
+
+/**
+ * POST /api/admin/resets/:id/notify
+ * Broadcast a published reset alert email to all active subscribers via Resend Batch API
+ * and stamp `notified_at` in D1. Prevents duplicate blasts unless `{ force: true }` is passed.
+ */
+export async function handleAdminNotifyReset(
+  request: Request,
+  env: Env,
+  idStr: string
+): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  const id = parseInt(idStr, 10);
+  if (isNaN(id)) {
+    return jsonResponse({ error: 'Invalid ID' }, 400);
+  }
+
+  let force = false;
+  try {
+    const body = (await request.json().catch(() => ({}))) as { force?: boolean };
+    force = Boolean(body?.force);
+  } catch {
+    force = false;
+  }
+
+  if (!env.RESEND_API_KEY) {
+    return jsonResponse(
+      { ok: false, error: 'RESEND_API_KEY is not configured; cannot dispatch subscriber reset alerts.' },
+      503
+    );
+  }
+
+  const reset = await env.DB.prepare('SELECT * FROM resets WHERE id = ? LIMIT 1')
+    .bind(id)
+    .first<ResetItem>();
+
+  if (!reset) {
+    return jsonResponse({ error: 'Reset event not found' }, 404);
+  }
+  if (reset.status !== 'published') {
+    return jsonResponse({ error: 'Only published reset events can be broadcast to subscribers.' }, 400);
+  }
+  if (reset.notified_at && !force) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'This reset event has already been notified to subscribers.',
+        notified_at: reset.notified_at
+      },
+      409
+    );
+  }
+
+  const { results } = await env.DB.prepare(
+    'SELECT email, locale, unsub_token_hash FROM subscribers WHERE status = "active"'
+  ).all<{ email: string; locale: string; unsub_token_hash: string }>();
+
+  const subscribers = results || [];
+  if (subscribers.length === 0) {
+    return jsonResponse({ success: true, resetId: id, totalActive: 0, sent: 0, failed: 0 });
+  }
+
+  const appUrl = env.APP_URL || 'https://reset-antigravity.com';
+  const isPlanned = reset.event_kind === 'planned';
+  const utcStr = new Date(reset.reset_at).toUTCString();
+  const accentColor = isPlanned ? '#F59E0B' : '#00F5D4';
+
+  const payloads = subscribers.map((sub) => {
+    const isZh = sub.locale === 'zh' || sub.locale === 'zh-Hant' || sub.locale === 'zh-hant';
+    const unsubUrl = `${appUrl}/api/unsubscribe?token=${encodeURIComponent(sub.unsub_token_hash)}`;
+    const subject = isPlanned
+      ? (isZh
+          ? `📢 【官方预告】[Antigravity] 即将进行配额重置 (${utcStr})`
+          : `📢 [PLANNED] [Antigravity] Upcoming Quota Reset Notice (${utcStr})`)
+      : (isZh
+          ? `⚡ [Antigravity] 全球额度已重置 (${utcStr})`
+          : `⚡ [Antigravity] Global Quota Reset Confirmed (${utcStr})`);
+
+    const heading = isZh
+      ? (isPlanned ? '📢 【官方预告】Antigravity 即将重置配额' : '⚡ Antigravity 额度已完成全球重置')
+      : (isPlanned ? '📢 [PLANNED] Antigravity Upcoming Quota Reset Notice' : '⚡ Antigravity Global Quota Reset Confirmed');
+
+    const summary = escapeHtml(isZh ? (reset.summary_zh || reset.summary_en) : (reset.summary_en || reset.summary_zh));
+    const sourceLabel = escapeHtml(reset.source_author || reset.source_type);
+    const sourceUrl = escapeHtml(reset.source_url || appUrl);
+    const dashHref = `${appUrl}${isZh ? '/zh/' : '/'}?sid=${encodeURIComponent(sub.unsub_token_hash.slice(0, 16))}`;
+
+    const html = isZh
+      ? `
+        <div style="background-color: #07090E; color: #E2E8F0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: ${accentColor}; margin-top: 0;">${heading}</h2>
+          <p style="font-size: 16px; line-height: 1.6;">${summary}</p>
+          <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 16px; margin: 16px 0;">
+            <p style="margin: 4px 0; color: #94A3B8;">重置时间 (UTC): <strong style="color: #F8FAFC;">${escapeHtml(reset.reset_at)}</strong></p>
+            <p style="margin: 4px 0; color: #94A3B8;">范围: <strong style="color: #F8FAFC;">${escapeHtml(reset.scope)}</strong></p>
+            <p style="margin: 4px 0; color: #94A3B8;">证据源: <a href="${sourceUrl}" style="color: #38BDF8;" target="_blank">${sourceLabel}</a></p>
+          </div>
+          <p><a href="${dashHref}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">查看实时遥测大盘</a></p>
+          <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
+          <p style="font-size: 12px; color: #64748B;">若您不想再收到此类通知，可随时 <a href="${unsubUrl}" style="color: #64748B;">点击一键退订</a>。</p>
+        </div>
+      `
+      : `
+        <div style="background-color: #07090E; color: #E2E8F0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
+          <h2 style="color: ${accentColor}; margin-top: 0;">${heading}</h2>
+          <p style="font-size: 16px; line-height: 1.6;">${summary}</p>
+          <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 16px; margin: 16px 0;">
+            <p style="margin: 4px 0; color: #94A3B8;">Reset Time (UTC): <strong style="color: #F8FAFC;">${escapeHtml(reset.reset_at)}</strong></p>
+            <p style="margin: 4px 0; color: #94A3B8;">Scope: <strong style="color: #F8FAFC;">${escapeHtml(reset.scope)}</strong></p>
+            <p style="margin: 4px 0; color: #94A3B8;">Evidence Source: <a href="${sourceUrl}" style="color: #38BDF8;" target="_blank">${sourceLabel}</a></p>
+          </div>
+          <p><a href="${dashHref}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">Open Telemetry Dashboard</a></p>
+          <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
+          <p style="font-size: 12px; color: #64748B;">No longer wish to receive these alerts? <a href="${unsubUrl}" style="color: #64748B;">Unsubscribe here</a>.</p>
+        </div>
+      `;
+
+    return {
+      from: 'Antigravity Resets <alerts@reset-antigravity.com>',
+      to: [sub.email],
+      subject,
+      html
+    };
+  });
+
+  let sent = 0;
+  let failed = 0;
+  let lastErrorDetail = '';
+  const BATCH_SIZE = 50;
+
+  for (let i = 0; i < payloads.length; i += BATCH_SIZE) {
+    const chunk = payloads.slice(i, i + BATCH_SIZE);
+    try {
+      const resp = await fetch('https://api.resend.com/emails/batch', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify(chunk)
+      });
+
+      if (resp.ok) {
+        sent += chunk.length;
+      } else {
+        failed += chunk.length;
+        lastErrorDetail = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+      }
+    } catch (err: any) {
+      failed += chunk.length;
+      lastErrorDetail = err?.message || String(err);
+    }
+  }
+
+  if (sent === 0 && failed > 0) {
+    return jsonResponse(
+      {
+        ok: false,
+        error: 'Upstream Resend batch API failed to dispatch reset alerts.',
+        totalActive: subscribers.length,
+        sent,
+        failed,
+        detail: lastErrorDetail
+      },
+      502
+    );
+  }
+
+  const notifiedAt = new Date().toISOString();
+  await env.DB.prepare('UPDATE resets SET notified_at = ? WHERE id = ?')
+    .bind(notifiedAt, id)
+    .run();
+  await purgeResetsEdgeCache(new URL(request.url).origin);
+
+  return jsonResponse({
+    success: true,
+    resetId: id,
+    totalActive: subscribers.length,
+    sent,
+    failed,
+    notifiedAt
+  });
+}

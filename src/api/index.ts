@@ -9,6 +9,7 @@ import {
   handleAdminGetResets,
   handleAdminCreateReset,
   handleAdminPatchReset,
+  handleAdminNotifyReset,
   handleAdminGetSubscribers,
   handleAdminResendSubscriber,
   handleAdminGetLogs,
@@ -181,6 +182,11 @@ export default {
             if (request.method === 'POST') {
               return await handleAdminCreateReset(request, env);
             }
+          }
+
+          if (pathname.startsWith('/api/admin/resets/') && pathname.endsWith('/notify') && request.method === 'POST') {
+            const idStr = pathname.slice('/api/admin/resets/'.length, -'/notify'.length);
+            return await handleAdminNotifyReset(request, env, idStr);
           }
 
           if (pathname.startsWith('/api/admin/resets/') && request.method === 'PATCH') {

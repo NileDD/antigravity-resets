@@ -51,7 +51,8 @@ const defaultHref = `https://reset-antigravity.com${localePath('en', logicalSubP
 const homeHref = localePath(locale, '/');
 
 const socialImage = ogImage || meta.ogImage;
-const fullOgImageUrl = new URL(socialImage, 'https://reset-antigravity.com').toString();
+const ogCacheVersion = '20261225';
+const fullOgImageUrl = `${new URL(socialImage, 'https://reset-antigravity.com').toString()}?v=${ogCacheVersion}`;
 const cfAnalyticsToken = import.meta.env.PUBLIC_CF_ANALYTICS_TOKEN;
 
 const structuredData = [

@@ -14,6 +14,7 @@ import {
   handleAdminResendSubscriber,
   handleAdminGetLogs,
   handleAdminOverview,
+  handleAdminReport,
   handleAdminGetGrowth,
   handleAdminCreateGrowth,
   handleAdminPatchGrowth,
@@ -208,6 +209,10 @@ export default {
 
           if (pathname === '/api/admin/overview' && request.method === 'GET') {
             return await handleAdminOverview(request, env);
+          }
+
+          if (pathname === '/api/admin/report' && request.method === 'GET') {
+            return await handleAdminReport(request, env);
           }
 
           if (pathname === '/api/admin/growth') {

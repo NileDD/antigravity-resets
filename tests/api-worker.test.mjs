@@ -1349,3 +1349,116 @@ test('Email Failover - automatically falls back to Brevo when Resend returns 429
     globalThis.fetch = origFetch;
   }
 });
+
+test('Admin Report - enforces auth and returns accurate monthly deduplicated UV/PV, MoM, daily series, and breakdowns', async () => {
+  const ctx = { waitUntil() {} };
+
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          this._args = args;
+          return this;
+        },
+        async first() {
+          if (sql.includes('COUNT(DISTINCT ip_hash) as cnt FROM daily_visit_uniques')) {
+            return { cnt: 145 };
+          }
+          if (sql.includes('SELECT day, pv, uv FROM daily_visits ORDER BY pv DESC')) {
+            return { day: '2026-12-24', pv: 180, uv: 92 };
+          }
+          if (sql.includes('COUNT(*) as total') && sql.includes('FROM subscribers')) {
+            return { total: 72, active: 67 };
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM daily_visits') && sql.includes('GROUP BY substr(day, 1, 7)')) {
+            return {
+              results: [
+                { month: '2026-12', pv: 1200, uv_sum: 600, admin_pv: 40, days: 25 },
+                { month: '2026-11', pv: 800, uv_sum: 400, admin_pv: 20, days: 20 }
+              ]
+            };
+          }
+          if (sql.includes('FROM daily_visit_uniques') && sql.includes('GROUP BY substr(day, 1, 7)')) {
+            return {
+              results: [
+                { month: '2026-12', unique_uv: 420 },
+                { month: '2026-11', unique_uv: 280 }
+              ]
+            };
+          }
+          if (sql.includes('FROM subscribers') && sql.includes('GROUP BY')) {
+            return {
+              results: [
+                { month: '2026-12', cnt: 50 },
+                { month: '2026-11', cnt: 22 }
+              ]
+            };
+          }
+          if (sql.includes('FROM daily_visits WHERE day LIKE ?')) {
+            return {
+              results: [
+                { day: '2026-12-23', pv: 110, uv: 55, admin_pv: 4 },
+                { day: '2026-12-24', pv: 180, uv: 92, admin_pv: 6 }
+              ]
+            };
+          }
+          if (sql.includes('GROUP BY UPPER(TRIM(country))')) {
+            return { results: [{ country: 'CN', uv: 180, pv: 520 }, { country: 'US', uv: 90, pv: 210 }] };
+          }
+          if (sql.includes('GROUP BY CASE WHEN referer')) {
+            return { results: [{ referer: 'Direct', uv: 250, pv: 700 }, { referer: 'x.com', uv: 120, pv: 310 }] };
+          }
+          if (sql.includes('GROUP BY CASE WHEN device')) {
+            return { results: [{ device: 'Desktop', uv: 310, pv: 920 }, { device: 'Mobile', uv: 110, pv: 280 }] };
+          }
+          if (sql.includes('FROM daily_page_views') && sql.includes('GROUP BY locale')) {
+            return { results: [{ locale: 'zh', pv: 780 }, { locale: 'en', pv: 420 }] };
+          }
+          if (sql.includes('FROM daily_page_views') && sql.includes('GROUP BY page_path, locale')) {
+            return { results: [{ page_path: '/zh/', locale: 'zh', pv: 680 }, { page_path: '/', locale: 'en', pv: 380 }] };
+          }
+          return { results: [] };
+        },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+
+  // 1. Unauthorized -> 401
+  const r401 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/report'),
+    { DB: db, ADMIN_TOKEN: 'secret-token' },
+    ctx
+  );
+  assert.equal(r401.status, 401);
+
+  // 2. Authorized request for 2026-12
+  const r200 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/report?month=2026-12', {
+      headers: { Authorization: 'Bearer secret-token' }
+    }),
+    { DB: db, ADMIN_TOKEN: 'secret-token' },
+    ctx
+  );
+  assert.equal(r200.status, 200);
+  const body = await r200.json();
+  assert.equal(body.selectedMonth, '2026-12');
+  assert.deepEqual(body.availableMonths, ['2026-12', '2026-11']);
+  assert.equal(body.totals.totalPv, 2000);
+  assert.equal(body.totals.totalUniqueVisitors, 145);
+  assert.equal(body.selectedSummary.pv, 1200);
+  assert.equal(body.selectedSummary.uniqueUv, 420);
+  assert.equal(body.selectedSummary.pvMomPct, 50); // (1200-800)/800 = +50%
+  assert.equal(body.selectedSummary.uvMomPct, 50); // (420-280)/280 = +50%
+  assert.equal(body.selectedSummary.newSubscribers, 50);
+  assert.deepEqual(body.selectedSummary.peakDay, { day: '2026-12-24', pv: 180, uv: 92 });
+  assert.equal(body.dailySeries.length, 2);
+  assert.equal(body.topCountries[0].country, 'CN');
+  assert.equal(body.topReferers[0].referer, 'Direct');
+  assert.equal(body.devices[0].device, 'Desktop');
+  assert.equal(body.locales[0].locale, 'zh');
+  assert.equal(body.topPages[0].page_path, '/zh/');
+});

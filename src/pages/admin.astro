@@ -15,7 +15,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           全站运营总控台
         </h1>
         <p class="text-xs sm:text-sm text-[var(--text-secondary)] mt-1">
-          订阅用户明细 · 外链 PR 与发帖进度 · 重置事件管理 · 抓取与 X 自动发推日志
+          月度访问报表（UV/PV） · 订阅用户明细 · 外链 PR 与发帖进度 · 重置事件管理 · 抓取日志
         </p>
       </div>
 
@@ -71,17 +71,22 @@ import BaseLayout from '../layouts/BaseLayout.astro';
       <!-- Top KPI Cards -->
       <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
         <div class="openstatus-card p-4 space-y-1">
-          <div class="text-xs text-[var(--text-muted)]">今日外部访客 (UV / PV)</div>
-          <div id="ov-visits" class="text-xl sm:text-2xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400">—</div>
+          <div class="text-xs text-[var(--text-muted)]">今日访客 (UV / PV)</div>
+          <div id="ov-visits" class="text-lg sm:text-xl font-extrabold font-mono text-cyan-600 dark:text-cyan-400 whitespace-nowrap">—</div>
           <div id="ov-admin-pv" class="text-[11px] font-mono text-[var(--text-muted)]">站长本人: — PV</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
-          <div class="text-xs text-[var(--text-muted)]">活跃订阅用户</div>
-          <div id="ov-active-subs" class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">—</div>
+          <div class="text-xs text-[var(--text-muted)]">本月累计 (UV / PV)</div>
+          <div id="ov-month-visits" class="text-lg sm:text-xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400 whitespace-nowrap">—</div>
+          <div id="ov-all-visits" class="text-[11px] font-mono text-[var(--text-muted)]">全站累计: — PV</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
-          <div class="text-xs text-[var(--text-muted)]">待确认邮件</div>
-          <div id="ov-pending-subs" class="text-xl sm:text-2xl font-extrabold font-mono text-amber-600 dark:text-amber-400">—</div>
+          <div class="text-xs text-[var(--text-muted)]">活跃订阅 / 待确认</div>
+          <div class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-600 dark:text-emerald-400">
+            <span id="ov-active-subs">—</span>
+            <span class="text-sm text-amber-600 dark:text-amber-400 font-semibold">/ <span id="ov-pending-subs">—</span></span>
+          </div>
+          <div id="ov-month-subs" class="text-[11px] font-mono text-[var(--text-muted)]">本月新增: —</div>
         </div>
         <div class="openstatus-card p-4 space-y-1">
           <div class="text-xs text-[var(--text-muted)]">圣像祈愿 (近1h)</div>
@@ -117,7 +122,10 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
       <!-- Tabs Navigation -->
       <div class="flex flex-wrap items-center gap-2 border-b border-[var(--border-subtle)] pb-3 text-xs sm:text-sm">
-        <button type="button" data-tab="subscribers" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer">
+        <button type="button" data-tab="report" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer">
+          📊 数据报表
+        </button>
+        <button type="button" data-tab="subscribers" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
           订阅用户 (<span id="tab-count-subs">0</span>)
         </button>
         <button type="button" data-tab="visitors" class="admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer">
@@ -140,8 +148,150 @@ import BaseLayout from '../layouts/BaseLayout.astro';
         </button>
       </div>
 
+      <!-- Tab 0: Monthly Traffic & Analytics Report -->
+      <div id="panel-report" class="space-y-5">
+        <!-- Toolbar -->
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="space-y-0.5">
+            <h2 class="text-base sm:text-lg font-bold text-[var(--text-primary)]">月度访问量与流量趋势报表（香港时间 HKT）</h2>
+            <p class="text-xs text-[var(--text-muted)]">
+              外部真实访客按加盐 IP 哈希月度跨天精确去重（排除爬虫与站长自访），点击月度表任意行可下钻查看该月明细。
+            </p>
+          </div>
+          <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+            <select
+              id="report-month-select"
+              class="px-3 py-1.5 rounded-lg bg-[var(--bg-surface)] border border-[var(--border-subtle)] text-[var(--text-primary)] outline-none cursor-pointer focus:border-cyan-500"
+            >
+              <option value="">加载月份中...</option>
+            </select>
+            <button
+              type="button"
+              id="btn-export-report-csv"
+              class="px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/35 text-emerald-700 dark:text-emerald-300 font-semibold cursor-pointer transition-colors"
+            >
+              ⬇ 导出报表 CSV
+            </button>
+          </div>
+        </div>
+
+        <!-- Period Highlight KPIs -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div class="openstatus-card p-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+              <span id="rep-label-uv" class="truncate">当月去重访客 (UV)</span>
+              <span id="rep-mom-uv" class="font-mono text-[11px] whitespace-nowrap shrink-0"></span>
+            </div>
+            <div id="rep-kpi-uv" class="text-2xl sm:text-3xl font-extrabold font-mono-telemetry text-emerald-600 dark:text-emerald-400">—</div>
+            <div id="rep-sub-uv" class="text-[11px] font-mono text-[var(--text-muted)]">日均 UV: — · 累计去重: —</div>
+          </div>
+
+          <div class="openstatus-card p-4 space-y-1.5">
+            <div class="flex items-center justify-between gap-2 text-xs text-[var(--text-muted)]">
+              <span id="rep-label-pv" class="truncate">当月外部浏览量 (PV)</span>
+              <span id="rep-mom-pv" class="font-mono text-[11px] whitespace-nowrap shrink-0"></span>
+            </div>
+            <div id="rep-kpi-pv" class="text-2xl sm:text-3xl font-extrabold font-mono-telemetry text-cyan-600 dark:text-cyan-400">—</div>
+            <div id="rep-sub-pv" class="text-[11px] font-mono text-[var(--text-muted)]">日均 PV: — · 站长自访: —</div>
+          </div>
+
+          <div class="openstatus-card p-4 space-y-1.5">
+            <div class="text-xs text-[var(--text-muted)]">访问深度 (PV / UV)</div>
+            <div id="rep-kpi-depth" class="text-2xl sm:text-3xl font-extrabold font-mono-telemetry text-amber-600 dark:text-amber-400">—</div>
+            <div id="rep-sub-depth" class="text-[11px] font-mono text-[var(--text-muted)]">统计天数: — 天</div>
+          </div>
+
+          <div class="openstatus-card p-4 space-y-1.5">
+            <div class="text-xs text-[var(--text-muted)]">新增订阅 & 单日峰值</div>
+            <div id="rep-kpi-subs" class="text-2xl sm:text-3xl font-extrabold font-mono-telemetry text-purple-600 dark:text-purple-400">—</div>
+            <div id="rep-sub-peak" class="text-[11px] font-mono text-[var(--text-muted)] truncate">峰值日: —</div>
+          </div>
+        </div>
+
+        <!-- Daily UV/PV Dual-Series SVG Chart -->
+        <div class="openstatus-card p-4 sm:p-5 space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3 text-xs sm:text-sm font-semibold text-[var(--text-primary)]">
+              <span id="rep-chart-title">每日访问趋势 (UV / PV)</span>
+              <span class="inline-flex items-center gap-1.5 text-[11px] font-mono text-[var(--text-muted)]">
+                <span class="w-2.5 h-2.5 rounded-xs bg-cyan-500/75 inline-block"></span>PV
+                <span class="w-2.5 h-2.5 rounded-xs bg-emerald-500 inline-block ml-1.5"></span>UV
+              </span>
+            </div>
+            <div id="rep-chart-hover" class="text-xs font-mono text-cyan-700 dark:text-cyan-300">
+              悬停任意柱条查看当日明细
+            </div>
+          </div>
+          <div id="rep-daily-chart" class="w-full overflow-x-auto">
+            <div class="py-10 text-center text-xs font-mono text-[var(--text-muted)]">加载图表数据中...</div>
+          </div>
+        </div>
+
+        <!-- Monthly Summary Table -->
+        <div class="openstatus-card overflow-x-auto">
+          <div class="px-4 py-3 border-b border-[var(--border-subtle)] flex items-center justify-between">
+            <span class="text-xs sm:text-sm font-bold text-[var(--text-primary)]">月度访问汇总表（按月去重 UV / 总 PV / 环比）</span>
+            <span class="text-[11px] font-mono text-[var(--text-muted)]">点击月份行切换视图</span>
+          </div>
+          <table class="w-full text-left text-xs sm:text-sm font-mono-telemetry">
+            <thead class="border-b border-[var(--border-subtle)] text-[var(--text-muted)] font-mono">
+              <tr>
+                <th class="px-4 py-3">月份</th>
+                <th class="px-4 py-3">月去重 UV</th>
+                <th class="px-4 py-3">日均 UV</th>
+                <th class="px-4 py-3">月总 PV</th>
+                <th class="px-4 py-3">日均 PV</th>
+                <th class="px-4 py-3">PV/UV</th>
+                <th class="px-4 py-3">新增订阅</th>
+                <th class="px-4 py-3">PV 环比</th>
+                <th class="px-4 py-3">站长 PV</th>
+              </tr>
+            </thead>
+            <tbody id="rep-monthly-tbody" class="divide-y divide-[var(--border-subtle)]">
+              <tr><td colspan="9" class="px-4 py-6 text-center text-[var(--text-muted)]">加载中...</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- 4 Dimensional Breakdown Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div class="openstatus-card p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+              <span>🌍 国家 / 地区分布 (Top 10)</span>
+              <span class="text-[11px] font-mono text-[var(--text-muted)]">UV / PV</span>
+            </div>
+            <div id="rep-countries-list" class="space-y-2 text-xs font-mono"></div>
+          </div>
+
+          <div class="openstatus-card p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+              <span>🔗 流量来源分布 (Top 10)</span>
+              <span class="text-[11px] font-mono text-[var(--text-muted)]">UV / PV</span>
+            </div>
+            <div id="rep-referers-list" class="space-y-2 text-xs font-mono"></div>
+          </div>
+
+          <div class="openstatus-card p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+              <span>💻 设备终端分布</span>
+              <span class="text-[11px] font-mono text-[var(--text-muted)]">UV / 占比</span>
+            </div>
+            <div id="rep-devices-list" class="space-y-2 text-xs font-mono"></div>
+          </div>
+
+          <div class="openstatus-card p-4 space-y-3">
+            <div class="flex items-center justify-between text-xs sm:text-sm font-bold text-[var(--text-primary)]">
+              <span>🌐 语种与热门页面分布</span>
+              <span class="text-[11px] font-mono text-[var(--text-muted)]">PV</span>
+            </div>
+            <div id="rep-locales-pills" class="flex flex-wrap gap-1.5 text-xs font-mono"></div>
+            <div id="rep-pages-list" class="space-y-1.5 text-xs font-mono pt-1 border-t border-[var(--border-subtle)]"></div>
+          </div>
+        </div>
+      </div>
+
       <!-- Tab 1: Subscribers -->
-      <div id="panel-subscribers" class="space-y-4">
+      <div id="panel-subscribers" class="hidden space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-3">
           <div id="subs-breakdown" class="text-xs sm:text-sm text-[var(--text-secondary)] font-mono">
             加载中...
@@ -484,6 +634,345 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     let currentToken = localStorage.getItem('agy_admin_token') || '';
     let allSubscribers: any[] = [];
     let growthItems: any[] = [];
+    let lastReportData: any = null;
+    let selectedReportMonth = '';
+
+    let regionNamesZh: Intl.DisplayNames | null = null;
+    try {
+      regionNamesZh = new Intl.DisplayNames(['zh-Hans'], { type: 'region' });
+    } catch {}
+    function countryLabelZh(code: string): string {
+      const c = String(code || '').toUpperCase();
+      if (!c) return '未知';
+      try {
+        const name = regionNamesZh?.of(c);
+        return name && name !== c ? `${name} (${c})` : c;
+      } catch {
+        return c;
+      }
+    }
+
+    function formatMomBadge(pct: number | null | undefined): string {
+      if (pct === null || pct === undefined || Number.isNaN(Number(pct))) {
+        return '<span class="text-[var(--text-muted)]">环比 —</span>';
+      }
+      const n = Number(pct);
+      if (n > 0) return `<span class="text-emerald-600 dark:text-emerald-400 font-semibold">▲ +${n}%</span>`;
+      if (n < 0) return `<span class="text-rose-600 dark:text-rose-400 font-semibold">▼ ${n}%</span>`;
+      return '<span class="text-[var(--text-muted)]">持平 0%</span>';
+    }
+
+    function renderBarList(
+      container: HTMLElement | null,
+      items: Array<{ label: string; primary: number; secondary?: string; pct: number }>,
+      barCls: string
+    ) {
+      if (!container) return;
+      if (!items.length) {
+        container.innerHTML = '<div class="text-[var(--text-muted)] py-3 text-center">该周期暂无统计数据</div>';
+        return;
+      }
+      container.innerHTML = items
+        .map(
+          (item) => `
+          <div class="space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-[var(--text-primary)] truncate" title="${escapeHtml(item.label)}">${escapeHtml(item.label)}</span>
+              <span class="text-[var(--text-secondary)] shrink-0">${item.secondary ? escapeHtml(item.secondary) : String(item.primary)}</span>
+            </div>
+            <div class="h-1.5 rounded-full bg-[var(--bg-subtle)] overflow-hidden">
+              <div class="h-full rounded-full ${barCls}" style="width: ${Math.max(4, Math.min(100, Math.round(item.pct)))}%"></div>
+            </div>
+          </div>
+        `
+        )
+        .join('');
+    }
+
+    function renderReportChart(series: Array<{ day: string; pv: number; uv: number; adminPv: number }>, monthLabel: string) {
+      const container = document.getElementById('rep-daily-chart');
+      const titleEl = document.getElementById('rep-chart-title');
+      const hoverEl = document.getElementById('rep-chart-hover');
+      if (titleEl) {
+        titleEl.textContent = monthLabel === 'all' ? '近期 31 天每日访问趋势 (UV / PV)' : `${monthLabel} 每日访问趋势 (UV / PV)`;
+      }
+      if (!container) return;
+      if (!series.length) {
+        container.innerHTML = '<div class="py-10 text-center text-xs font-mono text-[var(--text-muted)]">该周期暂无每日访问记录</div>';
+        return;
+      }
+
+      const maxVal = Math.max(1, ...series.map((d) => Math.max(d.pv, d.uv)));
+      const colW = Math.max(26, Math.floor(860 / Math.max(series.length, 7)));
+      const svgW = Math.max(640, series.length * colW + 52);
+      const svgH = 200;
+      const plotTop = 16;
+      const plotBottom = 168;
+      const plotH = plotBottom - plotTop;
+      const padLeft = 40;
+
+      const gridLines = [0, 0.25, 0.5, 0.75, 1].map((ratio) => {
+        const y = plotBottom - Math.round(plotH * ratio);
+        const val = Math.round(maxVal * ratio);
+        return `
+          <line x1="${padLeft}" y1="${y}" x2="${svgW - 8}" y2="${y}" stroke="currentColor" class="text-[var(--border-subtle)]" stroke-dasharray="${ratio === 0 ? '' : '3 4'}" />
+          <text x="${padLeft - 6}" y="${y + 3}" text-anchor="end" font-size="10" fill="currentColor" class="text-[var(--text-muted)]">${val}</text>
+        `;
+      }).join('');
+
+      const bars = series.map((d, idx) => {
+        const xBase = padLeft + idx * colW + 4;
+        const barW = Math.max(6, Math.min(14, Math.floor((colW - 10) / 2)));
+        const pvH = Math.max(d.pv > 0 ? 3 : 0, Math.round((d.pv / maxVal) * plotH));
+        const uvH = Math.max(d.uv > 0 ? 3 : 0, Math.round((d.uv / maxVal) * plotH));
+        const showLabel = series.length <= 16 || idx % 2 === 0 || idx === series.length - 1;
+        return `
+          <g class="rep-day-col cursor-pointer" data-idx="${idx}">
+            <rect x="${xBase - 2}" y="${plotTop}" width="${colW - 2}" height="${plotH + 24}" fill="transparent" />
+            <rect x="${xBase}" y="${plotBottom - pvH}" width="${barW}" height="${pvH}" rx="2" fill="#06b6d4" fill-opacity="0.78" />
+            <rect x="${xBase + barW + 2}" y="${plotBottom - uvH}" width="${barW}" height="${uvH}" rx="2" fill="#10b981" fill-opacity="0.95" />
+            ${showLabel ? `<text x="${xBase + barW}" y="${plotBottom + 15}" text-anchor="middle" font-size="9.5" fill="currentColor" class="text-[var(--text-muted)]">${escapeHtml(d.day.slice(5))}</text>` : ''}
+          </g>
+        `;
+      }).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${svgW} ${svgH}" class="w-full min-w-[540px] h-auto select-none font-mono">
+          ${gridLines}
+          ${bars}
+        </svg>
+      `;
+
+      const last = series[series.length - 1];
+      if (hoverEl && last) {
+        hoverEl.textContent = `${last.day} · UV ${last.uv} / PV ${last.pv}${last.adminPv ? ` (站长 ${last.adminPv})` : ''}`;
+      }
+
+      container.querySelectorAll('.rep-day-col').forEach((el) => {
+        const show = () => {
+          const idx = Number(el.getAttribute('data-idx') || 0);
+          const item = series[idx];
+          if (item && hoverEl) {
+            hoverEl.textContent = `${item.day} · 外部 UV ${item.uv} / PV ${item.pv}${item.adminPv ? ` · 站长自访 ${item.adminPv}` : ''}`;
+          }
+        };
+        el.addEventListener('mouseenter', show);
+        el.addEventListener('click', show);
+      });
+    }
+
+    function renderReport(rep: any) {
+      lastReportData = rep;
+      const sel = rep.selectedSummary || {};
+      const totals = rep.totals || {};
+      const monthly = rep.monthly || [];
+      const isAll = rep.selectedMonth === 'all';
+
+      // Top global KPI summary
+      const curRow = monthly.find((m: any) => m.month === rep.currentMonth) || monthly[0];
+      const ovMonth = document.getElementById('ov-month-visits');
+      const ovAll = document.getElementById('ov-all-visits');
+      const ovMonthSubs = document.getElementById('ov-month-subs');
+      if (ovMonth && curRow) ovMonth.textContent = `${curRow.uniqueUv} / ${curRow.pv}`;
+      if (ovAll) ovAll.textContent = `全站累计: ${totals.totalUniqueVisitors ?? 0} UV / ${totals.totalPv ?? 0} PV`;
+      if (ovMonthSubs && curRow) ovMonthSubs.textContent = `本月新增: +${curRow.newSubscribers ?? 0}`;
+
+      // Month selector options
+      const selectEl = document.getElementById('report-month-select') as HTMLSelectElement | null;
+      if (selectEl) {
+        const months: string[] = rep.availableMonths || [];
+        const opts = [
+          `<option value="all"${isAll ? ' selected' : ''}>全部累计（全历史）</option>`,
+          ...months.map((m) => `<option value="${escapeHtml(m)}"${rep.selectedMonth === m ? ' selected' : ''}>${escapeHtml(m)}${m === rep.currentMonth ? ' (本月)' : ''}</option>`)
+        ];
+        selectEl.innerHTML = opts.join('');
+      }
+
+      // Period KPIs
+      const setTxt = (id: string, text: string) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = text;
+      };
+      const setHtml = (id: string, html: string) => {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = html;
+      };
+
+      setTxt('rep-label-uv', isAll ? '累计去重访客 (UV)' : `${rep.selectedMonth} 月去重访客 (UV)`);
+      setTxt('rep-label-pv', isAll ? '累计外部浏览量 (PV)' : `${rep.selectedMonth} 月外部浏览量 (PV)`);
+      setTxt('rep-kpi-uv', Number(sel.uniqueUv || 0).toLocaleString());
+      setTxt('rep-kpi-pv', Number(sel.pv || 0).toLocaleString());
+      setTxt('rep-kpi-depth', `${Number(sel.pvPerUv || 0).toFixed(2)}x`);
+      setTxt('rep-kpi-subs', `+${Number(sel.newSubscribers || 0).toLocaleString()}`);
+
+      setHtml('rep-mom-uv', isAll ? '<span class="text-[var(--text-muted)]">全历史</span>' : formatMomBadge(sel.uvMomPct));
+      setHtml('rep-mom-pv', isAll ? '<span class="text-[var(--text-muted)]">全历史</span>' : formatMomBadge(sel.pvMomPct));
+
+      setTxt('rep-sub-uv', `日均 UV: ${sel.avgDailyUv ?? 0} · 全站去重: ${totals.totalUniqueVisitors ?? 0}`);
+      setTxt('rep-sub-pv', `日均 PV: ${sel.avgDailyPv ?? 0} · 站长自访: ${sel.adminPv ?? 0} PV`);
+      setTxt('rep-sub-depth', `统计活跃天数: ${sel.days ?? 0} 天 · 累计 PV: ${totals.totalPv ?? 0}`);
+      setTxt(
+        'rep-sub-peak',
+        sel.peakDay ? `峰值日: ${sel.peakDay.day} (${sel.peakDay.uv} UV / ${sel.peakDay.pv} PV)` : '峰值日: —'
+      );
+
+      // Daily dual-bar SVG chart
+      renderReportChart(rep.dailySeries || [], rep.selectedMonth);
+
+      // Monthly summary table
+      const tbody = document.getElementById('rep-monthly-tbody');
+      if (tbody) {
+        tbody.innerHTML =
+          monthly.length === 0
+            ? '<tr><td colspan="9" class="px-4 py-6 text-center text-[var(--text-muted)]">暂无月度访问记录</td></tr>'
+            : monthly
+                .map((m: any) => {
+                  const active = m.month === rep.selectedMonth;
+                  const rowCls = active
+                    ? 'bg-cyan-500/10 hover:bg-cyan-500/15 cursor-pointer'
+                    : 'hover:bg-[var(--bg-subtle)]/60 cursor-pointer';
+                  return `
+                    <tr class="rep-month-row ${rowCls}" data-month="${escapeHtml(m.month)}">
+                      <td class="px-4 py-3 font-bold text-[var(--text-primary)] whitespace-nowrap">
+                        ${escapeHtml(m.month)}${m.month === rep.currentMonth ? ' <span class="ml-1 px-1.5 py-0.5 rounded text-[10px] bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">本月</span>' : ''}
+                      </td>
+                      <td class="px-4 py-3 font-bold text-emerald-600 dark:text-emerald-400">${Number(m.uniqueUv || 0).toLocaleString()}</td>
+                      <td class="px-4 py-3 text-[var(--text-secondary)]">${m.avgDailyUv}</td>
+                      <td class="px-4 py-3 font-bold text-cyan-600 dark:text-cyan-400">${Number(m.pv || 0).toLocaleString()}</td>
+                      <td class="px-4 py-3 text-[var(--text-secondary)]">${m.avgDailyPv}</td>
+                      <td class="px-4 py-3 text-amber-600 dark:text-amber-400">${Number(m.pvPerUv || 0).toFixed(2)}x</td>
+                      <td class="px-4 py-3 text-purple-600 dark:text-purple-400">+${Number(m.newSubscribers || 0)}</td>
+                      <td class="px-4 py-3 whitespace-nowrap">${formatMomBadge(m.pvMomPct)}</td>
+                      <td class="px-4 py-3 text-[var(--text-muted)]">${Number(m.adminPv || 0).toLocaleString()}</td>
+                    </tr>
+                  `;
+                })
+                .join('');
+
+        tbody.querySelectorAll('.rep-month-row').forEach((tr) => {
+          tr.addEventListener('click', () => {
+            const m = tr.getAttribute('data-month') || '';
+            if (m) loadReport(m);
+          });
+        });
+      }
+
+      // Dimensional breakdowns
+      const countries = (rep.topCountries || []).slice(0, 10);
+      const maxCountryUv = Math.max(1, ...countries.map((c: any) => Number(c.uv || 0)));
+      renderBarList(
+        document.getElementById('rep-countries-list'),
+        countries.map((c: any) => ({
+          label: countryLabelZh(c.country),
+          primary: Number(c.uv || 0),
+          secondary: `${c.uv} UV / ${c.pv} PV`,
+          pct: (Number(c.uv || 0) / maxCountryUv) * 100
+        })),
+        'bg-cyan-500'
+      );
+
+      const refs = (rep.topReferers || []).slice(0, 10);
+      const maxRefUv = Math.max(1, ...refs.map((r: any) => Number(r.uv || 0)));
+      renderBarList(
+        document.getElementById('rep-referers-list'),
+        refs.map((r: any) => ({
+          label: r.referer === 'Direct' ? 'Direct（直接访问）' : r.referer,
+          primary: Number(r.uv || 0),
+          secondary: `${r.uv} UV / ${r.pv} PV`,
+          pct: (Number(r.uv || 0) / maxRefUv) * 100
+        })),
+        'bg-emerald-500'
+      );
+
+      const devs = rep.devices || [];
+      const totalDevUv = Math.max(1, devs.reduce((s: number, d: any) => s + Number(d.uv || 0), 0));
+      renderBarList(
+        document.getElementById('rep-devices-list'),
+        devs.map((d: any) => {
+          const share = Math.round((Number(d.uv || 0) / totalDevUv) * 1000) / 10;
+          return {
+            label: d.device,
+            primary: Number(d.uv || 0),
+            secondary: `${d.uv} UV (${share}%)`,
+            pct: share
+          };
+        }),
+        'bg-amber-500'
+      );
+
+      const locPillsEl = document.getElementById('rep-locales-pills');
+      const locs = rep.locales || [];
+      if (locPillsEl) {
+        locPillsEl.innerHTML =
+          locs.length === 0
+            ? '<span class="text-[var(--text-muted)]">暂无语种统计</span>'
+            : locs
+                .map(
+                  (l: any) =>
+                    `<span class="px-2 py-0.5 rounded bg-cyan-500/10 text-cyan-700 dark:text-cyan-300 border border-cyan-500/25">${escapeHtml(l.locale)}: <strong>${Number(l.pv || 0).toLocaleString()}</strong></span>`
+                )
+                .join('');
+      }
+
+      const pages = (rep.topPages || []).slice(0, 8);
+      const maxPagePv = Math.max(1, ...pages.map((p: any) => Number(p.pv || 0)));
+      renderBarList(
+        document.getElementById('rep-pages-list'),
+        pages.map((p: any) => ({
+          label: p.page_path,
+          primary: Number(p.pv || 0),
+          secondary: `${Number(p.pv || 0).toLocaleString()} PV`,
+          pct: (Number(p.pv || 0) / maxPagePv) * 100
+        })),
+        'bg-purple-500'
+      );
+    }
+
+    async function loadReport(month?: string) {
+      if (month !== undefined) selectedReportMonth = month;
+      const qs = selectedReportMonth ? `?month=${encodeURIComponent(selectedReportMonth)}` : '';
+      const res = await apiFetch(`/api/admin/report${qs}`);
+      if (!res.ok) return;
+      const rep = await res.json();
+      renderReport(rep);
+    }
+
+    function exportReportCsv() {
+      if (!lastReportData) return;
+      const rep = lastReportData;
+      const lines: string[] = [];
+      lines.push('# 月度访问汇总表 (Monthly Traffic Summary - HKT)');
+      lines.push('月份,月去重UV,日均UV,月总PV,日均PV,人均PV/UV,月新增订阅,PV环比(%),UV环比(%),站长自访PV');
+      for (const m of rep.monthly || []) {
+        lines.push([
+          m.month,
+          m.uniqueUv,
+          m.avgDailyUv,
+          m.pv,
+          m.avgDailyPv,
+          m.pvPerUv,
+          m.newSubscribers,
+          m.pvMomPct ?? '',
+          m.uvMomPct ?? '',
+          m.adminPv
+        ].join(','));
+      }
+      lines.push('');
+      lines.push(`# 每日访问明细 (${rep.selectedMonth})`);
+      lines.push('日期,外部UV,外部PV,站长自访PV');
+      for (const d of rep.dailySeries || []) {
+        lines.push([d.day, d.uv, d.pv, d.adminPv].join(','));
+      }
+      const blob = new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `antigravity-resets-report-${rep.selectedMonth || 'all'}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
 
     function setAuthUI(isAuth: boolean) {
       if (isAuth) {
@@ -732,6 +1221,9 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 
         const tabEvents = document.getElementById('tab-count-events');
         if (tabEvents) tabEvents.textContent = String(published.length + pending.length);
+
+        // Monthly Analytics Report
+        loadReport();
 
         // Overview KPIs
         apiFetch('/api/admin/overview').then(r => r.ok ? r.json() : null).then((ov: any) => {
@@ -1164,6 +1656,11 @@ import BaseLayout from '../layouts/BaseLayout.astro';
     });
 
     refreshAllBtn?.addEventListener('click', loadAdminData);
+    document.getElementById('report-month-select')?.addEventListener('change', (e) => {
+      const val = (e.currentTarget as HTMLSelectElement).value;
+      loadReport(val);
+    });
+    document.getElementById('btn-export-report-csv')?.addEventListener('click', exportReportCsv);
     document.getElementById('subs-filter-status')?.addEventListener('change', renderSubscribers);
     document.getElementById('subs-search-input')?.addEventListener('input', renderSubscribers);
     document.getElementById('btn-sync-prs')?.addEventListener('click', () => loadGrowth(true));
@@ -1208,7 +1705,7 @@ import BaseLayout from '../layouts/BaseLayout.astro';
           b.className = 'admin-tab-btn px-3.5 py-2 rounded-lg font-semibold text-[var(--text-secondary)] hover:bg-[var(--bg-subtle)] cursor-pointer';
         });
         btn.className = 'admin-tab-btn px-3.5 py-2 rounded-lg font-semibold bg-cyan-500/15 text-cyan-700 dark:text-cyan-300 border border-cyan-500/30 cursor-pointer';
-        ['subscribers', 'visitors', 'growth', 'events', 'manual', 'logs', 'arch'].forEach(p => {
+        ['report', 'subscribers', 'visitors', 'growth', 'events', 'manual', 'logs', 'arch'].forEach(p => {
           document.getElementById(`panel-${p}`)?.classList.toggle('hidden', p !== target);
         });
       });

@@ -510,12 +510,15 @@ function decodeHtmlEntities(input: string): string {
     .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
 }
 
+export const MAX_DISCOVERY_AGE_MS = 48 * 60 * 60 * 1000;
+
 /**
  * Priority 2 - Secondary Discovery Source C: https://agyresets.com
  * Extracts official TARGET_AUTHORS tweet status URLs with verified Snowflake timestamps.
+ * Only tweets within the last 48h are surfaced so historical archive rows can never be re-ingested.
  * Discovered tweets are still treated as `primary_tracker` until verified directly via X oEmbed.
  */
-export async function fetchAgyResetsCom(): Promise<SourceFetchResult> {
+export async function fetchAgyResetsCom(nowMs = Date.now()): Promise<SourceFetchResult> {
   const candidates: RawCandidate[] = [];
   const baseUrl = 'https://agyresets.com';
 
@@ -550,15 +553,19 @@ export async function fetchAgyResetsCom(): Promise<SourceFetchResult> {
       const resetAt = resolveEventTime(null, tweetId);
       if (!resetAt) continue;
 
+      // Hard recency guard: ignore historical archive links older than 48h
+      const ageMs = nowMs - new Date(resetAt).getTime();
+      if (!Number.isFinite(ageMs) || ageMs > MAX_DISCOVERY_AGE_MS) continue;
+
       const start = Math.max(0, match.index - 240);
       const end = Math.min(html.length, match.index + match[0].length + 240);
       const context = html.slice(start, end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
       discovered.push({ author, tweetId, resetAt, context });
     }
 
-    // Keep newest 12 discovered official tweets so older archived posts don't flood each cycle
+    // Keep newest 8 recent discovered official tweets
     discovered.sort((a, b) => (a.resetAt < b.resetAt ? 1 : -1));
-    for (const item of discovered.slice(0, 12)) {
+    for (const item of discovered.slice(0, 8)) {
       candidates.push({
         event_uid: `x-status-${item.tweetId}`,
         reset_at: item.resetAt,

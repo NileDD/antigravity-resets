@@ -71,10 +71,11 @@ export async function isDuplicateEvent(
     }
   }
 
-  // 3. Proximity check: ignore if an event already exists within 2 hours (7200 seconds)
+  // 3. Proximity check: ignore if an event already exists within 6 hours (21600 seconds)
+  // so secondary team confirmation tweets (e.g. 2-3h after lead announcement) never duplicate or re-email
   const targetEpoch = Math.floor(new Date(resetAt).getTime() / 1000);
-  const minEpoch = new Date((targetEpoch - 7200) * 1000).toISOString();
-  const maxEpoch = new Date((targetEpoch + 7200) * 1000).toISOString();
+  const minEpoch = new Date((targetEpoch - 21600) * 1000).toISOString();
+  const maxEpoch = new Date((targetEpoch + 21600) * 1000).toISOString();
 
   const nearby = await db
     .prepare('SELECT id FROM resets WHERE reset_at BETWEEN ? AND ? AND status != "rejected" LIMIT 1')
@@ -82,6 +83,22 @@ export async function isDuplicateEvent(
     .first();
 
   return Boolean(nearby);
+}
+
+export const MAX_AUTO_PUBLISH_AGE_MS = 72 * 60 * 60 * 1000;
+
+/**
+ * Guard against re-publishing or emailing subscribers for stale historical events
+ * scraped from archive lists (older than 72 hours).
+ */
+export function isStaleForAutoPublish(
+  resetAt: string,
+  nowMs = Date.now(),
+  maxAgeMs = MAX_AUTO_PUBLISH_AGE_MS
+): boolean {
+  const ts = new Date(resetAt).getTime();
+  if (!Number.isFinite(ts)) return true;
+  return nowMs - ts > maxAgeMs;
 }
 
 const PLANNED_PATTERNS = [

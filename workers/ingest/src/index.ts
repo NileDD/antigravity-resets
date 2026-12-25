@@ -7,7 +7,7 @@ import {
   fetchAgyResetsCom,
   verifyTweetViaOEmbed
 } from './sources.ts';
-import { isDuplicateEvent, classifyCandidate, findPendingTrackerRow } from './classifier.ts';
+import { isDuplicateEvent, isStaleForAutoPublish, classifyCandidate, findPendingTrackerRow } from './classifier.ts';
 import { generateResetSummary } from './summarizer.ts';
 import { evaluateAndTriggerAlerts } from './alerts.ts';
 import { getIngestHealthStatus } from './health.ts';
@@ -108,6 +108,12 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
     for (const rawCandidate of candidates) {
       let candidate = rawCandidate;
       try {
+        // Hard recency guard: never auto-publish or blast emails for stale historical tweets (>72h old)
+        if (isStaleForAutoPublish(candidate.reset_at)) {
+          result.skipped++;
+          continue;
+        }
+
         // Skip already-known duplicates BEFORE calling external X oEmbed verification
         const earlyDup =
           candidate.source_type === 'primary_tracker'

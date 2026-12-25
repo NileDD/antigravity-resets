@@ -5,6 +5,9 @@ export interface IngestEnv {
   ENVIRONMENT?: string;
   ADMIN_TOKEN?: string;
   RESEND_API_KEY?: string;
+  BREVO_API_KEY?: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
   ADMIN_ALERT_EMAIL?: string;
   SOCIALDATA_API_KEY?: string;
   GEMINI_API_KEY?: string;

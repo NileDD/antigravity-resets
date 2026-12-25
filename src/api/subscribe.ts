@@ -1,5 +1,6 @@
 import { jsonResponse, sha256Hex, type Env } from './types.ts';
 import { computeClientIpHash } from './resets.ts';
+import { hasEmailProvider, sendTransactionalEmail } from './email.ts';
 
 const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 
@@ -23,7 +24,7 @@ export async function dispatchVerificationEmail(
   rawVerifyToken: string
 ): Promise<{ ok: boolean; status: number; error?: string }> {
   const locale = normalizeSubscriberLocale(rawLocale);
-  if (!env.RESEND_API_KEY) {
+  if (!hasEmailProvider(env)) {
     return {
       ok: false,
       status: 503,
@@ -90,38 +91,22 @@ export async function dispatchVerificationEmail(
       </div>
     `;
 
-  try {
-    const resendResp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: 'Antigravity Resets <alerts@reset-antigravity.com>',
-        to: [email],
-        subject: copy.subject,
-        html: htmlContent
-      })
-    });
+  const result = await sendTransactionalEmail(env, {
+    from: 'Antigravity Resets <alerts@reset-antigravity.com>',
+    to: email,
+    subject: copy.subject,
+    html: htmlContent
+  });
 
-    if (!resendResp.ok) {
-      const errBody = await resendResp.text().catch(() => '');
-      console.error('[Resend Error]', resendResp.status, errBody);
-      return {
-        ok: false,
-        status: 502,
-        error: locale === 'zh' ? '验证邮件发送失败，请稍后重试。' : 'Failed to send verification email. Please try again later.'
-      };
-    }
-    return { ok: true, status: 200 };
-  } catch {
+  if (!result.ok) {
+    console.error('[Email Error]', result.upstreamStatus || result.status, result.detail);
     return {
       ok: false,
-      status: 502,
-      error: locale === 'zh' ? '网络连接异常，发送验证邮件失败。' : 'Network error dispatching verification email.'
+      status: result.status,
+      error: locale === 'zh' ? '验证邮件发送失败，请稍后重试。' : 'Failed to send verification email. Please try again later.'
     };
   }
+  return { ok: true, status: 200 };
 }
 
 export async function handleSubscribe(request: Request, env: Env): Promise<Response> {

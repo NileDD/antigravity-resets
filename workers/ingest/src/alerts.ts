@@ -48,36 +48,66 @@ export async function isAlertInCooldown(db: D1Database): Promise<boolean> {
 }
 
 /**
- * Send alert email via Resend
+ * Send alert email via Resend (primary) with automatic Brevo failover
  */
 async function sendAlertEmail(
   env: IngestEnv,
   subject: string,
   contentHtml: string
 ): Promise<boolean> {
-  if (!env.RESEND_API_KEY || !env.ADMIN_ALERT_EMAIL) {
+  if (!env.ADMIN_ALERT_EMAIL || (!env.RESEND_API_KEY && !env.BREVO_API_KEY)) {
     return false;
   }
 
-  try {
-    const resp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: 'Antigravity Alerts <alerts@reset-antigravity.com>',
-        to: [env.ADMIN_ALERT_EMAIL],
-        subject,
-        html: contentHtml
-      })
-    });
+  if (env.RESEND_API_KEY) {
+    try {
+      const resp = await fetch('https://api.resend.com/emails', {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${env.RESEND_API_KEY}`,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          from: 'Antigravity Alerts <alerts@reset-antigravity.com>',
+          to: [env.ADMIN_ALERT_EMAIL],
+          subject,
+          html: contentHtml
+        })
+      });
 
-    return resp.ok;
-  } catch {
-    return false;
+      if (resp.ok) return true;
+    } catch {
+      // Fall through to Brevo backup
+    }
   }
+
+  if (env.BREVO_API_KEY) {
+    try {
+      const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
+        method: 'POST',
+        headers: {
+          'api-key': env.BREVO_API_KEY,
+          accept: 'application/json',
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          sender: {
+            name: (env.BREVO_SENDER_NAME || 'Antigravity Alerts').trim(),
+            email: (env.BREVO_SENDER_EMAIL || 'alerts@reset-antigravity.com').trim()
+          },
+          to: [{ email: env.ADMIN_ALERT_EMAIL }],
+          subject,
+          htmlContent: contentHtml
+        })
+      });
+
+      return resp.ok;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
 }
 
 /**

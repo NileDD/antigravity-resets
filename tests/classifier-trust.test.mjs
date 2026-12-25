@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { classifyCandidate, findPendingTrackerRow } from '../workers/ingest/src/classifier.ts';
+import { classifyCandidate, findPendingTrackerRow, isStaleForAutoPublish } from '../workers/ingest/src/classifier.ts';
 import {
   TARGET_AUTHORS,
   resolveEventTime,
@@ -159,20 +159,30 @@ test('oEmbed Corroboration - verifies official tweet verbatim text and rejects n
   }
 });
 
-test('Discovery - fetchAgyResetsCom extracts newest official tweet URLs with Snowflake timestamps', async () => {
+test('Discovery - fetchAgyResetsCom extracts recent official tweets and drops stale archive links (>48h)', async () => {
   const orig = globalThis.fetch;
   globalThis.fetch = async () =>
     new Response(
-      '<html><body><a href="https://x.com/_mohansolo/status/2136233307503525904">Holiday reset</a><a href="https://x.com/random/status/2136233307503525999">Ignored</a></body></html>',
+      '<html><body>' +
+        '<a href="https://x.com/_mohansolo/status/2136233307503525904">Holiday reset</a>' +
+        '<a href="https://x.com/kevinhou22/status/2124994672682733856">Old Nov 23 archive tweet</a>' +
+        '<a href="https://x.com/random/status/2136233307503525999">Ignored</a>' +
+      '</body></html>',
       { status: 200 }
     );
   try {
-    const res = await fetchAgyResetsCom();
+    // Reference time: 12 hours after Dec 24 holiday reset -> keeps Dec 24, drops Nov 23 archive tweet
+    const refNow = new Date('2026-12-25T10:00:00Z').getTime();
+    const res = await fetchAgyResetsCom(refNow);
     assert.equal(res.status, 'ok');
     assert.equal(res.candidates.length, 1);
     assert.equal(res.candidates[0].event_uid, 'x-status-2136233307503525904');
     assert.equal(res.candidates[0].source_type, 'primary_tracker');
     assert.equal(res.candidates[0].reset_at, '2026-12-24T22:51:24.461Z');
+
+    // Recency guard blocks 1-month-old archive tweets from ever auto-publishing/emailing
+    assert.equal(isStaleForAutoPublish('2026-11-23T22:33:05.116Z', refNow), true);
+    assert.equal(isStaleForAutoPublish('2026-12-24T22:51:24.461Z', refNow), false);
   } finally {
     globalThis.fetch = orig;
   }

@@ -6,6 +6,9 @@ export interface Env {
   ADMIN_TOKEN?: string;
   IP_HASH_SALT?: string;
   RESEND_API_KEY?: string;
+  BREVO_API_KEY?: string;
+  BREVO_SENDER_EMAIL?: string;
+  BREVO_SENDER_NAME?: string;
   OPS_NOTIFY_EMAIL?: string;
   TG_BOT_TOKEN?: string;
   TG_WEBHOOK_SECRET?: string;

@@ -1,6 +1,7 @@
 import { jsonResponse, sha256Hex, type Env, type ResetItem, type WatchBannerItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
 import { isSafeWatchBannerHref, parseActiveWatchBanner, purgeResetsEdgeCache, WATCH_BANNER_KV_KEY } from './resets.ts';
 import { dispatchVerificationEmail } from './subscribe.ts';
+import { hasEmailProvider, sendBatchResetEmails, sendTransactionalEmail } from './email.ts';
 import {
   findMatchingVisitorBlock,
   generateBlockId,
@@ -1026,8 +1027,8 @@ export async function handleAdminOpsNotify(request: Request, env: Env): Promise<
     return jsonResponse({ error: 'Invalid recipient email address' }, 400);
   }
 
-  if (!env.RESEND_API_KEY) {
-    return jsonResponse({ ok: false, error: 'Email dispatch service (RESEND_API_KEY) is not configured.' }, 503);
+  if (!hasEmailProvider(env)) {
+    return jsonResponse({ ok: false, error: 'Email dispatch service (RESEND_API_KEY / BREVO_API_KEY) is not configured.' }, 503);
   }
 
   const category = typeof body?.category === 'string' && body.category.trim()
@@ -1101,51 +1102,33 @@ export async function handleAdminOpsNotify(request: Request, env: Env): Promise<
     </div>
   `;
 
-  try {
-    const resendResp = await fetch('https://api.resend.com/emails', {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${env.RESEND_API_KEY}`,
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify({
-        from: 'Antigravity Ops <alerts@reset-antigravity.com>',
-        to: [targetEmail],
-        subject,
-        html
-      })
-    });
+  const emailRes = await sendTransactionalEmail(env, {
+    from: 'Antigravity Ops <alerts@reset-antigravity.com>',
+    to: targetEmail,
+    subject,
+    html
+  });
 
-    if (!resendResp.ok) {
-      const errBody = await resendResp.text().catch(() => '');
-      return jsonResponse(
-        {
-          ok: false,
-          error: 'Upstream Resend API rejected ops notification email.',
-          upstreamStatus: resendResp.status,
-          detail: errBody.slice(0, 300)
-        },
-        502
-      );
-    }
-
-    const resendData = (await resendResp.json().catch(() => ({}))) as { id?: string };
-    return jsonResponse({
-      success: true,
-      id: resendData?.id || null,
-      to: targetEmail,
-      subject
-    });
-  } catch (err: any) {
+  if (!emailRes.ok) {
     return jsonResponse(
       {
         ok: false,
-        error: 'Network error dispatching ops notification email.',
-        detail: err?.message || String(err)
+        error: 'Upstream email provider rejected ops notification email.',
+        upstreamStatus: emailRes.upstreamStatus,
+        detail: emailRes.detail || ''
       },
-      502
+      emailRes.status
     );
   }
+
+  return jsonResponse({
+    success: true,
+    id: emailRes.id || null,
+    provider: emailRes.provider,
+    fallbackFrom: emailRes.fallbackFrom,
+    to: targetEmail,
+    subject
+  });
 }
 
 /**
@@ -1175,9 +1158,9 @@ export async function handleAdminNotifyReset(
     force = false;
   }
 
-  if (!env.RESEND_API_KEY) {
+  if (!hasEmailProvider(env)) {
     return jsonResponse(
-      { ok: false, error: 'RESEND_API_KEY is not configured; cannot dispatch subscriber reset alerts.' },
+      { ok: false, error: 'Email service (RESEND_API_KEY / BREVO_API_KEY) is not configured; cannot dispatch subscriber reset alerts.' },
       503
     );
   }
@@ -1213,106 +1196,18 @@ export async function handleAdminNotifyReset(
   }
 
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
-  const isPlanned = reset.event_kind === 'planned';
-  const utcStr = new Date(reset.reset_at).toUTCString();
-  const accentColor = isPlanned ? '#F59E0B' : '#00F5D4';
+  const batchRes = await sendBatchResetEmails(env, reset, subscribers, appUrl);
 
-  const payloads = subscribers.map((sub) => {
-    const isZh = sub.locale === 'zh' || sub.locale === 'zh-Hant' || sub.locale === 'zh-hant';
-    const unsubUrl = `${appUrl}/api/unsubscribe?token=${encodeURIComponent(sub.unsub_token_hash)}`;
-    const subject = isPlanned
-      ? (isZh
-          ? `📢 【官方预告】[Antigravity] 即将进行配额重置 (${utcStr})`
-          : `📢 [PLANNED] [Antigravity] Upcoming Quota Reset Notice (${utcStr})`)
-      : (isZh
-          ? `⚡ [Antigravity] 全球额度已重置 (${utcStr})`
-          : `⚡ [Antigravity] Global Quota Reset Confirmed (${utcStr})`);
-
-    const heading = isZh
-      ? (isPlanned ? '📢 【官方预告】Antigravity 即将重置配额' : '⚡ Antigravity 额度已完成全球重置')
-      : (isPlanned ? '📢 [PLANNED] Antigravity Upcoming Quota Reset Notice' : '⚡ Antigravity Global Quota Reset Confirmed');
-
-    const summary = escapeHtml(isZh ? (reset.summary_zh || reset.summary_en) : (reset.summary_en || reset.summary_zh));
-    const sourceLabel = escapeHtml(reset.source_author || reset.source_type);
-    const sourceUrl = escapeHtml(reset.source_url || appUrl);
-    const dashHref = `${appUrl}${isZh ? '/zh/' : '/'}?sid=${encodeURIComponent(sub.unsub_token_hash.slice(0, 16))}`;
-
-    const html = isZh
-      ? `
-        <div style="background-color: #07090E; color: #E2E8F0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: ${accentColor}; margin-top: 0;">${heading}</h2>
-          <p style="font-size: 16px; line-height: 1.6;">${summary}</p>
-          <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 16px; margin: 16px 0;">
-            <p style="margin: 4px 0; color: #94A3B8;">重置时间 (UTC): <strong style="color: #F8FAFC;">${escapeHtml(reset.reset_at)}</strong></p>
-            <p style="margin: 4px 0; color: #94A3B8;">范围: <strong style="color: #F8FAFC;">${escapeHtml(reset.scope)}</strong></p>
-            <p style="margin: 4px 0; color: #94A3B8;">证据源: <a href="${sourceUrl}" style="color: #38BDF8;" target="_blank">${sourceLabel}</a></p>
-          </div>
-          <p><a href="${dashHref}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">查看实时遥测大盘</a></p>
-          <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
-          <p style="font-size: 12px; color: #64748B;">若您不想再收到此类通知，可随时 <a href="${unsubUrl}" style="color: #64748B;">点击一键退订</a>。</p>
-        </div>
-      `
-      : `
-        <div style="background-color: #07090E; color: #E2E8F0; padding: 24px; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; max-width: 600px; margin: 0 auto;">
-          <h2 style="color: ${accentColor}; margin-top: 0;">${heading}</h2>
-          <p style="font-size: 16px; line-height: 1.6;">${summary}</p>
-          <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 16px; margin: 16px 0;">
-            <p style="margin: 4px 0; color: #94A3B8;">Reset Time (UTC): <strong style="color: #F8FAFC;">${escapeHtml(reset.reset_at)}</strong></p>
-            <p style="margin: 4px 0; color: #94A3B8;">Scope: <strong style="color: #F8FAFC;">${escapeHtml(reset.scope)}</strong></p>
-            <p style="margin: 4px 0; color: #94A3B8;">Evidence Source: <a href="${sourceUrl}" style="color: #38BDF8;" target="_blank">${sourceLabel}</a></p>
-          </div>
-          <p><a href="${dashHref}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">Open Telemetry Dashboard</a></p>
-          <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
-          <p style="font-size: 12px; color: #64748B;">No longer wish to receive these alerts? <a href="${unsubUrl}" style="color: #64748B;">Unsubscribe here</a>.</p>
-        </div>
-      `;
-
-    return {
-      from: 'Antigravity Resets <alerts@reset-antigravity.com>',
-      to: [sub.email],
-      subject,
-      html
-    };
-  });
-
-  let sent = 0;
-  let failed = 0;
-  let lastErrorDetail = '';
-  const BATCH_SIZE = 50;
-
-  for (let i = 0; i < payloads.length; i += BATCH_SIZE) {
-    const chunk = payloads.slice(i, i + BATCH_SIZE);
-    try {
-      const resp = await fetch('https://api.resend.com/emails/batch', {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${env.RESEND_API_KEY}`,
-          'Content-Type': 'application/json'
-        },
-        body: JSON.stringify(chunk)
-      });
-
-      if (resp.ok) {
-        sent += chunk.length;
-      } else {
-        failed += chunk.length;
-        lastErrorDetail = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
-      }
-    } catch (err: any) {
-      failed += chunk.length;
-      lastErrorDetail = err?.message || String(err);
-    }
-  }
-
-  if (sent === 0 && failed > 0) {
+  if (batchRes.sent === 0 && batchRes.failed > 0) {
     return jsonResponse(
       {
         ok: false,
-        error: 'Upstream Resend batch API failed to dispatch reset alerts.',
+        error: 'Upstream email batch API failed to dispatch reset alerts.',
         totalActive: subscribers.length,
-        sent,
-        failed,
-        detail: lastErrorDetail
+        sent: batchRes.sent,
+        failed: batchRes.failed,
+        providersUsed: batchRes.providersUsed,
+        detail: batchRes.lastErrorDetail
       },
       502
     );
@@ -1328,8 +1223,9 @@ export async function handleAdminNotifyReset(
     success: true,
     resetId: id,
     totalActive: subscribers.length,
-    sent,
-    failed,
+    sent: batchRes.sent,
+    failed: batchRes.failed,
+    providersUsed: batchRes.providersUsed,
     notifiedAt
   });
 }

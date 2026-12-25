@@ -31,6 +31,7 @@ ENVIRONMENT = "production"
 # ADMIN_TOKEN
 # IP_HASH_SALT
 # RESEND_API_KEY
+# BREVO_API_KEY (optional free 300/day backup failover when Resend hits 100/day)
 # TG_BOT_TOKEN
 # TG_WEBHOOK_SECRET
 # TG_ADMIN_CHAT_ID

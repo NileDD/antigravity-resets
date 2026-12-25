@@ -180,9 +180,9 @@ export const zh: Translations = {
   banner: {
     plannedTag: '官方预告 · PLANNED',
     sourceLink: '查看原帖 ↗',
-    watchTag: '热点 · HELIUM 与子智能体省流',
-    watchBody: '全网都在养 10+ 个子智能体或跑 /swarm？小心全挂重型模型 20 分钟烧穿周配额（目前仍未触发全员重置）！下方已更新 5 大智能体模式 & Gemini Helium 省额度对比手册。',
-    watchFaqLink: '子智能体与省流对比 ↓',
+    watchTag: '圣诞重置已开闸 · 12/25',
+    watchBody: '官宣！Google Antigravity 圣诞全员 Gemini 配额重置已开闸（v2.43.0+ 圣诞帽彩蛋），且正式升级规则：个人每周刷新时间保持不变，官方重置纯白送不延后！下方已备好省额度实战对比手册。',
+    watchFaqLink: '新规与省额度对比 ↓',
     dismissAria: '关闭提示',
   },
 
@@ -357,7 +357,7 @@ export const zh: Translations = {
     items: [
       {
         q: 'Google Antigravity 全球配额重置（Global Reset）和个人 5 小时 / 周刷新有什么区别？',
-        a: '个人账户默认有固定的滚动刷新周期（例如付费 Pro/Ultra 约 5 小时窗口与周上限，免费版按周重置）。而「全球配额重置」是 Antigravity 官方团队因版本发布、模型扩容或故障补偿而手动触发的全网统一配额清零，通常由核心工程师在 X 突发宣布。',
+        a: '个人账户默认有固定的滚动刷新周期（如付费 Pro/Ultra 约 5 小时窗口与周上限，免费版按周重置）。而「全球配额重置」是 Antigravity 官方团队在 X 宣布的全网统一 Gemini 配额补充。自 2026 年 12 月 24/25 日圣诞重置起，官方正式改版底层逻辑：全球重置不再改变或顺延你的个人每周刷新时间（"Resets should only be positive"），属于纯白送的额外恢复。',
       },
       {
         q: 'Antigravity 全球配额多久重置一次？有固定时间表吗？',
@@ -384,8 +384,8 @@ export const zh: Translations = {
         a: 'Banked Reset（界面提示 Use 1 banked reset / Gemini quota reset）是部分账户拥有的个人重置次数卡，带过期时间，使用后会立即把你个人的 Gemini 5 小时与周配额恢复到 100%，消耗 1 次库存；而「全球配额重置」是官方团队面向全网用户免费触发的统一清零，不消耗你自己的 Banked Reset 卡。',
       },
       {
-        q: '新模型 Gemini Helium 上线有没有触发全网额度重置？怎么用它最省额度？',
-        a: '目前暂未触发官方全员配额重置（上次全网实锤重置仍为 12/06）。但 Gemini Helium（v2.42）作为 Hydrogen 继任者，输出 Token 消耗减少 40%+、重复读文件减少 54%，在 Pro/Ultra 中配合 Orchestrator（Neon/Carbon 规划 + Helium 执行）可大幅延长 5 小时与每周配额续航。',
+        q: '这次圣诞全员重置有哪些新规？如何配合 Gemini Helium 让回满的额度更耐用？',
+        a: '北京时间 12 月 25 日清晨（美西 12/24），Google Antigravity 正式触发全员圣诞 Gemini 重置（v2.43.0+ 输入框左上角圣诞帽「A holiday reset, on us」），并明确你的每周常规刷新时间保持不变。配合 v2.42 起全量上线的 Gemini Helium（输出 Token 减 40%+、重复读文件减 54%）作为 Orchestrator 执行器，可显著延长 5 小时与每周额度续航。',
       },
       {
         q: '为什么网上流行的「养十几个子智能体 / /swarm」很容易瞬间烧光额度？怎么配才省？',
@@ -400,9 +400,9 @@ export const zh: Translations = {
 
   heliumGuide: {
     kicker: '新模型与省额度实战',
-    statusPill: '全员重置：暂未触发',
+    statusPill: '圣诞全员重置：已触发（12/25 HKT）',
     heading: 'Gemini Helium 全模型对比与省额度实战手册',
-    subtitle: 'Google Antigravity v2.42 已全量推送高效率主力新模型 Gemini Helium（Hydrogen 继任者，全套餐可用）。鉴于本次上新暂未顺带触发全网额度清零，合理搭配模型与思考深度是目前延长 5 小时 / 每周额度最立竿见影的方法。',
+    subtitle: 'Google Antigravity 已在圣诞夜/圣诞清晨触发全员 Gemini 配额重置，且个人每周常规刷新时间保持不变！趁配额刚刚回满，合理搭配 Gemini Helium（v2.42+）与思考深度档位，能让每一轮 5 小时与每周额度发挥最大价值。',
     compareHeading: 'Antigravity 主流模型全维度对比（全系 1M 上下文）',
     colModel: '模型名称',
     colCost: 'API 参考价（输入/输出 · 百万Token）',

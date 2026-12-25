@@ -180,9 +180,9 @@ export const en: Translations = {
   banner: {
     plannedTag: 'OFFICIAL NOTICE · PLANNED',
     sourceLink: 'Source ↗',
-    watchTag: 'HOT · HELIUM & SUBAGENTS',
-    watchBody: 'Running 10+ Subagents or /swarm in Antigravity? Leaving heavy models chatting burns weekly quota fast—and still NO global reset yet. Jump down for the 5-Pattern & Gemini Helium quota-saving matrix.',
-    watchFaqLink: 'Subagents & Helium Guide ↓',
+    watchTag: 'HOLIDAY RESET LIVE · 12/25',
+    watchBody: 'Official Holiday Gemini Reset is LIVE! Google also upgraded the reset system: your regular weekly refresh time stays unchanged ("Resets should only be positive"). See the Helium & 5-Pattern guide below to stretch your refilled quota.',
+    watchFaqLink: 'Holiday Rules & Quota Guide ↓',
     dismissAria: 'Dismiss',
   },
 
@@ -357,7 +357,7 @@ export const en: Translations = {
     items: [
       {
         q: 'What is the difference between a Global Quota Reset and regular 5-hour/weekly resets?',
-        a: 'Individual accounts follow rolling personal refresh cycles (such as 5-hour windows for paid tiers or weekly caps for free tiers). A Global Quota Reset is a manual, system-wide quota replenishment triggered by the Antigravity team for releases, capacity upgrades, or incident compensation, usually announced unexpectedly on X.',
+        a: 'Individual accounts follow rolling personal refresh cycles (such as 5-hour windows for paid tiers or weekly caps for free tiers). A Global Quota Reset is a team-wide Gemini quota replenishment triggered by the Antigravity team on X. Since the Dec 24, 2026 Holiday Reset update, Google also changed the reset system so your regular weekly refresh time stays unchanged ("Resets should only be positive")—making global resets purely additive.',
       },
       {
         q: 'How often does Google Antigravity trigger a global quota reset? Is there a fixed schedule?',
@@ -384,8 +384,8 @@ export const en: Translations = {
         a: 'A Banked Reset ("Use 1 banked reset") is a personal, expiring reset credit in your account settings that restores your own Gemini 5-hour and weekly quota to 100% on demand by spending 1 banked reset. A Global Quota Reset is triggered server-side by the Antigravity team for everyone without consuming your personal banked resets.',
       },
       {
-        q: 'Did the Gemini Helium launch trigger a global quota reset? How does it help save quota?',
-        a: 'No—Gemini Helium (Antigravity v2.42) rolled out across all plans without triggering a server-wide global quota reset yet. However, Helium replaces Gemini 4 Hydrogen using 40%+ fewer output tokens and 54% fewer repeat file reads, and can be paired as the executor under Orchestrator (Neon/Carbon) to stretch your 5-hour and weekly quota significantly.',
+        q: 'What changed in the Dec 24/25 Holiday Quota Reset, and how does Gemini Helium stretch quota?',
+        a: 'On Dec 24 PT (Dec 25 HKT), Google Antigravity triggered a global Holiday Gemini Quota Reset ("A holiday reset, on us" Santa hat in v2.43.0+) and permanently updated the backend so global resets no longer shift your weekly refresh time. Combined with Gemini Helium (v2.42, 40%+ fewer output tokens and 54% fewer repeat file reads) as executor under Orchestrator (Neon/Carbon), your refilled 5-hour and weekly pools last much longer.',
       },
       {
         q: 'Why do Subagents or /swarm drain my Antigravity quota so fast, and how do I configure them cheaply?',
@@ -400,9 +400,9 @@ export const en: Translations = {
 
   heliumGuide: {
     kicker: 'NEW MODEL & QUOTA PLAYBOOK',
-    statusPill: 'Global Reset: Not Triggered Yet',
+    statusPill: 'Holiday Global Reset: Live (Dec 25 HKT)',
     heading: 'Gemini Helium vs. Neon / Carbon / Hydrogen & Quota-Saving Guide',
-    subtitle: 'Google Antigravity v2.42 just rolled out Gemini Helium as the high-efficiency successor to Hydrogen across all tiers. Since this release did not trigger a global quota reset yet, picking the right model mix and thinking effort is the fastest way to make your 5-hour and weekly quota last.',
+    subtitle: 'Google Antigravity just triggered the Dec 24/25 Holiday Gemini Reset—and now keeps your personal weekly refresh time unchanged. Pair your refilled quota with Gemini Helium (v2.42+) and smart thinking-effort settings to make every 5-hour and weekly window last.',
     compareHeading: 'Antigravity Model Comparison Matrix (1M Context Family)',
     colModel: 'Model',
     colCost: 'API Ref. (In / Out · 1M)',

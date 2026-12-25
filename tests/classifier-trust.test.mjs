@@ -10,6 +10,7 @@ import {
   toValidIso,
   fetchConfiguredRssFeeds,
   fetchAgyResetsCom,
+  fetchAntigravityResetOnline,
   verifyTweetViaOEmbed
 } from '../workers/ingest/src/sources.ts';
 
@@ -183,6 +184,39 @@ test('Discovery - fetchAgyResetsCom extracts recent official tweets and drops st
     // Recency guard blocks 1-month-old archive tweets from ever auto-publishing/emailing
     assert.equal(isStaleForAutoPublish('2026-11-23T22:33:05.116Z', refNow), true);
     assert.equal(isStaleForAutoPublish('2026-12-24T22:51:24.461Z', refNow), false);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('Discovery - fetchAntigravityResetOnline parses nested { en, zh } summary & quote instead of [object Object]', async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      JSON.stringify({
+        schema_version: '1.0',
+        latest: {
+          announced_at: '2026-12-24T22:51:24Z',
+          author_handle: '@_mohansolo',
+          source_url: 'https://x.com/_mohansolo/status/2136233307503525904',
+          quote: 'Santa is in town with gifts, resetting Gemini quota on Antigravity',
+          summary: {
+            en: 'Holiday global Gemini quota reset.',
+            zh: '圣诞节日全员 Gemini 配额重置。'
+          }
+        }
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  try {
+    const res = await fetchAntigravityResetOnline();
+    assert.equal(res.status, 'ok');
+    assert.equal(res.candidates.length, 1);
+    assert.equal(typeof res.candidates[0].raw_text, 'string');
+    assert.match(res.candidates[0].raw_text, /resetting Gemini quota on Antigravity/i);
+    const cls = classifyCandidate(res.candidates[0]);
+    assert.ok(cls, 'candidate must not be silently dropped as [object Object]');
+    assert.equal(cls.status, 'pending');
   } finally {
     globalThis.fetch = orig;
   }

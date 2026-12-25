@@ -31,8 +31,8 @@ test('resolveSlotWindow maps odd sleep-catch-up hours to the active 2-hour even 
   assert.equal(resolveSlotWindow(23), 22);
 });
 
-test('quiet sentinel hours (02/04/06/08/22 HKT) plan check_breaking only with idleIfNoBreaking=true', () => {
-  for (const h of ['02', '04', '06', '08', '22']) {
+test('quiet sentinel hours (02/04/08/14/22 HKT) plan check_breaking only with idleIfNoBreaking=true', () => {
+  for (const h of ['02', '04', '08', '14', '22']) {
     const plan = buildExecutionPlan({
       nowDate: new Date(`2026-12-25T${h}:05:00+08:00`),
       ledger: {}
@@ -45,7 +45,22 @@ test('quiet sentinel hours (02/04/06/08/22 HKT) plan check_breaking only with id
   }
 });
 
-test('Monday 10:00 HKT schedules check_breaking + pillar_1 (text-only + self-reply) + weekly_ops', () => {
+test('06:00 HKT schedules check_breaking + pillar_1 (text-only + self-reply)', () => {
+  const plan = buildExecutionPlan({
+    nowDate: new Date('2026-12-28T06:00:00+08:00'),
+    ledger: {}
+  });
+  assert.equal(plan.idleIfNoBreaking, false);
+  assert.deepEqual(
+    plan.actions.map((a) => a.id),
+    ['check_breaking', 'pillar_1']
+  );
+  const p1 = plan.actions.find((a) => a.id === 'pillar_1');
+  assert.equal(p1.textOnly, true);
+  assert.equal(p1.includeSelfReply, true);
+});
+
+test('Monday 10:00 HKT schedules check_breaking + pillar_2 + weekly_ops', () => {
   const plan = buildExecutionPlan({
     nowDate: new Date('2026-12-28T10:00:00+08:00'),
     ledger: {}
@@ -53,31 +68,31 @@ test('Monday 10:00 HKT schedules check_breaking + pillar_1 (text-only + self-rep
   assert.equal(plan.idleIfNoBreaking, false);
   assert.deepEqual(
     plan.actions.map((a) => a.id),
-    ['check_breaking', 'pillar_1', 'weekly_ops']
+    ['check_breaking', 'pillar_2', 'weekly_ops']
   );
-  const p1 = plan.actions.find((a) => a.id === 'pillar_1');
-  assert.equal(p1.textOnly, true);
-  assert.equal(p1.includeSelfReply, true);
+  const p2 = plan.actions.find((a) => a.id === 'pillar_2');
+  assert.equal(p2.textOnly, true);
+  assert.equal(p2.includeSelfReply, false);
 });
 
-test('Tuesday 10:00 HKT schedules check_breaking + pillar_1 + backlinks', () => {
+test('Tuesday 10:00 HKT schedules check_breaking + pillar_2 + backlinks', () => {
   const plan = buildExecutionPlan({
     nowDate: new Date('2026-12-29T10:02:00+08:00'),
     ledger: {}
   });
   assert.deepEqual(
     plan.actions.map((a) => a.id),
-    ['check_breaking', 'pillar_1', 'backlinks']
+    ['check_breaking', 'pillar_2', 'backlinks']
   );
 });
 
-test('breaking news within 2h cooldown skips daily X pillar_2 at 14:00 HKT', () => {
+test('breaking news within 2h cooldown skips daily X pillar_3 at 16:00 HKT', () => {
   const plan = buildExecutionPlan({
-    nowDate: new Date('2026-12-25T14:00:00+08:00'),
+    nowDate: new Date('2026-12-25T16:00:00+08:00'),
     cooldownHours: 2,
     ledger: {
-      lastBreakingAt: '2026-12-25T12:45:00+08:00',
-      lastPostAt: '2026-12-25T12:45:00+08:00'
+      lastBreakingAt: '2026-12-25T14:45:00+08:00',
+      lastPostAt: '2026-12-25T14:45:00+08:00'
     }
   });
   assert.equal(plan.withinXPostCooldown, true);
@@ -85,7 +100,7 @@ test('breaking news within 2h cooldown skips daily X pillar_2 at 14:00 HKT', () 
     plan.actions.map((a) => a.id),
     ['check_breaking']
   );
-  assert.equal(plan.skipped[0].id, 'pillar_2');
+  assert.equal(plan.skipped[0].id, 'pillar_3');
   assert.equal(plan.skipped[0].reason, 'within_cooldown');
 });
 
@@ -147,7 +162,7 @@ test('12:00 and 18:00 HKT schedule engagement rounds even when X post cooldown i
 
 test('markSlotsDone prevents duplicate execution within same day/week and prunes old buckets', () => {
   const now = new Date('2026-12-28T10:15:00+08:00');
-  const { ledger } = markSlotsDone({}, ['pillar_1', 'weekly_ops'], now);
+  const { ledger } = markSlotsDone({}, ['pillar_2', 'weekly_ops'], now);
 
   const secondPlan = buildExecutionPlan({ nowDate: now, ledger });
   assert.deepEqual(
@@ -156,7 +171,7 @@ test('markSlotsDone prevents duplicate execution within same day/week and prunes
   );
   assert.deepEqual(
     secondPlan.skipped.map((s) => s.id),
-    ['pillar_1', 'weekly_ops']
+    ['pillar_2', 'weekly_ops']
   );
 });
 

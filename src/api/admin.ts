@@ -1229,3 +1229,408 @@ export async function handleAdminNotifyReset(
     notifiedAt
   });
 }
+
+function calcMomPct(current: number, previous: number | null): number | null {
+  if (previous === null || previous <= 0) return null;
+  return Math.round(((current - previous) / previous) * 1000) / 10;
+}
+
+/**
+ * GET /api/admin/report?month=YYYY-MM|all
+ * Returns comprehensive monthly & daily UV/PV traffic reports, MoM trends, peak day,
+ * subscriber growth, and dimensional breakdowns (country, referer, device, locale, top pages).
+ */
+export async function handleAdminReport(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  const url = new URL(request.url);
+  const rawMonth = (url.searchParams.get('month') || '').trim();
+  const hktNow = new Date(Date.now() + 8 * 3600 * 1000);
+  const currentHktMonth = hktNow.toISOString().slice(0, 7);
+
+  let requestedMonth: string = currentHktMonth;
+  if (rawMonth === 'all') {
+    requestedMonth = 'all';
+  } else if (/^\d{4}-\d{2}$/.test(rawMonth)) {
+    requestedMonth = rawMonth;
+  }
+
+  type MonthlyVisitAgg = { month: string; pv: number; uv_sum: number; admin_pv: number; days: number };
+  type MonthlyUniqueAgg = { month: string; unique_uv: number };
+  type MonthlySubAgg = { month: string; cnt: number };
+
+  let monthlyVisitRows: MonthlyVisitAgg[] = [];
+  let monthlyUniqueRows: MonthlyUniqueAgg[] = [];
+  let monthlySubRows: MonthlySubAgg[] = [];
+  let totalUniqueVisitors = 0;
+  let peakDay: { day: string; pv: number; uv: number } | null = null;
+  let activeSubscribers = 0;
+  let totalSubscribers = 0;
+
+  try {
+    const { results: mv } = await env.DB.prepare(
+      `SELECT substr(day, 1, 7) as month,
+              SUM(pv) as pv,
+              SUM(uv) as uv_sum,
+              SUM(admin_pv) as admin_pv,
+              COUNT(*) as days
+       FROM daily_visits
+       WHERE length(day) >= 7
+       GROUP BY substr(day, 1, 7)
+       ORDER BY month DESC
+       LIMIT 24`
+    ).all<MonthlyVisitAgg>();
+    monthlyVisitRows = mv || [];
+  } catch {
+    // Graceful fallback
+  }
+
+  try {
+    const { results: mu } = await env.DB.prepare(
+      `SELECT substr(day, 1, 7) as month,
+              COUNT(DISTINCT ip_hash) as unique_uv
+       FROM daily_visit_uniques
+       WHERE is_admin = 0 AND length(day) >= 7
+       GROUP BY substr(day, 1, 7)
+       ORDER BY month DESC
+       LIMIT 24`
+    ).all<MonthlyUniqueAgg>();
+    monthlyUniqueRows = mu || [];
+
+    const allUniqueRow = await env.DB.prepare(
+      `SELECT COUNT(DISTINCT ip_hash) as cnt FROM daily_visit_uniques WHERE is_admin = 0`
+    ).first<{ cnt: number | null }>();
+    totalUniqueVisitors = Number(allUniqueRow?.cnt || 0);
+  } catch {
+    // Graceful fallback
+  }
+
+  try {
+    const peakRow = await env.DB.prepare(
+      `SELECT day, pv, uv FROM daily_visits ORDER BY pv DESC, uv DESC LIMIT 1`
+    ).first<{ day: string; pv: number; uv: number }>();
+    if (peakRow?.day) {
+      peakDay = { day: peakRow.day, pv: Number(peakRow.pv || 0), uv: Number(peakRow.uv || 0) };
+    }
+  } catch {
+    // Graceful fallback
+  }
+
+  try {
+    const subSummary = await env.DB.prepare(
+      `SELECT COUNT(*) as total,
+              SUM(CASE WHEN status = 'active' THEN 1 ELSE 0 END) as active
+       FROM subscribers`
+    ).first<{ total: number | null; active: number | null }>();
+    totalSubscribers = Number(subSummary?.total || 0);
+    activeSubscribers = Number(subSummary?.active || 0);
+
+    const { results: ms } = await env.DB.prepare(
+      `SELECT strftime('%Y-%m', datetime(created_at, '+8 hours')) as month,
+              COUNT(*) as cnt
+       FROM subscribers
+       WHERE created_at IS NOT NULL AND created_at != ''
+       GROUP BY strftime('%Y-%m', datetime(created_at, '+8 hours'))
+       ORDER BY month DESC
+       LIMIT 24`
+    ).all<MonthlySubAgg>();
+    monthlySubRows = ms || [];
+  } catch {
+    // Graceful fallback
+  }
+
+  const uniqueMap = new Map<string, number>();
+  for (const r of monthlyUniqueRows) {
+    if (r.month) uniqueMap.set(r.month, Number(r.unique_uv || 0));
+  }
+  const subMap = new Map<string, number>();
+  for (const r of monthlySubRows) {
+    if (r.month) subMap.set(r.month, Number(r.cnt || 0));
+  }
+  const visitMap = new Map<string, MonthlyVisitAgg>();
+  for (const r of monthlyVisitRows) {
+    if (r.month) visitMap.set(r.month, r);
+  }
+
+  const monthSet = new Set<string>([
+    ...visitMap.keys(),
+    ...uniqueMap.keys(),
+    ...subMap.keys()
+  ]);
+  const availableMonths = Array.from(monthSet).filter((m) => /^\d{4}-\d{2}$/.test(m)).sort((a, b) => (a < b ? 1 : -1));
+
+  // Build chronological monthly metrics first to compute MoM accurately, then reverse to DESC
+  const ascMonths = [...availableMonths].reverse();
+  const monthlyAsc = ascMonths.map((month, idx) => {
+    const v = visitMap.get(month);
+    const pv = Number(v?.pv || 0);
+    const uvSum = Number(v?.uv_sum || 0);
+    const adminPv = Number(v?.admin_pv || 0);
+    const days = Number(v?.days || 0);
+    const uniqueUv = uniqueMap.has(month) ? Number(uniqueMap.get(month) || 0) : uvSum;
+    const newSubscribers = Number(subMap.get(month) || 0);
+    const avgDailyPv = days > 0 ? Math.round((pv / days) * 10) / 10 : 0;
+    const avgDailyUv = days > 0 ? Math.round((uvSum / days) * 10) / 10 : 0;
+    const pvPerUv = uniqueUv > 0 ? Math.round((pv / uniqueUv) * 100) / 100 : 0;
+    return {
+      month,
+      pv,
+      adminPv,
+      uvSum,
+      uniqueUv,
+      days,
+      avgDailyPv,
+      avgDailyUv,
+      pvPerUv,
+      newSubscribers,
+      pvMomPct: null as number | null,
+      uvMomPct: null as number | null,
+      _idx: idx
+    };
+  });
+
+  for (let i = 1; i < monthlyAsc.length; i++) {
+    monthlyAsc[i].pvMomPct = calcMomPct(monthlyAsc[i].pv, monthlyAsc[i - 1].pv);
+    monthlyAsc[i].uvMomPct = calcMomPct(monthlyAsc[i].uniqueUv, monthlyAsc[i - 1].uniqueUv);
+  }
+
+  const monthly = monthlyAsc
+    .map(({ _idx, ...rest }) => rest)
+    .reverse();
+
+  // Resolve active selectedMonth
+  const selectedMonth =
+    requestedMonth === 'all'
+      ? 'all'
+      : availableMonths.includes(requestedMonth)
+        ? requestedMonth
+        : availableMonths[0] || currentHktMonth;
+
+  const totalPv = monthly.reduce((acc, m) => acc + m.pv, 0);
+  const totalAdminPv = monthly.reduce((acc, m) => acc + m.adminPv, 0);
+  const totalUvSum = monthly.reduce((acc, m) => acc + m.uvSum, 0);
+  const totalDays = monthly.reduce((acc, m) => acc + m.days, 0);
+  const effectiveAllUniqueUv = totalUniqueVisitors > 0 ? totalUniqueVisitors : totalUvSum;
+
+  const totals = {
+    totalPv,
+    totalAdminPv,
+    totalUniqueVisitors: effectiveAllUniqueUv,
+    totalDays,
+    avgDailyPv: totalDays > 0 ? Math.round((totalPv / totalDays) * 10) / 10 : 0,
+    avgDailyUv: totalDays > 0 ? Math.round((totalUvSum / totalDays) * 10) / 10 : 0,
+    avgPvPerUv: effectiveAllUniqueUv > 0 ? Math.round((totalPv / effectiveAllUniqueUv) * 100) / 100 : 0,
+    peakDay,
+    activeSubscribers,
+    totalSubscribers
+  };
+
+  // Query selected-month (or all-time recent 30d) daily series & breakdowns
+  let dailySeries: Array<{ day: string; pv: number; uv: number; adminPv: number }> = [];
+  let topCountries: Array<{ country: string; uv: number; pv: number }> = [];
+  let topReferers: Array<{ referer: string; uv: number; pv: number }> = [];
+  let devices: Array<{ device: string; uv: number; pv: number }> = [];
+  let locales: Array<{ locale: string; pv: number }> = [];
+  let topPages: Array<{ page_path: string; locale: string; pv: number }> = [];
+  let selectedPeakDay: { day: string; pv: number; uv: number } | null = peakDay;
+
+  const isAll = selectedMonth === 'all';
+  const monthPrefix = `${selectedMonth}-%`;
+
+  try {
+    if (isAll) {
+      const { results: dRows } = await env.DB.prepare(
+        `SELECT day, pv, uv, admin_pv FROM daily_visits ORDER BY day DESC LIMIT 31`
+      ).all<{ day: string; pv: number; uv: number; admin_pv: number }>();
+      dailySeries = (dRows || [])
+        .map((r) => ({ day: r.day, pv: Number(r.pv || 0), uv: Number(r.uv || 0), adminPv: Number(r.admin_pv || 0) }))
+        .reverse();
+    } else {
+      const { results: dRows } = await env.DB.prepare(
+        `SELECT day, pv, uv, admin_pv FROM daily_visits WHERE day LIKE ? ORDER BY day ASC`
+      )
+        .bind(monthPrefix)
+        .all<{ day: string; pv: number; uv: number; admin_pv: number }>();
+      dailySeries = (dRows || []).map((r) => ({
+        day: r.day,
+        pv: Number(r.pv || 0),
+        uv: Number(r.uv || 0),
+        adminPv: Number(r.admin_pv || 0)
+      }));
+      if (dailySeries.length > 0) {
+        const best = dailySeries.reduce((a, b) => (b.pv > a.pv || (b.pv === a.pv && b.uv > a.uv) ? b : a));
+        selectedPeakDay = { day: best.day, pv: best.pv, uv: best.uv };
+      } else {
+        selectedPeakDay = null;
+      }
+    }
+  } catch {
+    // Graceful fallback
+  }
+
+  try {
+    const countryQuery = isAll
+      ? env.DB.prepare(
+          `SELECT UPPER(TRIM(country)) as country,
+                  COUNT(DISTINCT ip_hash) as uv,
+                  SUM(hits) as pv
+           FROM daily_visit_uniques
+           WHERE is_admin = 0 AND country IS NOT NULL AND TRIM(country) != '' AND UPPER(TRIM(country)) NOT IN ('XX', 'T1')
+           GROUP BY UPPER(TRIM(country))
+           ORDER BY uv DESC, pv DESC
+           LIMIT 12`
+        )
+      : env.DB.prepare(
+          `SELECT UPPER(TRIM(country)) as country,
+                  COUNT(DISTINCT ip_hash) as uv,
+                  SUM(hits) as pv
+           FROM daily_visit_uniques
+           WHERE is_admin = 0 AND day LIKE ? AND country IS NOT NULL AND TRIM(country) != '' AND UPPER(TRIM(country)) NOT IN ('XX', 'T1')
+           GROUP BY UPPER(TRIM(country))
+           ORDER BY uv DESC, pv DESC
+           LIMIT 12`
+        ).bind(monthPrefix);
+    const { results: cRows } = await countryQuery.all<{ country: string; uv: number; pv: number }>();
+    topCountries = (cRows || []).map((r) => ({
+      country: String(r.country || ''),
+      uv: Number(r.uv || 0),
+      pv: Number(r.pv || 0)
+    }));
+
+    const refQuery = isAll
+      ? env.DB.prepare(
+          `SELECT CASE WHEN referer IS NULL OR TRIM(referer) = '' THEN 'Direct' ELSE TRIM(referer) END as referer,
+                  COUNT(DISTINCT ip_hash) as uv,
+                  SUM(hits) as pv
+           FROM daily_visit_uniques
+           WHERE is_admin = 0
+           GROUP BY CASE WHEN referer IS NULL OR TRIM(referer) = '' THEN 'Direct' ELSE TRIM(referer) END
+           ORDER BY uv DESC, pv DESC
+           LIMIT 10`
+        )
+      : env.DB.prepare(
+          `SELECT CASE WHEN referer IS NULL OR TRIM(referer) = '' THEN 'Direct' ELSE TRIM(referer) END as referer,
+                  COUNT(DISTINCT ip_hash) as uv,
+                  SUM(hits) as pv
+           FROM daily_visit_uniques
+           WHERE is_admin = 0 AND day LIKE ?
+           GROUP BY CASE WHEN referer IS NULL OR TRIM(referer) = '' THEN 'Direct' ELSE TRIM(referer) END
+           ORDER BY uv DESC, pv DESC
+           LIMIT 10`
+        ).bind(monthPrefix);
+    const { results: rRows } = await refQuery.all<{ referer: string; uv: number; pv: number }>();
+    topReferers = (rRows || []).map((r) => ({
+      referer: String(r.referer || 'Direct'),
+      uv: Number(r.uv || 0),
+      pv: Number(r.pv || 0)
+    }));
+
+    const devQuery = isAll
+      ? env.DB.prepare(
+          `SELECT CASE WHEN device IS NULL OR TRIM(device) = '' THEN 'Unknown' ELSE TRIM(device) END as device,
+                  COUNT(DISTINCT ip_hash) as uv,
+                  SUM(hits) as pv
+           FROM daily_visit_uniques
+           WHERE is_admin = 0
+           GROUP BY CASE WHEN device IS NULL OR TRIM(device) = '' THEN 'Unknown' ELSE TRIM(device) END
+           ORDER BY uv DESC, pv DESC
+           LIMIT 8`
+        )
+      : env.DB.prepare(
+          `SELECT CASE WHEN device IS NULL OR TRIM(device) = '' THEN 'Unknown' ELSE TRIM(device) END as device,
+                  COUNT(DISTINCT ip_hash) as uv,
+                  SUM(hits) as pv
+           FROM daily_visit_uniques
+           WHERE is_admin = 0 AND day LIKE ?
+           GROUP BY CASE WHEN device IS NULL OR TRIM(device) = '' THEN 'Unknown' ELSE TRIM(device) END
+           ORDER BY uv DESC, pv DESC
+           LIMIT 8`
+        ).bind(monthPrefix);
+    const { results: dvRows } = await devQuery.all<{ device: string; uv: number; pv: number }>();
+    devices = (dvRows || []).map((r) => ({
+      device: String(r.device || 'Unknown'),
+      uv: Number(r.uv || 0),
+      pv: Number(r.pv || 0)
+    }));
+  } catch {
+    // Graceful fallback
+  }
+
+  try {
+    const locQuery = isAll
+      ? env.DB.prepare(
+          `SELECT locale, SUM(pv) as pv FROM daily_page_views GROUP BY locale ORDER BY pv DESC`
+        )
+      : env.DB.prepare(
+          `SELECT locale, SUM(pv) as pv FROM daily_page_views WHERE day LIKE ? GROUP BY locale ORDER BY pv DESC`
+        ).bind(monthPrefix);
+    const { results: lRows } = await locQuery.all<{ locale: string; pv: number }>();
+    locales = (lRows || []).map((r) => ({ locale: String(r.locale || 'en'), pv: Number(r.pv || 0) }));
+
+    const pageQuery = isAll
+      ? env.DB.prepare(
+          `SELECT page_path, locale, SUM(pv) as pv FROM daily_page_views GROUP BY page_path, locale ORDER BY pv DESC LIMIT 10`
+        )
+      : env.DB.prepare(
+          `SELECT page_path, locale, SUM(pv) as pv FROM daily_page_views WHERE day LIKE ? GROUP BY page_path, locale ORDER BY pv DESC LIMIT 10`
+        ).bind(monthPrefix);
+    const { results: pRows } = await pageQuery.all<{ page_path: string; locale: string; pv: number }>();
+    topPages = (pRows || []).map((r) => ({
+      page_path: String(r.page_path || '/'),
+      locale: String(r.locale || 'en'),
+      pv: Number(r.pv || 0)
+    }));
+  } catch {
+    // Graceful fallback
+  }
+
+  const matchedMonthRow = !isAll ? monthly.find((m) => m.month === selectedMonth) || null : null;
+  const selectedSummary = isAll
+    ? {
+        month: 'all',
+        pv: totals.totalPv,
+        adminPv: totals.totalAdminPv,
+        uvSum: totalUvSum,
+        uniqueUv: totals.totalUniqueVisitors,
+        days: totals.totalDays,
+        avgDailyPv: totals.avgDailyPv,
+        avgDailyUv: totals.avgDailyUv,
+        pvPerUv: totals.avgPvPerUv,
+        newSubscribers: totalSubscribers,
+        pvMomPct: null,
+        uvMomPct: null,
+        peakDay: totals.peakDay
+      }
+    : {
+        month: selectedMonth,
+        pv: matchedMonthRow?.pv || 0,
+        adminPv: matchedMonthRow?.adminPv || 0,
+        uvSum: matchedMonthRow?.uvSum || 0,
+        uniqueUv: matchedMonthRow?.uniqueUv || 0,
+        days: matchedMonthRow?.days || 0,
+        avgDailyPv: matchedMonthRow?.avgDailyPv || 0,
+        avgDailyUv: matchedMonthRow?.avgDailyUv || 0,
+        pvPerUv: matchedMonthRow?.pvPerUv || 0,
+        newSubscribers: matchedMonthRow?.newSubscribers || 0,
+        pvMomPct: matchedMonthRow?.pvMomPct ?? null,
+        uvMomPct: matchedMonthRow?.uvMomPct ?? null,
+        peakDay: selectedPeakDay
+      };
+
+  return jsonResponse({
+    currentMonth: currentHktMonth,
+    selectedMonth,
+    availableMonths,
+    totals,
+    selectedSummary,
+    monthly,
+    dailySeries,
+    topCountries,
+    topReferers,
+    devices,
+    locales,
+    topPages
+  });
+}

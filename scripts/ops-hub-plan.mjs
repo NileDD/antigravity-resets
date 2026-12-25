@@ -38,7 +38,7 @@ export const SLOT_DEFINITIONS = {
     includeSelfReply: false,
     replyText: null
   },
-  10: {
+  6: {
     slotId: 'pillar_1',
     kind: 'daily_x',
     label: 'Pillar 1: Live Ecosystem & Release Pulse',
@@ -46,19 +46,19 @@ export const SLOT_DEFINITIONS = {
     includeSelfReply: true,
     replyText: 'Live quota tracker & free reset alerts: https://reset-antigravity.com'
   },
-  12: {
-    slotId: 'engage_1',
-    kind: 'engage',
-    label: 'X Auto-Engagement Round 1 (Inbound Mentions + Max 2 Outbound + Max 1 Follow)',
-    textOnly: true
-  },
-  14: {
+  10: {
     slotId: 'pillar_2',
     kind: 'daily_x',
     label: 'Pillar 2: Real Quota / Debugging Pitfall',
     textOnly: true,
     includeSelfReply: false,
     replyText: null
+  },
+  12: {
+    slotId: 'engage_1',
+    kind: 'engage',
+    label: 'X Auto-Engagement Round 1 (Inbound Mentions + Max 2 Outbound + Max 1 Follow)',
+    textOnly: true
   },
   16: {
     slotId: 'pillar_3',
@@ -77,7 +77,7 @@ export const SLOT_DEFINITIONS = {
   20: {
     slotId: 'pillar_4',
     kind: 'daily_x',
-    label: 'Pillar 4: Flagship Deep Breakdown (Auto Text-Only X + Visual/Douyin Assets for Manual Image Upload + Daily Email)',
+    label: 'Pillar 4: Flagship Deep Breakdown (Auto Text-Only X + Visual/Douyin Assets + Daily Email)',
     textOnly: true,
     includeSelfReply: true,
     replyText: 'Track live resets & updates: https://reset-antigravity.com',

@@ -180,9 +180,9 @@ export const ko: Translations = {
   banner: {
     plannedTag: '공식 예고 · PLANNED',
     sourceLink: '원문 보기 ↗',
-    watchTag: '인기 · HELIUM & 서브에이전트 절약',
-    watchBody: '유행하는 "10개 이상 서브에이전트 / /swarm"을 무거운 모델로 돌리면 주간 쿼터가 순식간에 소진됩니다(공식 글로벌 리셋은 아직 미발동). 아래에서 5대 에이전트 패턴 비교와 절약 가이드를 확인하세요.',
-    watchFaqLink: '서브에이전트 절약 비교 ↓',
+    watchTag: '홀리데이 리셋 발동 · 12/25',
+    watchBody: '공식 발표! Google Antigravity 홀리데이 Gemini 쿼터 리셋이 시작되었습니다(v2.43.0+ 산타 모자 UI). 개인 주간 갱신 시각은 그대로 유지되어 순수 추가 혜택으로 적용됩니다. 아래 절약 가이드도 함께 확인하세요.',
+    watchFaqLink: '새 규칙 & 절약 가이드 ↓',
     dismissAria: '닫기',
   },
 
@@ -357,7 +357,7 @@ export const ko: Translations = {
     items: [
       {
         q: '글로벌 쿼터 리셋과 일반 5시간/주간 리셋의 차이는 무엇인가요?',
-        a: '개인 계정은 기본 롤링 갱신 주기(유료 플랜 5시간 창 및 주간 한도, 무료 플랜 주간 리셋 등)를 따릅니다. 반면 "글로벌 쿼터 리셋"은 릴리스, 용량 증설, 장애 보상 등을 위해 Antigravity 팀이 전체 사용자를 대상으로 수동 일괄 리셋하는 이벤트로, 보통 X에서 공지됩니다.',
+        a: '개인 계정은 기본 롤링 갱신 주기(유료 플랜 5시간 창 및 주간 한도, 무료 플랜 주간 리셋 등)를 따릅니다. 반면 "글로벌 쿼터 리셋"은 Antigravity 팀이 X에서 공지하는 전체 사용자 대상 일괄 보충입니다. 2026년 12월 24/25일 홀리데이 리셋부터 시스템이 개편되어, 글로벌 리셋을 받아도 기존 주간 갱신 시각이 미뤄지지 않고 순수 추가 혜택으로만 적용됩니다.',
       },
       {
         q: '글로벌 리셋은 얼마나 자주 발생하나요? 정해진 일정이 있나요?',
@@ -384,8 +384,8 @@ export const ko: Translations = {
         a: 'Banked Reset("Use 1 banked reset")은 개인 계정에 지급되는 유효기간이 있는 리셋 크레딧으로, 1회 소모하여 본인의 5시간 및 주간 Gemini 쿼터를 즉시 100%로 복구합니다. 글로벌 쿼터 리셋은 팀이 전체 사용자에게 무료로 제공하는 일괄 리셋이며 개인 Banked Reset을 소모하지 않습니다.',
       },
       {
-        q: 'Gemini Helium 출시로 글로벌 쿼터 리셋이 함께 진행되었나요? 쿼터 절약에 도움이 되나요?',
-        a: '아니요. Gemini Helium(Antigravity v2.42)은 전체 플랜에 배포되었지만 아직 글로벌 쿼터 리셋은 함께 발동되지 않았습니다. 대신 Hydrogen 대비 출력 토큰 40% 이상·반복 파일 읽기 54%를 줄이며, Orchestrator(Neon/Carbon 계획 + Helium 실행) 조합으로 5시간 및 주간 쿼터를 크게 아낄 수 있습니다.',
+        q: '이번 12월 24/25일 홀리데이 리셋에서 바뀐 규칙과 Gemini Helium 절약 팁은 무엇인가요?',
+        a: '미국 시간 12월 24일(HKT/KST 25일 오전) Antigravity 전체 사용자를 대상으로 홀리데이 Gemini 리셋(v2.43.0+ 입력창 좌측 상단 산타 모자 "A holiday reset, on us")이 발동되었으며, 개인 주간 갱신 시각이 그대로 유지되는 새 방식이 적용되었습니다. Gemini Helium(v2.42+, 출력 토큰 40%+·중복 파일 읽기 54% 절감)을 Orchestrator 실행 모델로 함께 사용하면 복구된 쿼터를 훨씬 오래 유지할 수 있습니다.',
       },
       {
         q: '서브에이전트를 여러 개 띄우거나 /swarm을 쓰면 왜 쿼터가 빨리 닳나요? 어떻게 설정해야 아끼나요?',
@@ -400,9 +400,9 @@ export const ko: Translations = {
 
   heliumGuide: {
     kicker: '신규 모델 & 쿼터 절약 가이드',
-    statusPill: '글로벌 리셋: 아직 미발동',
+    statusPill: '홀리데이 리셋: 발동 중 (12/25 HKT)',
     heading: 'Gemini Helium 모델 비교 및 Antigravity 쿼터 절약 실전 가이드',
-    subtitle: 'Google Antigravity v2.42에서 Hydrogen 후속 고효율 모델 Gemini Helium이 전 플랜에 배포되었습니다. 이번 출시와 함께 글로벌 리셋이 나오지 않은 만큼, 모델 조합과 추론 강도 조절이 5시간·주간 한도를 늘리는 가장 확실한 방법입니다.',
+    subtitle: 'Google Antigravity가 홀리데이 서프라이즈로 Gemini 쿼터를 일괄 리셋했습니다(기존 주간 갱신 시각은 변경 없이 유지). 새로 채워진 쿼터를 Gemini Helium(v2.42+) 및 추론 강도 조절과 함께 효율적으로 운용해 보세요.',
     compareHeading: 'Antigravity 주요 모델 비교 (공통 1M 컨텍스트)',
     colModel: '모델',
     colCost: 'API 참고가 (입력/출력 · 1M)',

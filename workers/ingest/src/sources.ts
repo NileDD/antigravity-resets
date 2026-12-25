@@ -226,6 +226,23 @@ export async function fetchConfiguredRssFeeds(env: IngestEnv): Promise<SourceFet
   };
 }
 
+function extractItemText(item: any, fallback: string): string {
+  const candidates = [
+    item?.quote,
+    typeof item?.summary === 'string' ? item.summary : null,
+    typeof item?.summary === 'object' && item.summary ? item.summary.en : null,
+    typeof item?.summary === 'object' && item.summary ? item.summary.zh : null,
+    item?.summary_en,
+    item?.text
+  ];
+  for (const val of candidates) {
+    if (typeof val === 'string' && val.trim()) {
+      return val.trim();
+    }
+  }
+  return fallback;
+}
+
 /**
  * Priority 2 - Secondary Backup Source A: https://antigravityreset.org
  */
@@ -275,7 +292,7 @@ export async function fetchAntigravityResetOrg(): Promise<SourceFetchResult> {
             source_type: 'primary_tracker',
             source_url: tweetUrl || orgUrl,
             source_author: author,
-            raw_text: item.summary || item.text || item.summary_en || 'Antigravity quota reset signal.',
+            raw_text: extractItemText(item, 'Antigravity quota reset signal.'),
             hint_kind: isPlannedHint ? 'planned' : undefined
           });
         }
@@ -381,7 +398,7 @@ export async function fetchAntigravityResetOnline(): Promise<SourceFetchResult> 
           if (!item) continue;
           const tweetUrl = item.tweet_url || item.source_url || item.post_url || item.url || '';
           const match = tweetUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d+)/i);
-          const author = match ? `@${match[1]}` : (item.author || item.source_author || '@antigravity_ops');
+          const author = match ? `@${match[1]}` : (item.author_handle || item.author || item.source_author || '@antigravity_ops');
           const tweetId = match ? match[2] : '';
           const resetAt = resolveEventTime(item.announced_at || item.reset_at || item.timestamp || item.at, tweetId);
           if (!resetAt) continue;
@@ -394,7 +411,7 @@ export async function fetchAntigravityResetOnline(): Promise<SourceFetchResult> 
             source_type: 'primary_tracker',
             source_url: tweetUrl || baseUrl,
             source_author: author,
-            raw_text: item.summary || item.summary_en || item.text || 'Antigravity quota reset signal from online tracker.'
+            raw_text: extractItemText(item, 'Antigravity quota reset signal from online tracker.')
           });
         }
 

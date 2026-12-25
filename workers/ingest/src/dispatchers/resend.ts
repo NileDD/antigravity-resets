@@ -27,11 +27,10 @@ export async function dispatchEmailNotifications(
 
   let sentCount = 0;
 
-  // Dispatch in chunks of 50 to respect Resend batch/rate guidelines
-  for (const sub of results) {
-    const isZh = sub.locale === 'zh';
+  // Build payloads and dispatch via Resend Batch API (up to 50 per request) to stay well within Worker subrequest limits
+  const payloads = results.map((sub) => {
+    const isZh = sub.locale === 'zh' || sub.locale === 'zh-Hant' || sub.locale === 'zh-hant';
     const unsubUrl = `${appUrl}/api/unsubscribe?token=${encodeURIComponent(sub.unsub_token_hash)}`;
-
     const isPlanned = reset.event_kind === 'planned';
     const subject = isPlanned
       ? (isZh
@@ -75,26 +74,32 @@ export async function dispatchEmailNotifications(
         </div>
       `;
 
+    return {
+      from: 'Antigravity Resets <alerts@reset-antigravity.com>',
+      to: [sub.email],
+      subject,
+      html: htmlBody
+    };
+  });
+
+  const BATCH_SIZE = 50;
+  for (let i = 0; i < payloads.length; i += BATCH_SIZE) {
+    const chunk = payloads.slice(i, i + BATCH_SIZE);
     try {
-      const resp = await fetch('https://api.resend.com/emails', {
+      const resp = await fetch('https://api.resend.com/emails/batch', {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${env.RESEND_API_KEY}`,
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({
-          from: 'Antigravity Resets <alerts@reset-antigravity.com>',
-          to: [sub.email],
-          subject,
-          html: htmlBody
-        })
+        body: JSON.stringify(chunk)
       });
 
       if (resp.ok) {
-        sentCount++;
+        sentCount += chunk.length;
       }
     } catch {
-      // Continue with remaining subscribers
+      // Continue with remaining chunks
     }
   }
 

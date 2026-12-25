@@ -62,6 +62,7 @@ export interface SourceHealthStatus {
   rss: string;
   org: string;
   online: string;
+  agyresets?: string;
 }
 
 export interface IngestHealthResponse {

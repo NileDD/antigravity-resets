@@ -494,3 +494,157 @@ function extractRssItems(xml: string): RawCandidate[] {
 
   return items;
 }
+
+const TARGET_AUTHOR_SET = new Set(TARGET_AUTHORS.map((a) => a.toLowerCase()));
+
+function decodeHtmlEntities(input: string): string {
+  return input
+    .replace(/&amp;/g, '&')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;|&#x27;/g, "'")
+    .replace(/&mdash;/g, '—')
+    .replace(/&nbsp;/g, ' ')
+    .replace(/&#(\d+);/g, (_, n) => String.fromCodePoint(Number(n)))
+    .replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16)));
+}
+
+/**
+ * Priority 2 - Secondary Discovery Source C: https://agyresets.com
+ * Extracts official TARGET_AUTHORS tweet status URLs with verified Snowflake timestamps.
+ * Discovered tweets are still treated as `primary_tracker` until verified directly via X oEmbed.
+ */
+export async function fetchAgyResetsCom(): Promise<SourceFetchResult> {
+  const candidates: RawCandidate[] = [];
+  const baseUrl = 'https://agyresets.com';
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 6000);
+    const res = await fetch(baseUrl, {
+      signal: controller.signal,
+      headers: {
+        'User-Agent': 'Mozilla/5.0 (compatible; AntigravityResetBot/1.0; +https://reset-antigravity.com)'
+      }
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) {
+      return { candidates: [], status: 'error', statusCode: res.status, error: `agyresets.com returned HTTP ${res.status}` };
+    }
+
+    const html = await res.text();
+    const authorPattern = TARGET_AUTHORS.map((a) => a.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|');
+    const tweetRegex = new RegExp(`(?:https?:\\/\\/)?(?:x|twitter)\\.com\\/(${authorPattern})\\/status\\/(\\d{15,22})`, 'gi');
+    const seenIds = new Set<string>();
+    const discovered: Array<{ author: string; tweetId: string; resetAt: string; context: string }> = [];
+
+    let match: RegExpExecArray | null;
+    while ((match = tweetRegex.exec(html)) !== null) {
+      const author = match[1];
+      const tweetId = match[2];
+      if (seenIds.has(tweetId)) continue;
+      seenIds.add(tweetId);
+
+      const resetAt = resolveEventTime(null, tweetId);
+      if (!resetAt) continue;
+
+      const start = Math.max(0, match.index - 240);
+      const end = Math.min(html.length, match.index + match[0].length + 240);
+      const context = html.slice(start, end).replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ').trim();
+      discovered.push({ author, tweetId, resetAt, context });
+    }
+
+    // Keep newest 12 discovered official tweets so older archived posts don't flood each cycle
+    discovered.sort((a, b) => (a.resetAt < b.resetAt ? 1 : -1));
+    for (const item of discovered.slice(0, 12)) {
+      candidates.push({
+        event_uid: `x-status-${item.tweetId}`,
+        reset_at: item.resetAt,
+        source_type: 'primary_tracker',
+        source_url: `https://x.com/${item.author}/status/${item.tweetId}`,
+        source_author: `@${item.author}`,
+        raw_text: item.context || `Antigravity quota reset signal from @${item.author}`
+      });
+    }
+
+    return { candidates, status: 'ok' };
+  } catch (err: any) {
+    return { candidates: [], status: 'error', error: err?.message || String(err) };
+  }
+}
+
+export interface VerifiedOEmbedTweet {
+  authorHandle: string;
+  tweetId: string;
+  canonicalUrl: string;
+  resetAt: string;
+  text: string;
+}
+
+/**
+ * Free, zero-API-key first-hand corroboration via X/Twitter's official public oEmbed endpoint.
+ * Confirms that a candidate status URL genuinely exists on X, belongs to a TARGET_AUTHORS handle,
+ * and returns the exact verbatim tweet text plus its Snowflake UTC timestamp.
+ */
+export async function verifyTweetViaOEmbed(tweetUrl: string): Promise<VerifiedOEmbedTweet | null> {
+  const urlMatch = String(tweetUrl || '').match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d{15,22})/i);
+  if (!urlMatch) return null;
+
+  const requestedHandle = urlMatch[1];
+  const tweetId = urlMatch[2];
+  if (!TARGET_AUTHOR_SET.has(requestedHandle.toLowerCase())) return null;
+
+  const resetAt = resolveEventTime(null, tweetId);
+  if (!resetAt) return null;
+
+  try {
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 5000);
+    const canonicalUrl = `https://x.com/${requestedHandle}/status/${tweetId}`;
+    const oembedUrl = `https://publish.twitter.com/oembed?omit_script=true&url=${encodeURIComponent(canonicalUrl)}`;
+    const res = await fetch(oembedUrl, {
+      signal: controller.signal,
+      headers: {
+        Accept: 'application/json',
+        'User-Agent': 'AntigravityResetBot/1.0 (+https://reset-antigravity.com)'
+      }
+    });
+    clearTimeout(timeoutId);
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as { url?: string; author_url?: string; html?: string };
+    const returnedUrl = String(data?.url || '');
+    const returnedMatch = returnedUrl.match(/(?:x|twitter)\.com\/([a-zA-Z0-9_]+)\/status\/(\d{15,22})/i);
+    if (!returnedMatch) return null;
+
+    const verifiedHandle = returnedMatch[1];
+    const verifiedId = returnedMatch[2];
+    if (verifiedId !== tweetId || !TARGET_AUTHOR_SET.has(verifiedHandle.toLowerCase())) {
+      return null;
+    }
+
+    const html = String(data?.html || '');
+    const pMatch = html.match(/<p[^>]*>([\s\S]*?)<\/p>/i);
+    const rawHtmlText = pMatch ? pMatch[1] : html;
+    const text = decodeHtmlEntities(
+      rawHtmlText
+        .replace(/<br\s*\/?>/gi, ' ')
+        .replace(/<[^>]+>/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+    );
+    if (!text) return null;
+
+    return {
+      authorHandle: `@${verifiedHandle}`,
+      tweetId: verifiedId,
+      canonicalUrl: `https://x.com/${verifiedHandle}/status/${verifiedId}`,
+      resetAt,
+      text
+    };
+  } catch {
+    return null;
+  }
+}

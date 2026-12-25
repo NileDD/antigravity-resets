@@ -4,7 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { classifyCandidate, findPendingTrackerRow } from '../workers/ingest/src/classifier.ts';
-import { TARGET_AUTHORS, resolveEventTime, toValidIso, fetchConfiguredRssFeeds } from '../workers/ingest/src/sources.ts';
+import {
+  TARGET_AUTHORS,
+  resolveEventTime,
+  toValidIso,
+  fetchConfiguredRssFeeds,
+  fetchAgyResetsCom,
+  verifyTweetViaOEmbed
+} from '../workers/ingest/src/sources.ts';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WATCHLIST_PATH = path.resolve(__dirname, '..', 'ops', 'watchlist.json');
@@ -107,6 +114,65 @@ test('Timestamps - RSS item without a pubDate or tweet link is discarded', async
   try {
     const res = await fetchConfiguredRssFeeds({ RSS_FEED_URLS: 'https://feed.example/rss' });
     assert.equal(res.candidates.length, 0);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('oEmbed Corroboration - verifies official tweet verbatim text and rejects non-official handles', async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async (url) => {
+    assert.match(String(url), /publish\.twitter\.com\/oembed/);
+    return new Response(
+      JSON.stringify({
+        url: 'https://x.com/_mohansolo/status/2136233307503525904',
+        html: '<blockquote class="twitter-tweet"><p lang="en">Santa is in town with gifts, resetting Gemini quota on Antigravity&#x1F385;<br><br>Resets should only be positive</p></blockquote>'
+      }),
+      { status: 200, headers: { 'Content-Type': 'application/json' } }
+    );
+  };
+  try {
+    const verified = await verifyTweetViaOEmbed('https://x.com/_mohansolo/status/2136233307503525904');
+    assert.ok(verified);
+    assert.equal(verified.authorHandle, '@_mohansolo');
+    assert.equal(verified.tweetId, '2136233307503525904');
+    assert.equal(verified.resetAt, '2026-12-24T22:51:24.461Z');
+    assert.match(verified.text, /resetting Gemini quota on Antigravity/i);
+
+    const classified = classifyCandidate({
+      event_uid: `x-status-${verified.tweetId}`,
+      reset_at: verified.resetAt,
+      source_type: 'x_rss',
+      source_url: verified.canonicalUrl,
+      source_author: verified.authorHandle,
+      raw_text: verified.text
+    });
+    assert.equal(classified?.status, 'published');
+    assert.equal(classified?.confidence, 'high');
+    assert.equal(classified?.event_kind, 'confirmed');
+
+    // Non-official author URL must be rejected without calling oEmbed
+    const rejected = await verifyTweetViaOEmbed('https://x.com/randomuser/status/2136233307503525904');
+    assert.equal(rejected, null);
+  } finally {
+    globalThis.fetch = orig;
+  }
+});
+
+test('Discovery - fetchAgyResetsCom extracts newest official tweet URLs with Snowflake timestamps', async () => {
+  const orig = globalThis.fetch;
+  globalThis.fetch = async () =>
+    new Response(
+      '<html><body><a href="https://x.com/_mohansolo/status/2136233307503525904">Holiday reset</a><a href="https://x.com/random/status/2136233307503525999">Ignored</a></body></html>',
+      { status: 200 }
+    );
+  try {
+    const res = await fetchAgyResetsCom();
+    assert.equal(res.status, 'ok');
+    assert.equal(res.candidates.length, 1);
+    assert.equal(res.candidates[0].event_uid, 'x-status-2136233307503525904');
+    assert.equal(res.candidates[0].source_type, 'primary_tracker');
+    assert.equal(res.candidates[0].reset_at, '2026-12-24T22:51:24.461Z');
   } finally {
     globalThis.fetch = orig;
   }

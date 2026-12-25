@@ -1130,3 +1130,126 @@ test('API Worker - handleGetResets aggregates all-time geo countries, excludes a
   const body2 = await res2.json();
   assert.deepEqual(body2.geo, { totalCountries: 0, countries: [] });
 });
+
+test('Admin Notify Reset - enforces auth, 404/409/503 guards, and dispatches Resend batch email + notified_at', async () => {
+  const ctx = { waitUntil() {} };
+  const sampleReset = {
+    id: 67,
+    event_uid: 'x-status-2136233307503525904',
+    reset_at: '2026-12-24T22:51:24.000Z',
+    status: 'published',
+    event_kind: 'confirmed',
+    confidence: 'manual',
+    scope: 'global',
+    source_type: 'x_rss',
+    source_url: 'https://x.com/_mohansolo/status/2136233307503525904',
+    source_author: '@_mohansolo',
+    summary_en: 'Holiday Gemini quota reset confirmed.',
+    summary_zh: '圣诞惊喜 Gemini 配额全量重置。',
+    notified_at: null
+  };
+
+  let notifiedAtWritten = null;
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          this._args = args;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM resets WHERE id = ?')) {
+            return this._args?.[0] === 67 ? { ...sampleReset, notified_at: notifiedAtWritten } : null;
+          }
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM subscribers WHERE status = "active"')) {
+            return {
+              results: [
+                { email: 'en@example.com', locale: 'en', unsub_token_hash: 'hash_en_1234567890' },
+                { email: 'zh@example.com', locale: 'zh', unsub_token_hash: 'hash_zh_1234567890' }
+              ]
+            };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('UPDATE resets SET notified_at = ?')) {
+            notifiedAtWritten = this._args?.[0] || 'now';
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+
+  // 1. Unauthorized -> 401
+  const r401 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/resets/67/notify', { method: 'POST' }),
+    { DB: db, ADMIN_TOKEN: 'secret-token', RESEND_API_KEY: 're_test' },
+    ctx
+  );
+  assert.equal(r401.status, 401);
+
+  // 2. Unconfigured RESEND_API_KEY -> honest 503
+  const r503 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/resets/67/notify', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer secret-token' }
+    }),
+    { DB: db, ADMIN_TOKEN: 'secret-token' },
+    ctx
+  );
+  assert.equal(r503.status, 503);
+
+  // 3. Missing reset -> 404
+  const r404 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/resets/999/notify', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer secret-token' }
+    }),
+    { DB: db, ADMIN_TOKEN: 'secret-token', RESEND_API_KEY: 're_test' },
+    ctx
+  );
+  assert.equal(r404.status, 404);
+
+  // 4. Successful Resend Batch API dispatch
+  const origFetch = globalThis.fetch;
+  let capturedBatch = null;
+  globalThis.fetch = async (url, opts) => {
+    assert.equal(String(url), 'https://api.resend.com/emails/batch');
+    capturedBatch = JSON.parse(opts.body);
+    return new Response(JSON.stringify({ data: [{ id: 'e1' }, { id: 'e2' }] }), { status: 200 });
+  };
+  try {
+    const r200 = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/resets/67/notify', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer secret-token' }
+      }),
+      { DB: db, ADMIN_TOKEN: 'secret-token', RESEND_API_KEY: 're_test' },
+      ctx
+    );
+    assert.equal(r200.status, 200);
+    const body = await r200.json();
+    assert.equal(body.success, true);
+    assert.equal(body.sent, 2);
+    assert.equal(body.failed, 0);
+    assert.equal(capturedBatch.length, 2);
+    assert.ok(notifiedAtWritten);
+
+    // 5. Duplicate notification without force -> 409 Conflict
+    const r409 = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/resets/67/notify', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer secret-token' }
+      }),
+      { DB: db, ADMIN_TOKEN: 'secret-token', RESEND_API_KEY: 're_test' },
+      ctx
+    );
+    assert.equal(r409.status, 409);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});

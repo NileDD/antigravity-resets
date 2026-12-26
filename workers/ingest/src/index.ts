@@ -262,15 +262,30 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
       }
     }
 
-    // 2. Log ingest cycle summary into D1
+    // 2. Log ingest cycle summary into D1 (throttle silent `no_change` rows to 1/hour to prevent table bloat & excess rows_read)
     const logStatus = result.errors.length > 0 ? 'error' : result.published > 0 || result.pending > 0 ? 'ok' : 'no_change';
-    const detail = JSON.stringify(result);
+    const isHourlyHeartbeat = new Date().getUTCMinutes() < 2;
 
-    await env.DB.prepare(
-      'INSERT INTO ingest_logs (source, status, detail) VALUES (?, ?, ?)'
-    )
-      .bind('cron_cycle', logStatus, detail)
-      .run();
+    if (logStatus !== 'no_change' || isHourlyHeartbeat) {
+      const detail = JSON.stringify(result);
+      await env.DB.prepare(
+        'INSERT INTO ingest_logs (source, status, detail) VALUES (?, ?, ?)'
+      )
+        .bind('cron_cycle', logStatus, detail)
+        .run();
+    }
+
+    // Opportunistic hourly housekeeping: prune stale no_change logs (>7d) and expired rate-limit buckets (>2h)
+    if (isHourlyHeartbeat) {
+      await Promise.allSettled([
+        env.DB.prepare(
+          "DELETE FROM ingest_logs WHERE status = 'no_change' AND created_at < datetime('now', '-7 days')"
+        ).run(),
+        env.DB.prepare(
+          "DELETE FROM tap_rate_limits WHERE minute_bucket < strftime('%Y-%m-%dT%H:%M', datetime('now', '-2 hours'))"
+        ).run()
+      ]);
+    }
 
     // 3. Health check evaluation & failure alert dispatch
     await evaluateAndTriggerAlerts(env, result.sources_status, result.errors);

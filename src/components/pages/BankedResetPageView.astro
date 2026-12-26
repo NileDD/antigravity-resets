@@ -1,0 +1,236 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { translations, localePath, type Locale } from '../../i18n/translations';
+import { RESET_ARCHIVES } from '../../lib/reset-archives';
+import { pickEventSummary } from '../../lib/telemetry-client';
+
+interface Props {
+  locale: Locale;
+}
+
+const { locale } = Astro.props;
+const t = translations[locale];
+const p = t.pages;
+const bp = t.bankedResetPage;
+
+const homeHref = localePath(locale, '/');
+const guideHref = localePath(locale, '/guide');
+const faqHref = localePath(locale, '/faq');
+const pageUrl = `https://reset-antigravity.com${localePath(locale, '/banked-reset')}`;
+
+const recentArchives = [...RESET_ARCHIVES].reverse().slice(0, 5);
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: t.resetDetailPage.breadcrumbHome,
+        item: `https://reset-antigravity.com${homeHref}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: bp.h1,
+        item: pageUrl,
+      },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'Article',
+    headline: bp.h1,
+    description: bp.desc,
+    datePublished: '2026-12-27T00:00:00Z',
+    dateModified: '2026-12-27T00:00:00Z',
+    author: {
+      '@type': 'Organization',
+      name: 'Antigravity Resets Community',
+      url: 'https://reset-antigravity.com',
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Antigravity Resets',
+      url: 'https://reset-antigravity.com',
+    },
+    mainEntityOfPage: pageUrl,
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'FAQPage',
+    mainEntity: bp.faqs.map((item) => ({
+      '@type': 'Question',
+      name: item.q,
+      acceptedAnswer: {
+        '@type': 'Answer',
+        text: item.a,
+      },
+    })),
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  title={bp.title}
+  description={bp.desc}
+  rawTitle={true}
+  extraStructuredData={structuredData}
+>
+  <article class="space-y-6">
+    <!-- Hero Header -->
+    <header class="openstatus-card p-5 md:p-6 space-y-3">
+      <div class="text-xs font-medium uppercase tracking-wider text-amber-600 dark:text-amber-400">
+        {bp.kicker}
+      </div>
+      <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
+        {bp.h1}
+      </h1>
+      <p class="text-sm sm:text-base text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+        {bp.intro}
+      </p>
+      <div class="pt-2 flex flex-wrap gap-3 text-xs font-mono">
+        <a href={homeHref} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] font-bold hover:opacity-90 transition-opacity">
+          {p.backToDashboard}
+        </a>
+        <a href={guideHref} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
+          {p.toGuideBtn}
+        </a>
+        <a href={faqHref} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
+          {p.toFaqBtn}
+        </a>
+      </div>
+    </header>
+
+    <!-- Key Takeaways -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+        {bp.quickTakeawaysTitle}
+      </h2>
+      <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        {bp.quickTakeaways.map((card) => (
+          <div class="rounded-xl bg-[var(--bg-subtle)] p-4 space-y-1.5 min-w-0">
+            <div class="text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              {card.label}
+            </div>
+            <div class="text-sm md:text-base font-bold text-[var(--text-primary)]">
+              {card.value}
+            </div>
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed">
+              {card.note}
+            </p>
+          </div>
+        ))}
+      </div>
+    </section>
+
+    <!-- 5-Way Carbon Comparison Matrix -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          {bp.matrixTitle}
+        </h2>
+        <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+          {bp.matrixIntro}
+        </p>
+      </div>
+
+      <div class="overflow-x-auto -mx-1 px-1">
+        <table class="w-full min-w-[640px] text-left border-collapse text-sm">
+          <thead>
+            <tr class="border-b border-[var(--border-strong)] text-xs uppercase tracking-wider text-[var(--text-muted)]">
+              <th class="py-3 pr-4 font-semibold">{bp.colMechanism}</th>
+              <th class="py-3 px-4 font-semibold">{bp.colTrigger}</th>
+              <th class="py-3 px-4 font-semibold">{bp.colAffectsWeekly}</th>
+              <th class="py-3 pl-4 font-semibold">{bp.colBestUse}</th>
+            </tr>
+          </thead>
+          <tbody class="divide-y divide-[var(--border-subtle)]">
+            {bp.matrixRows.map((row) => (
+              <tr class="min-h-[44px]">
+                <td class="py-3.5 pr-4 align-top">
+                  <div class="font-semibold text-[var(--text-primary)]">{row.name}</div>
+                  <span class="mt-1 inline-block px-2 py-0.5 rounded-lg text-[11px] font-mono bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+                    {row.badge}
+                  </span>
+                </td>
+                <td class="py-3.5 px-4 align-top text-[var(--text-secondary)] leading-relaxed">{row.trigger}</td>
+                <td class="py-3.5 px-4 align-top text-[var(--text-primary)] font-medium leading-relaxed">{row.affectsWeekly}</td>
+                <td class="py-3.5 pl-4 align-top text-[var(--text-secondary)] leading-relaxed">{row.bestUse}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Dec 2026 Positive-Only Upgrade Callout -->
+    <section class="openstatus-card p-5 md:p-6 space-y-3 border-l-[3px] border-l-emerald-500">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+        {bp.positiveRuleTitle}
+      </h2>
+      <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+        {bp.positiveRuleBody}
+      </p>
+    </section>
+
+    <!-- Practical Decision Playbook -->
+    <section class="openstatus-card p-5 md:p-6 space-y-3">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+        {bp.playbookTitle}
+      </h2>
+      <ul class="list-disc pl-5 space-y-2.5 text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+        {bp.playbookBullets.map((item) => (
+          <li>
+            <strong class="text-[var(--text-primary)]">{item.lead}</strong> {item.text}
+          </li>
+        ))}
+      </ul>
+    </section>
+
+    <!-- Recent Verified Reset Archives (Internal Link Hub) -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          {bp.recentArchivesTitle}
+        </h2>
+        <p class="text-sm text-[var(--text-secondary)]">{bp.recentArchivesSub}</p>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        {recentArchives.map((item) => (
+          <a
+            href={localePath(locale, `/resets/${item.slug}`)}
+            class="rounded-xl bg-[var(--bg-subtle)] border border-[var(--border-subtle)] hover:border-cyan-500/40 p-3.5 flex flex-col gap-1 transition-colors min-w-0"
+          >
+            <div class="flex items-center justify-between gap-2 text-xs font-mono-telemetry">
+              <span class="font-bold text-[var(--text-primary)]">{item.dateStr}</span>
+              <span class="text-[var(--text-muted)]">{item.event.source_author || '@_mohansolo'}</span>
+            </div>
+            <p class="text-xs text-[var(--text-secondary)] line-clamp-2 leading-relaxed">
+              {pickEventSummary(item.event, locale)}
+            </p>
+          </a>
+        ))}
+      </div>
+    </section>
+
+    <!-- Focused FAQ -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+        {bp.faqTitle}
+      </h2>
+      <div class="divide-y divide-[var(--border-subtle)]">
+        {bp.faqs.map((item) => (
+          <div class="py-3.5 first:pt-0 last:pb-0 space-y-1.5">
+            <h3 class="text-sm md:text-base font-semibold text-[var(--text-primary)]">{item.q}</h3>
+            <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">{item.a}</p>
+          </div>
+        ))}
+      </div>
+    </section>
+  </article>
+</BaseLayout>

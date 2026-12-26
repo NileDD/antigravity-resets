@@ -1,0 +1,230 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import { translations, localePath, type Locale } from '../../i18n/translations';
+import { formatScope, formatSourceBadge, pickEventSummary } from '../../lib/telemetry-client';
+import type { ResetArchiveEntry } from '../../lib/reset-archives';
+
+interface Props {
+  locale: Locale;
+  entry: ResetArchiveEntry;
+}
+
+const { locale, entry } = Astro.props;
+const t = translations[locale];
+const rd = t.resetDetailPage;
+const { event } = entry;
+
+const summary = pickEventSummary(event, locale);
+const scopeInfo = formatScope(event.scope, locale);
+const sourceBadge = formatSourceBadge(event.source_type, locale);
+const authorLabel = event.source_author || '@_mohansolo';
+const utcDisplay = event.reset_at.replace(/\.\d+/, '').replace('T', ' ').replace('Z', ' UTC');
+
+const pageTitle = rd.titleTemplate.replace('{date}', entry.dateStr);
+const pageDesc = rd.descTemplate
+  .replace('{date}', entry.dateStr)
+  .replace('{summary}', summary.slice(0, 110));
+
+const homeHref = localePath(locale, '/');
+const bankedHref = localePath(locale, '/banked-reset');
+const subscribeHref = `${homeHref}#subscribe`;
+const pageUrl = `https://reset-antigravity.com${localePath(locale, `/resets/${entry.slug}`)}`;
+
+const structuredData = [
+  {
+    '@context': 'https://schema.org',
+    '@type': 'BreadcrumbList',
+    itemListElement: [
+      {
+        '@type': 'ListItem',
+        position: 1,
+        name: rd.breadcrumbHome,
+        item: `https://reset-antigravity.com${homeHref}`,
+      },
+      {
+        '@type': 'ListItem',
+        position: 2,
+        name: `${rd.breadcrumbArchive} (${entry.dateStr})`,
+        item: pageUrl,
+      },
+    ],
+  },
+  {
+    '@context': 'https://schema.org',
+    '@type': 'NewsArticle',
+    headline: rd.h1Template.replace('{date}', entry.dateStr),
+    description: pageDesc,
+    datePublished: event.reset_at,
+    dateModified: event.reset_at,
+    author: {
+      '@type': 'Organization',
+      name: 'Antigravity Resets Community',
+      url: 'https://reset-antigravity.com',
+    },
+    publisher: {
+      '@type': 'Organization',
+      name: 'Antigravity Resets',
+      url: 'https://reset-antigravity.com',
+    },
+    mainEntityOfPage: pageUrl,
+  },
+];
+---
+
+<BaseLayout
+  locale={locale}
+  title={pageTitle}
+  description={pageDesc}
+  rawTitle={true}
+  extraStructuredData={structuredData}
+>
+  <article class="space-y-6">
+    <!-- Breadcrumb -->
+    <nav aria-label="Breadcrumb" class="flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--text-muted)]">
+      <a href={homeHref} class="hover:text-[var(--text-primary)] transition-colors">{rd.breadcrumbHome}</a>
+      <span>/</span>
+      <a href={`${homeHref}#history`} class="hover:text-[var(--text-primary)] transition-colors">{rd.breadcrumbArchive}</a>
+      <span>/</span>
+      <span class="text-[var(--text-primary)] font-semibold">{entry.dateStr}</span>
+    </nav>
+
+    <!-- Header Card -->
+    <header class="openstatus-card p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center gap-2 text-xs font-mono">
+        <span class="px-2.5 py-0.5 rounded-full bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25 font-semibold">
+          ● {rd.verifiedLabel}
+        </span>
+        <span class={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-sans font-medium border ${scopeInfo.badgeClass}`}>
+          {scopeInfo.label}
+        </span>
+        <span class={`inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-sans font-medium border ${sourceBadge.badgeClass}`}>
+          {sourceBadge.label}
+        </span>
+        <span class="text-[var(--text-muted)]">
+          {rd.kickerTemplate.replace('{num}', String(entry.sequenceNumber))}
+        </span>
+      </div>
+
+      <h1 class="text-2xl md:text-3xl font-extrabold tracking-tight text-[var(--text-primary)] leading-tight">
+        {rd.h1Template.replace('{date}', entry.dateStr)}
+      </h1>
+
+      <!-- Telemetry Fact Grid -->
+      <dl class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">
+        <div class="rounded-xl bg-[var(--bg-subtle)] p-3.5 space-y-1 min-w-0">
+          <dt class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{rd.timestampUtcLabel}</dt>
+          <dd class="text-sm font-mono-telemetry font-bold text-[var(--text-primary)]">{utcDisplay}</dd>
+        </div>
+
+        <div class="rounded-xl bg-[var(--bg-subtle)] p-3.5 space-y-1 min-w-0">
+          <dt class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{rd.timestampLocalLabel}</dt>
+          <dd class="text-sm font-mono-telemetry font-bold text-[var(--text-primary)] reset-detail-local-time" data-utc={event.reset_at}>
+            {event.reset_at.slice(0, 10)} {event.reset_at.slice(11, 16)}
+          </dd>
+        </div>
+
+        <div class="rounded-xl bg-[var(--bg-subtle)] p-3.5 space-y-1 min-w-0">
+          <dt class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{rd.intervalLabel}</dt>
+          <dd class="text-sm font-mono-telemetry font-bold text-amber-600 dark:text-amber-400">
+            {entry.gapFromPrevDays
+              ? rd.intervalDaysTemplate.replace('{days}', entry.gapFromPrevDays)
+              : rd.firstRecordedLabel}
+          </dd>
+        </div>
+
+        <div class="rounded-xl bg-[var(--bg-subtle)] p-3.5 space-y-1 min-w-0">
+          <dt class="text-[11px] font-medium uppercase tracking-wider text-[var(--text-muted)]">{rd.authorLabel}</dt>
+          <dd class="text-sm font-mono font-bold text-[var(--text-primary)] truncate">{authorLabel}</dd>
+        </div>
+      </dl>
+    </header>
+
+    <!-- Official Proof Summary -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          {rd.summaryHeading}
+        </h2>
+        {entry.snowflakeId && (
+          <span class="text-xs font-mono-telemetry text-[var(--text-muted)]">
+            {rd.snowflakeLabel}: {entry.snowflakeId}
+          </span>
+        )}
+      </div>
+
+      <blockquote class="rounded-xl bg-[var(--bg-subtle)] border-l-[3px] border-l-emerald-500 px-4 py-3.5 text-sm sm:text-base text-[var(--text-primary)] leading-relaxed max-w-[65ch]">
+        “{summary}”
+      </blockquote>
+
+      <div class="flex flex-wrap items-center gap-3 pt-1">
+        <a
+          href={event.source_url}
+          target="_blank"
+          rel="noopener noreferrer"
+          class="inline-flex items-center justify-center gap-2 px-4 py-2 min-h-[40px] rounded-lg bg-[var(--text-primary)] text-[var(--bg-canvas)] text-xs font-mono font-bold hover:opacity-90 transition-opacity"
+        >
+          <span>{rd.sourceBtn}</span>
+        </a>
+
+        <a
+          href={subscribeHref}
+          class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-primary)] hover:border-emerald-500/40 transition-colors"
+        >
+          {rd.subscribeCta}
+        </a>
+
+        <a
+          href={bankedHref}
+          class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors"
+        >
+          {rd.bankedGuideCta}
+        </a>
+      </div>
+    </section>
+
+    <!-- Prev / Next Archive Navigation -->
+    <nav aria-label="Adjacent reset records" class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+      {entry.prevSlug ? (
+        <a
+          href={localePath(locale, `/resets/${entry.prevSlug}`)}
+          class="openstatus-card p-4 flex flex-col gap-1 hover:border-[var(--border-strong)] transition-colors"
+        >
+          <span class="text-xs font-mono text-[var(--text-muted)]">{rd.prevResetLabel}</span>
+          <span class="text-sm font-mono-telemetry font-bold text-[var(--text-primary)]">{entry.prevDate}</span>
+        </a>
+      ) : (
+        <div class="hidden sm:block" />
+      )}
+
+      {entry.nextSlug && (
+        <a
+          href={localePath(locale, `/resets/${entry.nextSlug}`)}
+          class="openstatus-card p-4 flex flex-col sm:items-end gap-1 hover:border-[var(--border-strong)] transition-colors"
+        >
+          <span class="text-xs font-mono text-[var(--text-muted)]">{rd.nextResetLabel}</span>
+          <span class="text-sm font-mono-telemetry font-bold text-[var(--text-primary)]">{entry.nextDate}</span>
+        </a>
+      )}
+    </nav>
+
+    <div class="pt-1">
+      <a
+        href={homeHref}
+        class="inline-flex items-center gap-1.5 text-xs font-mono text-cyan-600 dark:text-cyan-400 hover:underline"
+      >
+        ← {rd.allResetsBtn}
+      </a>
+    </div>
+  </article>
+</BaseLayout>
+
+<script>
+  document.querySelectorAll('.reset-detail-local-time').forEach((el) => {
+    const utc = el.getAttribute('data-utc');
+    if (!utc) return;
+    const d = new Date(utc);
+    if (Number.isNaN(d.getTime())) return;
+    const pad = (n: number) => String(n).padStart(2, '0');
+    el.textContent = `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  });
+</script>

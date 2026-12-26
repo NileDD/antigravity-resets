@@ -1,0 +1,17 @@
+---
+import ResetDetailPageView from '../../components/pages/ResetDetailPageView.astro';
+import { RESET_ARCHIVES, type ResetArchiveEntry } from '../../lib/reset-archives';
+
+export function getStaticPaths() {
+  return RESET_ARCHIVES.map((entry) => ({
+    params: { slug: entry.slug },
+    props: { entry },
+  }));
+}
+
+interface Props {
+  entry: ResetArchiveEntry;
+}
+const { entry } = Astro.props;
+---
+<ResetDetailPageView locale="en" entry={entry} />

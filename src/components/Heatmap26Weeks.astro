@@ -202,14 +202,14 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
           <div 
             tabindex="0"
             role="button"
-            aria-label={`${day.dateStr}: ${count > 0 ? summaryText : ui.noResetDay}`}
+            aria-label={count > 0 ? `${day.dateStr}: ${summaryText}` : day.dateStr}
             class={`flex-1 rounded-xs transition-all duration-100 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-400 pulse-bar-cell ${barClass}`}
             data-date={day.dateStr}
             data-count={day.count}
-            data-summary={summaryText || ui.noResetDay}
-            data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : ''}
-            data-url={firstEvt ? firstEvt.source_url : ''}
-            data-scope={firstEvt ? firstEvt.scope : ''}
+            data-summary={count > 0 ? summaryText : undefined}
+            data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : undefined}
+            data-url={firstEvt ? firstEvt.source_url : undefined}
+            data-scope={firstEvt ? firstEvt.scope : undefined}
           ></div>
         );
       })}
@@ -278,14 +278,14 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
                     <div 
                       tabindex={day.isFuture ? undefined : '0'}
                       role={day.isFuture ? undefined : 'button'}
-                      aria-label={day.isFuture ? undefined : `${day.dateStr}: ${count > 0 ? summaryText : ui.noResetDay}`}
+                      aria-label={day.isFuture ? undefined : (count > 0 ? `${day.dateStr}: ${summaryText}` : day.dateStr)}
                       class={`w-[15px] h-[15px] rounded-xs transition-all duration-100 cursor-pointer focus:outline-none focus:ring-1 focus:ring-amber-400 calendar-grid-cell ${bg}`}
                       data-date={day.dateStr}
                       data-count={day.count}
-                      data-summary={summaryText || ui.noResetDay}
-                      data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : ''}
-                      data-url={firstEvt ? firstEvt.source_url : ''}
-                      data-scope={firstEvt ? firstEvt.scope : ''}
+                      data-summary={count > 0 ? summaryText : undefined}
+                      data-author={firstEvt ? (firstEvt.source_author || '@antigravity') : undefined}
+                      data-url={firstEvt ? firstEvt.source_url : undefined}
+                      data-scope={firstEvt ? firstEvt.scope : undefined}
                     ></div>
                   );
                 })}
@@ -389,7 +389,7 @@ const initialUrl = latestResetEvent ? latestResetEvent.source_url : '';
     const updateInspector = (cell: Element) => {
       const date = cell.getAttribute('data-date');
       const count = parseInt(cell.getAttribute('data-count') || '0', 10);
-      const summary = cell.getAttribute('data-summary') || '';
+      const summary = cell.getAttribute('data-summary') || (count === 0 ? (i18n.noResetDay || '') : '');
       const author = cell.getAttribute('data-author') || '';
       const url = cell.getAttribute('data-url') || '';
       const scope = cell.getAttribute('data-scope') || '';

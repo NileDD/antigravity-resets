@@ -13,6 +13,7 @@ import {
 interface Props {
   title?: string;
   description?: string;
+  rawTitle?: boolean;
   locale?: Locale;
   ogImage?: string;
   noindex?: boolean;
@@ -24,6 +25,7 @@ const {
   locale = 'en',
   title,
   description,
+  rawTitle = false,
   ogImage,
   noindex = false,
   trackSubpage = true,
@@ -33,7 +35,9 @@ const {
 const t = translations[locale];
 const meta = LOCALE_META[locale];
 
-const pageTitle = title ? `${title} | ${t.siteTitle}` : `${t.siteTitle} · ${t.siteSubtitle}`;
+const pageTitle = title
+  ? (rawTitle ? title : `${title} | ${t.siteTitle}`)
+  : `${t.siteTitle} · ${t.siteSubtitle}`;
 const pageDesc = description || t.siteSubtitle;
 const canonicalUrl = new URL(Astro.url.pathname, 'https://reset-antigravity.com').toString();
 
@@ -337,6 +341,10 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             <span>·</span>
             <a href={localePath(locale, '/guide')} class="hover:text-[var(--text-primary)] transition-colors">
               {t.layout.footerGuide}
+            </a>
+            <span>·</span>
+            <a href={localePath(locale, '/banked-reset')} class="hover:text-[var(--text-primary)] transition-colors">
+              {t.layout.footerBankedReset}
             </a>
             <span>·</span>
             <a href={localePath(locale, '/privacy')} class="hover:text-[var(--text-primary)] transition-colors">

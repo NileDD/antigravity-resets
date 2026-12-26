@@ -1,6 +1,7 @@
 ---
-import { translations, type Locale } from '../i18n/translations';
+import { translations, localePath, type Locale } from '../i18n/translations';
 import { formatScope, formatSourceBadge, pickEventSummary, type ResetItem } from '../lib/telemetry-client';
+import { RESET_SLUG_BY_UID } from '../lib/reset-archives';
 import HolidayOrnament from './HolidayOrnament.astro';
 
 interface Props {
@@ -22,7 +23,13 @@ const proCount = sortedEvents.filter(e => e.scope === 'pro_tier').length;
 const clientI18n = {
   latestBadge: ui.latestBadge,
   gapTemplate: ui.gapTemplate,
+  archiveLink: ui.archiveLink,
 };
+
+const archiveMap: Record<string, string> = {};
+for (const [uid, slug] of RESET_SLUG_BY_UID.entries()) {
+  archiveMap[uid] = localePath(locale, `/resets/${slug}`);
+}
 ---
 
 <section
@@ -30,6 +37,7 @@ const clientI18n = {
   class="space-y-5"
   data-locale={locale}
   data-i18n={JSON.stringify(clientI18n)}
+  data-archive-map={JSON.stringify(archiveMap)}
 >
   <!-- Top Bar: Title + Scope Filter Pills -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
@@ -89,6 +97,7 @@ const clientI18n = {
         ? ((new Date(evt.reset_at).getTime() - new Date(prevEvt.reset_at).getTime()) / 86400000).toFixed(1)
         : null;
       const isLatest = idx === 0;
+      const archiveHref = archiveMap[evt.event_uid] || null;
 
       return (
         <article
@@ -127,16 +136,26 @@ const clientI18n = {
               )}
             </div>
 
-            <a
-              href={evt.source_url}
-              target="_blank"
-              rel="noopener noreferrer"
-              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
-            >
-              <span>{isXUrl ? '𝕏' : '↗'}</span>
-              <span>{authorLabel}</span>
-              {isXUrl && <span class="text-[var(--text-muted)]">↗</span>}
-            </a>
+            <div class="shrink-0 flex items-center gap-2">
+              {archiveHref && (
+                <a
+                  href={archiveHref}
+                  class="inline-flex items-center px-2.5 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:border-cyan-500/40 text-cyan-700 dark:text-cyan-400 border border-[var(--border-subtle)] font-mono text-xs font-medium transition-colors"
+                >
+                  {ui.archiveLink}
+                </a>
+              )}
+              <a
+                href={evt.source_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 px-3 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
+              >
+                <span>{isXUrl ? '𝕏' : '↗'}</span>
+                <span>{authorLabel}</span>
+                {isXUrl && <span class="text-[var(--text-muted)]">↗</span>}
+              </a>
+            </div>
           </div>
 
           <p class="text-sm sm:text-[15px] font-medium text-[var(--text-primary)] font-sans leading-relaxed max-w-[65ch]">
@@ -187,7 +206,8 @@ const clientI18n = {
   function renderTimelineItems(
     events: ResetItem[],
     locale: ClientLocale,
-    i18n: { latestBadge?: string; gapTemplate?: string },
+    i18n: { latestBadge?: string; gapTemplate?: string; archiveLink?: string },
+    archiveMap: Record<string, string>,
     activeFilter: string
   ) {
     const listEl = document.getElementById('timeline-list');
@@ -223,6 +243,10 @@ const clientI18n = {
         ? `<span class="px-2 py-0.5 rounded-lg text-xs font-mono-telemetry font-medium bg-[var(--bg-subtle)] text-[var(--text-secondary)] border border-[var(--border-subtle)]">${escapeHtml(gapText)}</span>`
         : '';
       const isLatest = idx === 0;
+      const archiveHref = archiveMap[evt.event_uid] || null;
+      const archiveBtn = archiveHref
+        ? `<a href="${escapeHtml(archiveHref)}" class="inline-flex items-center px-2.5 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:border-cyan-500/40 text-cyan-700 dark:text-cyan-400 border border-[var(--border-subtle)] font-mono text-xs font-medium transition-colors">${escapeHtml(i18n.archiveLink || 'Details →')}</a>`
+        : '';
       const latestBadge = isLatest
         ? `<span class="px-2 py-0.5 rounded-lg font-sans font-semibold text-xs bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">${escapeHtml(i18n.latestBadge || 'LATEST')}</span>`
         : '';
@@ -262,16 +286,19 @@ const clientI18n = {
               </span>
               ${gapBadge}
             </div>
-            <a
-              href="${escapeHtml(safeUrl)}"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="shrink-0 inline-flex items-center gap-1.5 px-3 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
-            >
-              <span>${isXUrl ? '𝕏' : '↗'}</span>
-              <span>${escapeHtml(author)}</span>
-              ${isXUrl ? '<span class="text-[var(--text-muted)]">↗</span>' : ''}
-            </a>
+            <div class="shrink-0 flex items-center gap-2">
+              ${archiveBtn}
+              <a
+                href="${escapeHtml(safeUrl)}"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="inline-flex items-center gap-1.5 px-3 py-1 min-h-[36px] sm:min-h-[32px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-[var(--text-primary)] border border-[var(--border-subtle)] font-mono text-xs font-semibold transition-colors"
+              >
+                <span>${isXUrl ? '𝕏' : '↗'}</span>
+                <span>${escapeHtml(author)}</span>
+                ${isXUrl ? '<span class="text-[var(--text-muted)]">↗</span>' : ''}
+              </a>
+            </div>
           </div>
           <p class="text-sm sm:text-[15px] font-medium text-[var(--text-primary)] font-sans leading-relaxed max-w-[65ch]">
             “${escapeHtml(summary)}”
@@ -287,6 +314,7 @@ const clientI18n = {
     const historySection = document.getElementById('history');
     const locale = normalizeClientLocale(historySection?.getAttribute('data-locale'));
     const i18n = JSON.parse(historySection?.getAttribute('data-i18n') || '{}');
+    const archiveMap: Record<string, string> = JSON.parse(historySection?.getAttribute('data-archive-map') || '{}');
     let currentFilter = 'all';
 
     const timeCells = document.querySelectorAll('.local-time-val');
@@ -323,7 +351,7 @@ const clientI18n = {
     fetchTelemetry().then(telemetry => {
       const items = telemetry?.items;
       if (items && items.length > 0) {
-        renderTimelineItems(items, locale, i18n, currentFilter);
+        renderTimelineItems(items, locale, i18n, archiveMap, currentFilter);
       }
     }).catch(() => {});
   }

@@ -89,7 +89,7 @@ test('API Worker - handleGetResets caches in edge cache and skips D1 on cache hi
     const req1 = new Request('https://reset-antigravity.com/api/resets?limit=50');
     const res1 = await handleGetResets(req1, env);
     assert.equal(res1.status, 200);
-    assert.match(res1.headers.get('Cache-Control') || '', /s-maxage=30/);
+    assert.match(res1.headers.get('Cache-Control') || '', /s-maxage=120/);
     const body1 = await res1.json();
     assert.equal(body1.items.length, 1);
     assert.ok(queries.length >= 4, 'first request queries D1');
@@ -1461,4 +1461,76 @@ test('Admin Report - enforces auth and returns accurate monthly deduplicated UV/
   assert.equal(body.devices[0].device, 'Desktop');
   assert.equal(body.locales[0].locale, 'zh');
   assert.equal(body.topPages[0].page_path, '/zh/');
+});
+
+test('D1 Cost Guard - /api/resets serves geo from system_kv cache without scanning daily_visit_uniques & skips geo for limit<=5', async () => {
+  const ctx = { waitUntil() {} };
+  let scannedDailyVisitUniques = 0;
+
+  const kvPayload = JSON.stringify({
+    updatedAt: Date.now(),
+    geo: { totalCountries: 2, countries: [{ code: 'CN', tier: 3 }, { code: 'US', tier: 2 }] }
+  });
+
+  const db = {
+    prepare(sql) {
+      return {
+        bind(...args) {
+          this._args = args;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM system_kv') && this._args?.[0] === 'geo_summary_v1') {
+            return { value: kvPayload };
+          }
+          if (sql.includes('COUNT(*) as cnt FROM subscribers')) return { cnt: 67 };
+          return null;
+        },
+        async all() {
+          if (sql.includes('FROM daily_visit_uniques')) {
+            scannedDailyVisitUniques++;
+          }
+          return { results: [] };
+        },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+
+  // 1. Standard request hits system_kv geo_summary_v1 -> 0 scans of daily_visit_uniques
+  const r50 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/resets?limit=50'),
+    { DB: db, IP_HASH_SALT: 'cost-guard-salt' },
+    ctx
+  );
+  assert.equal(r50.status, 200);
+  const b50 = await r50.json();
+  assert.equal(b50.geo.totalCountries, 2);
+  assert.equal(scannedDailyVisitUniques, 0);
+
+  // 2. Cron sentinel ?limit=1 skips geo completely even when system_kv is empty
+  const emptyKvDb = {
+    prepare(sql) {
+      return {
+        bind() { return this; },
+        async first() { return null; },
+        async all() {
+          if (sql.includes('FROM daily_visit_uniques')) {
+            scannedDailyVisitUniques++;
+          }
+          return { results: [] };
+        },
+        async run() { return { meta: { changes: 1 } }; }
+      };
+    }
+  };
+  const r1 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/resets?limit=1'),
+    { DB: emptyKvDb, IP_HASH_SALT: 'cost-guard-salt' },
+    ctx
+  );
+  assert.equal(r1.status, 200);
+  const b1 = await r1.json();
+  assert.equal(b1.geo.totalCountries, 0);
+  assert.equal(scannedDailyVisitUniques, 0);
 });

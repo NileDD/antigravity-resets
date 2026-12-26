@@ -1,8 +1,18 @@
 import { jsonResponse, rawJsonResponse, resolveIpHashSalt, sha256Hex, type Env, type ResetItem, type WatchBannerItem, type WatchBannerLocale, type WatchBannerOverride } from './types.ts';
 
 export const WATCH_BANNER_KV_KEY = 'watch_banner_override';
+export const GEO_SUMMARY_KV_KEY = 'geo_summary_v1';
 const WATCH_BANNER_LOCALES: WatchBannerLocale[] = ['en', 'zh', 'zh-Hant', 'ja', 'ko'];
 const DEFAULT_ROTATE_MS = 6000;
+const GEO_KV_TTL_MS = 15 * 60 * 1000; // 15m shared D1 KV cache (at most 96 scans/day globally)
+const GEO_MEM_TTL_MS = 5 * 60 * 1000; // 5m isolate memory cache (0 D1 reads on hit)
+
+type GeoSummaryPayload = {
+  totalCountries: number;
+  countries: Array<{ code: string; tier: 1 | 2 | 3 }>;
+};
+
+let cachedGeoMem: { expiresAt: number; payload: GeoSummaryPayload } | null = null;
 
 export function isSafeWatchBannerHref(href: string): boolean {
   const trimmed = href.trim();
@@ -99,10 +109,10 @@ export function parseActiveWatchBanner(raw: string | null | undefined, nowMs = D
   }
 }
 
-// Public reset telemetry changes only when an event is published (rare), so a short edge
+// Public reset telemetry changes only when an event is published (rare), so a 120s edge
 // cache removes almost all D1 reads/writes from this hot, unauthenticated endpoint while
-// max-age=0 keeps browser pageview telemetry accurate on every visit.
-const RESETS_EDGE_TTL_SECONDS = 30;
+// max-age=0 keeps browser pageview telemetry accurate on every visit (and publish purges immediately).
+const RESETS_EDGE_TTL_SECONDS = 120;
 const RESETS_CACHE_HEADERS = {
   'Cache-Control': `public, max-age=0, s-maxage=${RESETS_EDGE_TTL_SECONDS}, must-revalidate`
 };
@@ -318,47 +328,105 @@ export async function handleGetResets(request: Request, env: Env): Promise<Respo
     watchBanner = null;
   }
 
-  let geo: {
-    totalCountries: number;
-    countries: Array<{ code: string; tier: 1 | 2 | 3 }>;
-  } = {
+  let geo: GeoSummaryPayload = {
     totalCountries: 0,
     countries: []
   };
-  try {
-    const { results: geoRows } = await env.DB.prepare(
-      `SELECT UPPER(TRIM(country)) AS code,
-              COUNT(DISTINCT ip_hash) AS visitors,
-              COALESCE(SUM(hits), COUNT(*)) AS hits
-       FROM daily_visit_uniques
-       WHERE is_admin = 0
-         AND country IS NOT NULL
-         AND LENGTH(TRIM(country)) = 2
-         AND UPPER(TRIM(country)) NOT IN ('XX', 'T1')
-       GROUP BY UPPER(TRIM(country))
-       ORDER BY visitors DESC, hits DESC`
-    ).all<{ code: string; visitors: number; hits: number }>();
+  // Cron sentinels query ?limit=1..3 for latest.reset_at only; skip full world-map geo aggregation
+  if (limit > 5) {
+    const nowMs = Date.now();
+    const useMemCache = env.ENVIRONMENT === 'production';
 
-    if (geoRows && geoRows.length > 0) {
-      const normalized = geoRows
-        .map((r) => {
-          const v = Number(r.visitors || 0);
-          const tier: 1 | 2 | 3 = v >= 10 ? 3 : v >= 3 ? 2 : 1;
-          return {
-            code: String(r.code || '').toUpperCase(),
-            tier,
-            visitors: v
+    if (useMemCache && cachedGeoMem && cachedGeoMem.expiresAt > nowMs) {
+      geo = cachedGeoMem.payload;
+    } else {
+      let servedFromKv = false;
+      try {
+        const kvGeoRow = await env.DB.prepare(
+          `SELECT value FROM system_kv WHERE key = ? LIMIT 1`
+        )
+          .bind(GEO_SUMMARY_KV_KEY)
+          .first<{ value: string }>();
+
+        if (kvGeoRow?.value) {
+          const parsed = JSON.parse(kvGeoRow.value) as {
+            updatedAt?: number;
+            geo?: GeoSummaryPayload;
           };
-        })
-        .filter((r) => /^[A-Z]{2}$/.test(r.code) && r.visitors > 0)
-        .map(({ code, tier }) => ({ code, tier }));
-      geo = {
-        totalCountries: normalized.length,
-        countries: normalized
-      };
+          if (
+            parsed?.geo &&
+            Array.isArray(parsed.geo.countries) &&
+            typeof parsed.updatedAt === 'number' &&
+            nowMs - parsed.updatedAt < GEO_KV_TTL_MS
+          ) {
+            geo = parsed.geo;
+            servedFromKv = true;
+            if (useMemCache) {
+              cachedGeoMem = { expiresAt: nowMs + GEO_MEM_TTL_MS, payload: geo };
+            }
+          }
+        }
+      } catch {
+        // Fall through to live aggregation
+      }
+
+      if (!servedFromKv) {
+        try {
+          const { results: geoRows } = await env.DB.prepare(
+            `SELECT UPPER(TRIM(country)) AS code,
+                    COUNT(DISTINCT ip_hash) AS visitors,
+                    COALESCE(SUM(hits), COUNT(*)) AS hits
+             FROM daily_visit_uniques
+             WHERE is_admin = 0
+               AND country IS NOT NULL
+               AND LENGTH(TRIM(country)) = 2
+               AND UPPER(TRIM(country)) NOT IN ('XX', 'T1')
+             GROUP BY UPPER(TRIM(country))
+             ORDER BY visitors DESC, hits DESC`
+          ).all<{ code: string; visitors: number; hits: number }>();
+
+          if (geoRows && geoRows.length > 0) {
+            const normalized = geoRows
+              .map((r) => {
+                const v = Number(r.visitors || 0);
+                const tier: 1 | 2 | 3 = v >= 10 ? 3 : v >= 3 ? 2 : 1;
+                return {
+                  code: String(r.code || '').toUpperCase(),
+                  tier,
+                  visitors: v
+                };
+              })
+              .filter((r) => /^[A-Z]{2}$/.test(r.code) && r.visitors > 0)
+              .map(({ code, tier }) => ({ code, tier }));
+            geo = {
+              totalCountries: normalized.length,
+              countries: normalized
+            };
+          }
+
+          if (useMemCache) {
+            cachedGeoMem = { expiresAt: nowMs + GEO_MEM_TTL_MS, payload: geo };
+          }
+
+          // Persist refreshed geo summary into system_kv (1-row lookup for all edge PoPs for next 15m)
+          try {
+            await env.DB.prepare(
+              `INSERT INTO system_kv (key, value, updated_at)
+               VALUES (?, ?, datetime('now'))
+               ON CONFLICT(key) DO UPDATE SET
+                 value = excluded.value,
+                 updated_at = datetime('now')`
+            )
+              .bind(GEO_SUMMARY_KV_KEY, JSON.stringify({ updatedAt: nowMs, geo }))
+              .run();
+          } catch {
+            // Non-fatal if system_kv is read-only or unavailable in mock tests
+          }
+        } catch {
+          // Graceful empty fallback when daily_visit_uniques or country column is unavailable
+        }
+      }
     }
-  } catch {
-    // Graceful empty fallback when daily_visit_uniques or country column is unavailable
   }
 
   const body = JSON.stringify({

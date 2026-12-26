@@ -4,7 +4,7 @@ import { computeClientIpHash } from './resets.ts';
 export const VISITOR_BLOCKS_KV_KEY = 'visitor_blocks_v1';
 export const VISITOR_BLOCK_COOKIE_NAME = 'agy_vb';
 const VISITOR_BLOCK_COOKIE_MAX_AGE = 604_800; // 7 days
-const BLOCKLIST_CACHE_TTL_MS = 5_000;
+const BLOCKLIST_CACHE_TTL_MS = 60_000;
 
 export interface VisitorBlockEntry {
   id: string;

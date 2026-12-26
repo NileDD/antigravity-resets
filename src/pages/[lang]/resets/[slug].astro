@@ -1,0 +1,21 @@
+---
+import ResetDetailPageView from '../../../components/pages/ResetDetailPageView.astro';
+import { PREFIXED_LOCALE_PATHS, type Locale } from '../../../i18n/translations';
+import { RESET_ARCHIVES, type ResetArchiveEntry } from '../../../lib/reset-archives';
+
+export function getStaticPaths() {
+  return PREFIXED_LOCALE_PATHS.flatMap(({ slug: langSlug, locale }) =>
+    RESET_ARCHIVES.map((entry) => ({
+      params: { lang: langSlug, slug: entry.slug },
+      props: { locale, entry },
+    }))
+  );
+}
+
+interface Props {
+  locale: Locale;
+  entry: ResetArchiveEntry;
+}
+const { locale, entry } = Astro.props;
+---
+<ResetDetailPageView locale={locale} entry={entry} />

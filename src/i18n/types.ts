@@ -162,6 +162,7 @@ export interface Translations {
     copyBadgeTitle: string;
     footerFaq: string;
     footerGuide: string;
+    footerBankedReset: string;
     datasetName: string;
     datasetDesc: string;
     toggleThemeAria: string;
@@ -332,6 +333,7 @@ export interface Translations {
     filterPro: string;
     latestBadge: string;
     gapTemplate: string; // {days}
+    archiveLink: string;
   };
 
   tapUi: {
@@ -431,5 +433,61 @@ export interface Translations {
     termsKicker: string;
     termsH1: string;
     termsSections: Array<{ num: string; title: string; accent: 'amber' | 'emerald'; callout?: string; body?: string; body2?: string; bullets?: Array<{ lead: string; text: string }>; codeBox?: string }>;
+  };
+
+  resetDetailPage: {
+    titleTemplate: string; // {date}
+    descTemplate: string; // {date}, {summary}
+    breadcrumbHome: string;
+    breadcrumbArchive: string;
+    kickerTemplate: string; // {num}
+    h1Template: string; // {date}
+    verifiedLabel: string;
+    timestampUtcLabel: string;
+    timestampLocalLabel: string;
+    scopeLabel: string;
+    authorLabel: string;
+    intervalLabel: string;
+    firstRecordedLabel: string;
+    intervalDaysTemplate: string; // {days}
+    snowflakeLabel: string;
+    summaryHeading: string;
+    sourceBtn: string;
+    prevResetLabel: string;
+    nextResetLabel: string;
+    allResetsBtn: string;
+    bankedGuideCta: string;
+    subscribeCta: string;
+  };
+
+  bankedResetPage: {
+    title: string;
+    desc: string;
+    kicker: string;
+    h1: string;
+    intro: string;
+    quickTakeawaysTitle: string;
+    quickTakeaways: Array<{ label: string; value: string; note: string }>;
+    matrixTitle: string;
+    matrixIntro: string;
+    colMechanism: string;
+    colTrigger: string;
+    colAffectsWeekly: string;
+    colBestUse: string;
+    matrixRows: Array<{
+      name: string;
+      badge: string;
+      trigger: string;
+      affectsWeekly: string;
+      bestUse: string;
+    }>;
+    positiveRuleTitle: string;
+    positiveRuleBody: string;
+    playbookTitle: string;
+    playbookBullets: Array<{ lead: string; text: string }>;
+    recentArchivesTitle: string;
+    recentArchivesSub: string;
+    faqTitle: string;
+    faqs: Array<{ q: string; a: string }>;
   };
 }

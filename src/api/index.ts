@@ -71,7 +71,7 @@ export default {
       (request.method === 'GET' || request.method === 'HEAD') &&
       pathname !== '/' &&
       !pathname.endsWith('/') &&
-      /^(\/(zh|zh-hant|ja|ko))?(\/(guide|faq|privacy|terms))?$|^\/admin$/.test(pathname)
+      /^(\/(zh|zh-hant|ja|ko))?(\/(guide|faq|banked-reset|privacy|terms|resets\/[0-9]{4}-[0-9]{2}-[0-9]{2}(?:-\d+)?))?$|^\/admin$/.test(pathname)
     ) {
       url.pathname = `${pathname}/`;
       needsCanonicalRedirect = true;

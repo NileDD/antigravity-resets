@@ -8,13 +8,15 @@ interface Props {
 }
 
 const { locale } = Astro.props;
-const p = translations[locale].pages;
+const t = translations[locale];
+const p = t.pages;
 ---
 
 <BaseLayout
   locale={locale}
   title={p.faqTitle}
   description={p.faqDesc}
+  rawTitle={true}
 >
   <div class="space-y-6">
     <div class="openstatus-card p-5 md:p-6 space-y-3">
@@ -33,6 +35,9 @@ const p = translations[locale].pages;
         </a>
         <a href={localePath(locale, '/guide')} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors">
           {p.toGuideBtn}
+        </a>
+        <a href={localePath(locale, '/banked-reset')} class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-amber-500/40 transition-colors">
+          {t.layout.footerBankedReset} →
         </a>
       </div>
     </div>

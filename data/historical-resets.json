@@ -130,5 +130,17 @@
     "source_author": "@_mohansolo",
     "summary_en": "Holiday Gemini quota reset confirmed by Varun Mohan (weekly refresh timers remain unchanged).",
     "summary_zh": "Varun Mohan 宣布 Antigravity 圣诞惊喜 Gemini 配额全量重置，且保留原有周刷新周期不变。"
+  },
+  {
+    "event_uid": "x-status-2137657618319728735",
+    "reset_at": "2026-12-28T21:11:06Z",
+    "status": "published",
+    "confidence": "high",
+    "scope": "global",
+    "source_type": "x_rss",
+    "source_url": "https://x.com/_mohansolo/status/2137657618319728735",
+    "source_author": "@_mohansolo",
+    "summary_en": "Year-end Gemini quota reset confirmed by Varun Mohan for all Antigravity users to power a final push with Neon and Helium (weekly refresh timers remain unchanged).",
+    "summary_zh": "Varun Mohan 宣布面向全体 Antigravity 用户开启年终 Gemini 配额全量重置，助力 Neon 与 Helium 年末冲刺，且保留个人原有周刷新周期不变。"
   }
 ]

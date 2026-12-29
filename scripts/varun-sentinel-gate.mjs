@@ -92,6 +92,32 @@ export function snowflakeToIso(tweetId) {
 }
 
 /**
+ * Strip X search card DOM header prefixes (e.g. "Varun Mohan @_mohansolo 4m ")
+ * and trailing " Show more" suffixes from captured tweet text.
+ */
+export function cleanCapturedTweetText(rawText) {
+  let cleaned = String(rawText || '').replace(/\s+/g, ' ').trim();
+  cleaned = cleaned.replace(
+    /^(?:[^@]{1,50}?\s+)?@[A-Za-z0-9_]{1,20}\s+(?:[·•-]\s*)?(?:\d+\s*[smhdw]\b|(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{1,2}(?:,\s*\d{4})?)\s*(?:[·•-]\s*)?/i,
+    ''
+  );
+  cleaned = cleaned.replace(/\s+Show more$/i, '').trim();
+  return cleaned;
+}
+
+/**
+ * Clean tweet text and truncate on a clean word boundary with an ellipsis.
+ */
+export function formatResetQuoteSnippet(rawText, maxLen = 220) {
+  const cleaned = cleanCapturedTweetText(rawText).replace(/"/g, "'");
+  if (cleaned.length <= maxLen) return cleaned;
+  const slice = cleaned.slice(0, maxLen);
+  const lastSpace = slice.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(maxLen * 0.6) ? slice.slice(0, lastSpace) : slice;
+  return `${cut.replace(/[,;:\-–—\s]+$/, '')}…`;
+}
+
+/**
  * Evaluate whether this 30-minute tick should actively scan X for Varun's reset tweets.
  */
 export function evaluateSentinelCadence({
@@ -198,7 +224,7 @@ export function detectOfficialResetTweet(items, {
       continue;
     }
 
-    const text = String(raw.text || '').replace(/\s+/g, ' ').trim();
+    const text = cleanCapturedTweetText(raw.text);
     if (!text) continue;
     if (NEGATIVE_PATTERNS.some((re) => re.test(text))) continue;
 
@@ -416,12 +442,12 @@ async function main() {
     source_author: detected.authorHandle,
     summary_en:
       detected.eventKind === 'planned'
-        ? `Upcoming Antigravity quota reset announced by ${detected.authorHandle}: "${detected.text.slice(0, 180)}"`
-        : `Global Antigravity Gemini quota reset confirmed by ${detected.authorHandle}: "${detected.text.slice(0, 180)}"`,
+        ? `Upcoming Antigravity quota reset announced by ${detected.authorHandle}: "${formatResetQuoteSnippet(detected.text, 220)}"`
+        : `Global Antigravity Gemini quota reset confirmed by ${detected.authorHandle}: "${formatResetQuoteSnippet(detected.text, 220)}"`,
     summary_zh:
       detected.eventKind === 'planned'
-        ? `${detected.authorHandle} 官宣 Antigravity 即将进行配额重置。`
-        : `${detected.authorHandle} 刚刚官宣 Google Antigravity 全球 Gemini 配额全量重置！`
+        ? `${detected.authorHandle} 发布 Google Antigravity 配额重置官方预告（详见官方原帖）。`
+        : `${detected.authorHandle} 宣布 Google Antigravity 全球 Gemini 配额全量重置（详见官方原帖）。`
   };
 
   if (opts.dryRun) {
@@ -474,7 +500,7 @@ async function main() {
     liveUpdateOut,
     ``,
     `Complete the remaining breaking-news 4-step workflow immediately (NO PR / NO git edits / NO built-in browser):`,
-    `1. Hot-update the 5-locale (en, zh, zh-Hant, ja, ko) top watch banner celebrating this live reset via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs banner --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_live-banner.json`,
+    `1. Hot-update the 5-locale (en, zh, zh-Hant, ja, ko) top watch banner celebrating this live reset via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs banner --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_live-banner.json. ALSO refine summary_en and summary_zh (capturing key details like unchanged weekly timers / featured models, with zero relative words like "just now"/"刚刚") in /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json and backfill the live D1 record via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs reset --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json --update (NEVER pass --notify).`,
     `2. Render 2x Retina social & Douyin bundle (x-shot.png, douyin-01-cover.png, douyin-02-guide.png, copy.md; 0 URLs in Douyin caption; fan-group <= 200 chars; no TikTok) into /Users/dztb/Desktop/AGY-reset/ops/social-queue/YYYY-MM-DD-reset-${detected.tweetId.slice(-6)}/ via node /Users/dztb/Desktop/AGY-reset/scripts/ops-render-social.mjs.`,
     `3. Write <=280 char, 0-URL main tweet to <dir>/x-post.txt and publish WITH x-shot.png via official X API v2: node /Users/dztb/Desktop/AGY-reset/scripts/ops-x-api-post.mjs post --text-file <dir>/x-post.txt --image <dir>/x-shot.png (if X API fails, fall back cleanly to free text-only x-poster.mjs post). Immediately post the 1st self-reply containing https://reset-antigravity.com and ${detected.url} via FREE node /Users/dztb/.gemini/config/tools/x-chrome-poster/x-poster.mjs reply --url <xUrl> --text "...".`,
     `4. Record fingerprint reset:x-status-${detected.tweetId} via node /Users/dztb/Desktop/AGY-reset/scripts/ops-news-check.mjs --record-post --channel breaking --slug reset-${detected.tweetId.slice(-6)} --title "..." --x-url <xUrl> --source-url ${detected.url} --douyin-path "ops/social-queue/..." --fingerprint "reset:x-status-${detected.tweetId}", then send the Chinese breaking war-room report email to zixiagdai@gmail.com via node /Users/dztb/.gemini/config/tools/x-chrome-poster/send-ops-notify.mjs.`

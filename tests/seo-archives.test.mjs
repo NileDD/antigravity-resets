@@ -9,16 +9,22 @@ import { buildResetArchives, extractTweetStatusId, RESET_ARCHIVES } from '../src
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
 test('SEO Archives - buildResetArchives generates unique chronological slugs, intervals & prev/next links', () => {
-  assert.ok(RESET_ARCHIVES.length >= 11, 'expected at least 11 verified historical resets');
+  assert.ok(RESET_ARCHIVES.length >= 12, 'expected at least 12 verified historical resets');
   const slugs = new Set(RESET_ARCHIVES.map((e) => e.slug));
   assert.equal(slugs.size, RESET_ARCHIVES.length, 'all archive slugs must be unique');
 
+  const dec24 = RESET_ARCHIVES.find((e) => e.slug === '2026-12-24');
+  assert.ok(dec24);
+  assert.equal(dec24.prevSlug, '2026-12-05');
+  assert.equal(dec24.nextSlug, '2026-12-28');
+  assert.equal(dec24.gapFromPrevDays, '19.0');
+
   const latest = RESET_ARCHIVES[RESET_ARCHIVES.length - 1];
-  assert.equal(latest.slug, '2026-12-24');
+  assert.equal(latest.slug, '2026-12-28');
   assert.equal(latest.nextSlug, null);
-  assert.equal(latest.prevSlug, '2026-12-05');
-  assert.equal(latest.snowflakeId, '2136233307503525904');
-  assert.equal(latest.gapFromPrevDays, '19.0');
+  assert.equal(latest.prevSlug, '2026-12-24');
+  assert.equal(latest.snowflakeId, '2137657618319728735');
+  assert.equal(latest.gapFromPrevDays, '3.9');
 
   // Same-day collision guard
   const sameDay = buildResetArchives([
@@ -94,10 +100,14 @@ test('SEO Built Output - EN title leads with Antigravity Reset, heatmap has zero
   assert.ok(fs.existsSync(path.join(distDir, 'resets/2026-12-24/index.html')));
   assert.ok(fs.existsSync(path.join(distDir, 'zh/resets/2026-12-24/index.html')));
   assert.ok(fs.existsSync(path.join(distDir, 'ko/resets/2026-12-24/index.html')));
+  assert.ok(fs.existsSync(path.join(distDir, 'resets/2026-12-28/index.html')));
+  assert.ok(fs.existsSync(path.join(distDir, 'zh/resets/2026-12-28/index.html')));
 
   // Verify sitemap includes new pages with honest lastmod
   const sitemapXml = fs.readFileSync(path.join(distDir, 'sitemap-0.xml'), 'utf8');
   assert.match(sitemapXml, /https:\/\/reset-antigravity\.com\/banked-reset\//);
   assert.match(sitemapXml, /https:\/\/reset-antigravity\.com\/resets\/2026-12-24\//);
   assert.match(sitemapXml, /<lastmod>2026-12-24T22:51:24\.000Z<\/lastmod>/);
+  assert.match(sitemapXml, /https:\/\/reset-antigravity\.com\/resets\/2026-12-28\//);
+  assert.match(sitemapXml, /<lastmod>2026-12-28T21:11:06\.000Z<\/lastmod>/);
 });

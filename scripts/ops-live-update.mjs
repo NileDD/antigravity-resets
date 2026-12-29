@@ -10,7 +10,7 @@
  *
  * Usage:
  *   node scripts/ops-live-update.mjs banner --file <payload.json> [--dry-run]
- *   node scripts/ops-live-update.mjs reset --file <payload.json> [--notify] [--dry-run]
+ *   node scripts/ops-live-update.mjs reset --file <payload.json> [--notify] [--update] [--dry-run]
  */
 
 import fs from 'node:fs';
@@ -207,11 +207,12 @@ async function apiRequest(method, urlPath, token, body = null) {
 
 function parseCliArgs(argv) {
   const cmd = argv[0] || '';
-  const opts = { cmd, file: '', notify: false, dryRun: false };
+  const opts = { cmd, file: '', notify: false, update: false, dryRun: false };
   for (let i = 1; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--file' && argv[i + 1]) opts.file = argv[++i];
     else if (a === '--notify') opts.notify = true;
+    else if (a === '--update') opts.update = true;
     else if (a === '--dry-run') opts.dryRun = true;
   }
   return opts;
@@ -221,7 +222,7 @@ async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   if (!['banner', 'reset'].includes(opts.cmd) || !opts.file) {
     throw new Error(
-      'Usage: node scripts/ops-live-update.mjs <banner|reset> --file <payload.json> [--notify] [--dry-run]'
+      'Usage: node scripts/ops-live-update.mjs <banner|reset> --file <payload.json> [--notify] [--update] [--dry-run]'
     );
   }
 
@@ -254,6 +255,7 @@ async function main() {
             dryRun: true,
             action: 'POST /api/admin/resets',
             notify: opts.notify,
+            update: opts.update,
             payload: apiPayload
           },
           null,
@@ -280,6 +282,31 @@ async function main() {
     });
 
     if (duplicate) {
+      if (opts.update) {
+        const patchRes = await apiRequest('PATCH', `/api/admin/resets/${duplicate.id}`, token, {
+          summary_en: apiPayload.summary_en,
+          summary_zh: apiPayload.summary_zh,
+          scope: apiPayload.scope,
+          event_kind: apiPayload.event_kind
+        });
+        if (!patchRes.ok) {
+          throw new Error(`PATCH /api/admin/resets/${duplicate.id} failed (HTTP ${patchRes.status}): ${JSON.stringify(patchRes.data)}`);
+        }
+        console.log(
+          JSON.stringify(
+            {
+              ok: true,
+              action: 'reset_updated',
+              deduplicated: true,
+              existingId: duplicate.id,
+              item: patchRes.data?.item || null
+            },
+            null,
+            2
+          )
+        );
+        return;
+      }
       console.log(
         JSON.stringify(
           {

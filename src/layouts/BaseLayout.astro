@@ -307,8 +307,32 @@ const shouldTrackSubpage = trackSubpage && !noindex;
 
     <!-- Footer (Aligned to max-w-[1020px], zero /admin links) -->
     <footer class="relative mt-auto w-full border-t border-[var(--border-subtle)] text-xs sm:text-sm text-[var(--text-secondary)] py-8">
-      <div class="relative max-w-[1020px] mx-auto px-4 sm:px-6 space-y-4">
+      <div class="relative max-w-[1020px] mx-auto px-4 sm:px-6 space-y-5">
         <HolidayOrnament variant="snowman-card" position="top-right" class="-top-14 right-4 sm:right-6" />
+
+        <!-- Subtle Maintainer Support Bar (Zero-ad Coffee Tip) -->
+        <div
+          id="support"
+          class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-xl px-4 py-3 bg-[var(--bg-subtle)] border border-[var(--border-subtle)]"
+        >
+          <div class="flex items-start sm:items-center gap-2.5 min-w-0">
+            <span class="shrink-0 inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold bg-amber-500/15 text-amber-700 dark:text-amber-300 border border-amber-500/25">
+              {t.support.barBadge}
+            </span>
+            <p class="text-xs sm:text-sm text-[var(--text-secondary)] leading-relaxed min-w-0">
+              {t.support.barCopy}
+            </p>
+          </div>
+          <button
+            id="btn-open-support"
+            type="button"
+            class="shrink-0 inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-[40px] sm:min-h-[36px] rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-800 dark:text-amber-300 border border-amber-500/35 text-xs font-semibold transition-colors cursor-pointer"
+          >
+            <span aria-hidden="true">☕</span>
+            <span>{t.support.buttonLabel}</span>
+          </button>
+        </div>
+
         <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs sm:text-sm">
           <div class="flex items-center gap-2">
             <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
@@ -371,6 +395,70 @@ const shouldTrackSubpage = trackSubpage && !noindex;
       </div>
     </footer>
 
+    <!-- WeChat Reward Modal (Native <dialog>, Dual-Theme Parity) -->
+    <dialog
+      id="support-modal"
+      aria-labelledby="support-modal-title"
+      class="m-auto p-0 w-[calc(100%-2rem)] max-w-[380px] rounded-2xl bg-[var(--bg-surface)] text-[var(--text-primary)] border border-[var(--border-strong)] shadow-2xl backdrop:bg-black/70 backdrop:backdrop-blur-xs"
+    >
+      <div class="p-5 sm:p-6 space-y-4">
+        <div class="flex items-start justify-between gap-3">
+          <div class="space-y-1 min-w-0">
+            <h3 id="support-modal-title" class="text-base font-semibold tracking-tight text-[var(--text-primary)] flex items-center gap-1.5">
+              <span aria-hidden="true">☕</span>
+              <span>{t.support.modalTitle}</span>
+            </h3>
+            <p class="text-xs leading-relaxed text-[var(--text-secondary)]">
+              {t.support.modalSubtitle}
+            </p>
+          </div>
+          <button
+            id="btn-close-support"
+            type="button"
+            aria-label={t.support.closeLabel}
+            class="shrink-0 w-9 h-9 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors cursor-pointer"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="rounded-xl overflow-hidden border border-[var(--border-subtle)] bg-[#191919] p-2">
+          <img
+            src="/wechat-reward.jpg"
+            alt={t.support.qrAlt}
+            width="1152"
+            height="1152"
+            loading="lazy"
+            decoding="async"
+            class="w-full h-auto rounded-lg block"
+          />
+        </div>
+
+        <p class="text-center text-xs text-[var(--text-secondary)] leading-relaxed">
+          {t.support.qrHint}
+        </p>
+
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-[var(--border-subtle)]">
+          <a
+            href="https://github.com/NileDD/antigravity-resets"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="inline-flex items-center gap-1.5 px-3 py-2 min-h-[40px] rounded-lg text-xs font-medium text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:bg-[var(--bg-subtle)] transition-colors"
+          >
+            <span>★</span>
+            <span>{t.support.githubStarLabel}</span>
+          </a>
+          <button
+            id="btn-close-support-footer"
+            type="button"
+            class="px-3.5 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] hover:bg-[var(--border-strong)] text-xs font-medium text-[var(--text-primary)] border border-[var(--border-subtle)] transition-colors cursor-pointer"
+          >
+            {t.support.closeLabel}
+          </button>
+        </div>
+      </div>
+    </dialog>
+
     <!-- Theme Toggle, Language Menu Outside-Click & Subpage Telemetry (Pure ES Module, No define:vars!) -->
     <script>
       import { trackSubpageVisit } from '../lib/telemetry-client';
@@ -423,7 +511,41 @@ const shouldTrackSubpage = trackSubpage && !noindex;
           });
         }
 
+        initSupportModal();
         initHolidaySnow();
+      }
+
+      function initSupportModal() {
+        const modal = document.getElementById('support-modal') as HTMLDialogElement | null;
+        const openBtn = document.getElementById('btn-open-support');
+        const closeBtn = document.getElementById('btn-close-support');
+        const closeFooterBtn = document.getElementById('btn-close-support-footer');
+        if (!modal) return;
+
+        const openModal = () => {
+          if (!modal.open && typeof modal.showModal === 'function') {
+            modal.showModal();
+          }
+        };
+        const closeModal = () => {
+          if (modal.open) modal.close();
+        };
+
+        openBtn?.addEventListener('click', openModal);
+        closeBtn?.addEventListener('click', closeModal);
+        closeFooterBtn?.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) closeModal();
+        });
+
+        try {
+          const url = new URL(window.location.href);
+          if (url.searchParams.get('support') === '1') {
+            openModal();
+            url.searchParams.delete('support');
+            window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+          }
+        } catch {}
       }
 
       function initHolidaySnow() {

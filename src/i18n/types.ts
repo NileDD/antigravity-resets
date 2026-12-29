@@ -490,4 +490,16 @@ export interface Translations {
     faqTitle: string;
     faqs: Array<{ q: string; a: string }>;
   };
+
+  support: {
+    barBadge: string;
+    barCopy: string;
+    buttonLabel: string;
+    modalTitle: string;
+    modalSubtitle: string;
+    qrAlt: string;
+    qrHint: string;
+    githubStarLabel: string;
+    closeLabel: string;
+  };
 }

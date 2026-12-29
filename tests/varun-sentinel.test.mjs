@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import {
   evaluateSentinelCadence,
   detectOfficialResetTweet,
-  snowflakeToIso
+  snowflakeToIso,
+  cleanCapturedTweetText,
+  formatResetQuoteSnippet
 } from '../scripts/varun-sentinel-gate.mjs';
 
 test('Varun Sentinel - <3.5d cooldown scans every 2 hours (even HKT hours at :00 only)', () => {
@@ -150,4 +152,55 @@ test('Varun Sentinel - detects new @_mohansolo reset tweet, prioritizes Varun, a
     }
   );
   assert.equal(stale, null);
+});
+
+test('Varun Sentinel - cleanCapturedTweetText strips X card header prefixes and Show more', () => {
+  const raw = 'Varun Mohan @_mohansolo 4m Resetting Gemini quota again for all Antigravity users without changing weekly refresh time! Want to give you all one final push with Neon and Helium for the end of 2026! Show more';
+  assert.equal(
+    cleanCapturedTweetText(raw),
+    'Resetting Gemini quota again for all Antigravity users without changing weekly refresh time! Want to give you all one final push with Neon and Helium for the end of 2026!'
+  );
+  assert.equal(
+    cleanCapturedTweetText('@_mohansolo · 12s Holiday reset is live!'),
+    'Holiday reset is live!'
+  );
+  assert.equal(
+    cleanCapturedTweetText('Google Antigravity @antigravity Dec 28 · Weekly refresh timers stay unchanged.'),
+    'Weekly refresh timers stay unchanged.'
+  );
+});
+
+test('Varun Sentinel - formatResetQuoteSnippet truncates on word boundaries and replaces inner quotes', () => {
+  const longRaw = 'Varun Mohan @_mohansolo 4m Resetting Gemini quota again for all "Antigravity" users without changing weekly refresh time! Want to give you all one final push with Neon and Helium for the end of the year!';
+  const snippet = formatResetQuoteSnippet(longRaw, 150);
+  assert.ok(snippet.endsWith('…'), `expected ellipsis at end: ${snippet}`);
+  assert.ok(!snippet.includes('"'), `expected double quotes normalized: ${snippet}`);
+  assert.ok(!snippet.startsWith('Varun Mohan'), `expected header prefix stripped: ${snippet}`);
+  assert.ok(!snippet.endsWith(' for…'), `should not truncate mid-phrase on "for": ${snippet}`);
+  assert.ok(snippet.length <= 151, `snippet exceeded budget: ${snippet.length}`);
+});
+
+test('Varun Sentinel - detectOfficialResetTweet returns sanitized text without X DOM prefix', () => {
+  const dec28Id = '2137657618319728735';
+  const hit = detectOfficialResetTweet(
+    [
+      {
+        tweetId: dec28Id,
+        authorHandle: '@_mohansolo',
+        url: `https://x.com/_mohansolo/status/${dec28Id}`,
+        text: 'Varun Mohan @_mohansolo 4m Resetting Gemini quota again for all Antigravity users without changing weekly refresh time!'
+      }
+    ],
+    {
+      latestResetAt: '2026-12-24T22:51:24Z',
+      seenFingerprints: [],
+      knownResetUrls: [],
+      nowMs: Date.parse('2026-12-28T21:15:00Z')
+    }
+  );
+  assert.ok(hit);
+  assert.equal(
+    hit.text,
+    'Resetting Gemini quota again for all Antigravity users without changing weekly refresh time!'
+  );
 });

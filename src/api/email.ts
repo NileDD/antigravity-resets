@@ -204,6 +204,9 @@ function buildResetTemplate(
           <p style="margin: 4px 0; color: #94A3B8;">证据源: <a href="${sourceUrl}" style="color: #38BDF8;" target="_blank">${sourceLabel}</a></p>
         </div>
         <p><a href="{{params.DASH_URL}}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">查看实时遥测大盘</a></p>
+        <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 12px 14px; margin-top: 20px;">
+          <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94A3B8;">☕ 本站无广告、由个人自费维护全球监控节点与邮件提醒。如果这条通知帮到了你，欢迎 <a href="{{params.SUPPORT_URL}}" style="color: #F59E0B; font-weight: 600; text-decoration: none;">请 D 喝杯咖啡 →</a></p>
+        </div>
         <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
         <p style="font-size: 12px; color: #64748B;">若您不想再收到此类通知，可随时 <a href="{{params.UNSUB_URL}}" style="color: #64748B;">点击一键退订</a>。</p>
       </div>
@@ -218,6 +221,9 @@ function buildResetTemplate(
           <p style="margin: 4px 0; color: #94A3B8;">Evidence Source: <a href="${sourceUrl}" style="color: #38BDF8;" target="_blank">${sourceLabel}</a></p>
         </div>
         <p><a href="{{params.DASH_URL}}" style="display: inline-block; background: #00F5D4; color: #07090E; padding: 10px 20px; font-weight: bold; text-decoration: none; border-radius: 6px;">Open Telemetry Dashboard</a></p>
+        <div style="background: #0D131F; border: 1px solid #1E293B; border-radius: 8px; padding: 12px 14px; margin-top: 20px;">
+          <p style="margin: 0; font-size: 13px; line-height: 1.6; color: #94A3B8;">☕ Zero pop-up ads — independently funded telemetry &amp; alert delivery. Found this ping helpful? <a href="{{params.SUPPORT_URL}}" style="color: #F59E0B; font-weight: 600; text-decoration: none;">Buy D a coffee →</a></p>
+        </div>
         <hr style="border: none; border-top: 1px solid #1E293B; margin: 24px 0;" />
         <p style="font-size: 12px; color: #64748B;">No longer wish to receive these alerts? <a href="{{params.UNSUB_URL}}" style="color: #64748B;">Unsubscribe here</a>.</p>
       </div>
@@ -231,7 +237,7 @@ async function sendBrevoResetGroup(
   sender: { name: string; email: string },
   subject: string,
   templateHtml: string,
-  recipients: Array<{ email: string; dashUrl: string; unsubUrl: string }>
+  recipients: Array<{ email: string; dashUrl: string; supportUrl: string; unsubUrl: string }>
 ): Promise<{ sent: number; failed: number; error?: string }> {
   let sent = 0;
   let failed = 0;
@@ -256,6 +262,7 @@ async function sendBrevoResetGroup(
             to: [{ email: r.email }],
             params: {
               DASH_URL: r.dashUrl,
+              SUPPORT_URL: r.supportUrl,
               UNSUB_URL: r.unsubUrl
             }
           }))
@@ -296,11 +303,13 @@ export async function sendBatchResetEmails(
     const isZh = isZhSubscriber(sub.locale);
     const tpl = isZh ? zhTpl : enTpl;
     const dashUrl = `${appUrl}${isZh ? '/zh/' : '/'}?sid=${encodeURIComponent(sub.unsub_token_hash.slice(0, 16))}`;
+    const supportUrl = `${appUrl}${isZh ? '/zh/' : '/'}?support=1#support`;
     const unsubUrl = `${appUrl}/api/unsubscribe?token=${encodeURIComponent(sub.unsub_token_hash)}`;
     return {
       email: sub.email,
       isZh,
       dashUrl,
+      supportUrl,
       unsubUrl,
       resendPayload: {
         from,
@@ -308,6 +317,7 @@ export async function sendBatchResetEmails(
         subject: tpl.subject,
         html: tpl.templateHtml
           .replace(/\{\{params\.DASH_URL\}\}/g, dashUrl)
+          .replace(/\{\{params\.SUPPORT_URL\}\}/g, supportUrl)
           .replace(/\{\{params\.UNSUB_URL\}\}/g, unsubUrl)
       }
     };

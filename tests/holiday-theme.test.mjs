@@ -79,7 +79,12 @@ test('Holiday Theme - inline date resolver switches cleanly between christmas, n
   assert.equal(evalHolidayFromBaseLayout('2026-12-31T12:00:00', '?holiday=1'), 'newyear');
 });
 
-test('Holiday Theme - built HTML includes both seasonal layers and New Year 2027 crest/countdown hooks', () => {
+test('Holiday Theme - built HTML includes both seasonal layers and New Year 2027 crest/countdown/fireworks hooks', () => {
+  const layoutSrc = fs.readFileSync(path.join(rootDir, 'src/layouts/BaseLayout.astro'), 'utf8');
+  const mapSrc = fs.readFileSync(path.join(rootDir, 'src/components/VisitorWorldMap.astro'), 'utf8');
+  assert.match(layoutSrc, /agy-holiday-effects-change/);
+  assert.match(mapSrc, /agy-holiday-effects-change/);
+
   const enPath = path.join(rootDir, 'dist/index.html');
   const zhPath = path.join(rootDir, 'dist/zh/index.html');
   if (!fs.existsSync(enPath) || !fs.existsSync(zhPath)) return;
@@ -88,6 +93,7 @@ test('Holiday Theme - built HTML includes both seasonal layers and New Year 2027
     const html = fs.readFileSync(file, 'utf8');
     assert.match(html, /id="ny-crest-title"/);
     assert.match(html, /id="ny-crest-countdown"/);
+    assert.match(html, /id="world-ny-fireworks-canvas"/);
     assert.match(html, /Happy New Year 2027/);
     assert.match(html, /Midnight Wave/);
     assert.match(html, /data-holiday/);

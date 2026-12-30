@@ -307,14 +307,14 @@ const snowmanCardPosClass =
         />
         {[
           { x: 60, c: '#FBBF24', d: '0s' },
-          { x: 180, c: '#A78BFA', d: '0.5s' },
-          { x: 300, c: '#FEF3C7', d: '1.0s' },
+          { x: 180, c: '#FB7185', d: '0.5s' },
+          { x: 300, c: '#A78BFA', d: '1.0s' },
           { x: 420, c: '#22D3EE', d: '1.5s' },
           { x: 540, c: '#FBBF24', d: '0.3s' },
-          { x: 660, c: '#A78BFA', d: '0.8s' },
+          { x: 660, c: '#FB7185', d: '0.8s' },
           { x: 780, c: '#22D3EE', d: '1.3s' },
           { x: 900, c: '#FEF3C7', d: '1.8s' },
-          { x: 1020, c: '#FBBF24', d: '0.6s' },
+          { x: 1020, c: '#FB7185', d: '0.6s' },
           { x: 1140, c: '#A78BFA', d: '1.1s' },
         ].map((b) => (
           <g class="holiday-bulb" style={`animation-delay: ${b.d};`}>
@@ -461,9 +461,10 @@ const snowmanCardPosClass =
     >
       <!-- Soft inner starlight aura -->
       <div aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden">
-        <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-amber-400/[0.22] dark:bg-amber-300/[0.18] blur-2xl"></div>
+        <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-amber-400/[0.24] dark:bg-amber-300/[0.20] blur-2xl"></div>
         <div class="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-violet-500/[0.16] dark:bg-violet-500/[0.22] blur-2xl"></div>
-        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet-500/85 via-amber-400/95 to-cyan-400/85"></div>
+        <div class="absolute top-6 left-1/3 w-28 h-28 rounded-full bg-rose-400/[0.14] dark:bg-rose-400/[0.18] blur-2xl"></div>
+        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet-500/85 via-rose-400/90 to-amber-400/95"></div>
       </div>
 
       <!-- Corner Champagne Party Hat (top-right) -->
@@ -512,13 +513,14 @@ const snowmanCardPosClass =
               </linearGradient>
             </defs>
             <!-- Top Firework Burst -->
-            <g class="holiday-twinkle">
-              <circle cx="32" cy="18" r="10" fill="#FBBF24" opacity="0.18" />
-              <line x1="32" y1="4" x2="32" y2="11" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" />
-              <line x1="20" y1="9" x2="25" y2="14" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round" />
-              <line x1="44" y1="9" x2="39" y2="14" stroke="#22D3EE" stroke-width="1.6" stroke-linecap="round" />
-              <line x1="16" y1="19" x2="22" y2="19" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round" />
-              <line x1="48" y1="19" x2="42" y2="19" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round" />
+            <g class="ny-burst-bloom">
+              <circle cx="32" cy="18" r="11" fill="#FB7185" opacity="0.18" />
+              <circle cx="32" cy="18" r="8" fill="#FBBF24" opacity="0.22" />
+              <line x1="32" y1="3" x2="32" y2="11" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round" />
+              <line x1="19" y1="8" x2="25" y2="14" stroke="#FB7185" stroke-width="1.7" stroke-linecap="round" />
+              <line x1="45" y1="8" x2="39" y2="14" stroke="#22D3EE" stroke-width="1.7" stroke-linecap="round" />
+              <line x1="15" y1="19" x2="22" y2="19" stroke="#C084FC" stroke-width="1.6" stroke-linecap="round" />
+              <line x1="49" y1="19" x2="42" y2="19" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" />
               <circle cx="32" cy="18" r="3" fill="#FEF3C7" stroke="#D97706" stroke-width="0.8" />
             </g>
             <!-- Gilded 2027 Orbital Medallion -->

@@ -126,14 +126,14 @@ const ui = translations[locale].worldMapUi;
         />
         {[
           { x: 48, c: '#FBBF24', d: '0s' },
-          { x: 144, c: '#A78BFA', d: '0.4s' },
+          { x: 144, c: '#FB7185', d: '0.4s' },
           { x: 240, c: '#22D3EE', d: '0.8s' },
-          { x: 336, c: '#FEF3C7', d: '1.2s' },
+          { x: 336, c: '#A78BFA', d: '1.2s' },
           { x: 432, c: '#FBBF24', d: '0.2s' },
-          { x: 528, c: '#A78BFA', d: '0.6s' },
+          { x: 528, c: '#FB7185', d: '0.6s' },
           { x: 624, c: '#22D3EE', d: '1.0s' },
           { x: 720, c: '#FEF3C7', d: '1.4s' },
-          { x: 816, c: '#FBBF24', d: '0.5s' },
+          { x: 816, c: '#FB7185', d: '0.5s' },
           { x: 912, c: '#A78BFA', d: '0.9s' },
         ].map((b) => (
           <g class="holiday-bulb" style={`animation-delay:${b.d};`}>
@@ -144,6 +144,13 @@ const ui = translations[locale].worldMapUi;
         ))}
       </svg>
     </div>
+
+    <!-- Live Global Landmark Fireworks Canvas inside the World Map (New Year 2027 only) -->
+    <canvas
+      id="world-ny-fireworks-canvas"
+      aria-hidden="true"
+      class="holiday-ny-block pointer-events-none absolute inset-0 z-10 w-full h-full"
+    ></canvas>
 
     <svg
       id="visitor-world-svg"
@@ -484,16 +491,79 @@ const ui = translations[locale].worldMapUi;
 
         <!-- 3 Delicate Ocean Margin Starburst Firework Rings -->
         {[
-          { cx: 118, cy: 382, r: 18, c: '#FBBF24', c2: '#A78BFA', d: '0s' },
-          { cx: 486, cy: 392, r: 14, c: '#22D3EE', c2: '#FDE68A', d: '0.9s' },
-          { cx: 868, cy: 384, r: 19, c: '#A78BFA', c2: '#FBBF24', d: '1.5s' },
+          { cx: 142, cy: 368, r: 18, c: '#FBBF24', c2: '#FB7185', d: '0s' },
+          { cx: 486, cy: 390, r: 15, c: '#22D3EE', c2: '#FDE68A', d: '0.85s' },
+          { cx: 816, cy: 362, r: 19, c: '#C084FC', c2: '#FBBF24', d: '1.4s' },
         ].map((fw) => (
-          <g class="holiday-twinkle" style={`animation-delay:${fw.d};`} opacity="0.65">
-            <circle cx={fw.cx} cy={fw.cy} r={fw.r} fill="none" stroke={fw.c} stroke-width="0.9" stroke-dasharray="2 5" />
-            <circle cx={fw.cx} cy={fw.cy} r={fw.r * 0.52} fill="none" stroke={fw.c2} stroke-width="0.8" stroke-dasharray="1.5 4" />
-            <circle cx={fw.cx} cy={fw.cy} r="2.2" fill="#FEF3C7" />
+          <g class="ny-burst-bloom" style={`animation-delay:${fw.d};`} opacity="0.8">
+            <circle cx={fw.cx} cy={fw.cy} r={fw.r} fill="none" stroke={fw.c} stroke-width="1" stroke-dasharray="2 4" />
+            <circle cx={fw.cx} cy={fw.cy} r={fw.r * 0.56} fill="none" stroke={fw.c2} stroke-width="0.9" stroke-dasharray="1.5 3.5" />
+            <line x1={fw.cx} y1={fw.cy - fw.r - 4} x2={fw.cx} y2={fw.cy - fw.r * 0.65} stroke={fw.c} stroke-width="1.3" stroke-linecap="round" />
+            <line x1={fw.cx} y1={fw.cy + fw.r * 0.65} x2={fw.cx} y2={fw.cy + fw.r + 4} stroke={fw.c} stroke-width="1.3" stroke-linecap="round" />
+            <line x1={fw.cx - fw.r - 4} y1={fw.cy} x2={fw.cx - fw.r * 0.65} y2={fw.cy} stroke={fw.c2} stroke-width="1.3" stroke-linecap="round" />
+            <line x1={fw.cx + fw.r * 0.65} y1={fw.cy} x2={fw.cx + fw.r + 4} y2={fw.cy} stroke={fw.c2} stroke-width="1.3" stroke-linecap="round" />
+            <circle cx={fw.cx} cy={fw.cy} r="2.4" fill="#FEF3C7" />
           </g>
         ))}
+
+        <!-- Bottom-Left Empty Ocean Corner: Clinking Champagne Flutes & Confetti -->
+        <g transform="translate(26, 376)">
+          <ellipse cx="42" cy="56" rx="46" ry="7" fill="#FBBF24" opacity="0.14" />
+          <!-- Left tilted champagne flute -->
+          <g transform="translate(28, 12) rotate(-14)">
+            <path d="M2 0 H14 L12 22 C11.5 26 4.5 26 4 22 Z" fill="rgba(253,230,138,0.22)" stroke="#FBBF24" stroke-width="1.3" />
+            <path d="M3.5 10 H12.5 L11.4 21 C11 23.8 5 23.8 4.6 21 Z" fill="#FBBF24" opacity="0.82" />
+            <line x1="8" y1="25" x2="8" y2="39" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round" />
+            <line x1="3" y1="39" x2="13" y2="39" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round" />
+          </g>
+          <!-- Right tilted champagne flute -->
+          <g transform="translate(45, 11) rotate(14)">
+            <path d="M2 0 H14 L12 22 C11.5 26 4.5 26 4 22 Z" fill="rgba(253,230,138,0.22)" stroke="#FBBF24" stroke-width="1.3" />
+            <path d="M3.5 10 H12.5 L11.4 21 C11 23.8 5 23.8 4.6 21 Z" fill="#FDE68A" opacity="0.85" />
+            <line x1="8" y1="25" x2="8" y2="39" stroke="#FBBF24" stroke-width="1.4" stroke-linecap="round" />
+            <line x1="3" y1="39" x2="13" y2="39" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round" />
+          </g>
+          <!-- Sparkle clink burst & effervescent bubbles -->
+          <g class="holiday-twinkle">
+            <path d="M44 2 L45.6 6.8 L50.4 8.4 L45.6 10 L44 14.8 L42.4 10 L37.6 8.4 L42.4 6.8 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="0.6" />
+            <circle cx="34" cy="4" r="1.6" fill="#FB7185" />
+            <circle cx="55" cy="6" r="1.7" fill="#22D3EE" />
+            <circle cx="48" cy="-1" r="1.3" fill="#C084FC" />
+          </g>
+          <!-- Cheerful confetti ribbons -->
+          <path d="M10 34 Q 14 29 18 33 T 24 27" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round" fill="none" />
+          <path d="M62 28 Q 66 23 70 27 T 76 21" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round" fill="none" />
+          <rect x="14" y="42" width="5" height="2.4" rx="1" transform="rotate(-24 14 42)" fill="#FBBF24" />
+          <rect x="66" y="40" width="5" height="2.4" rx="1" transform="rotate(20 66 40)" fill="#C084FC" />
+        </g>
+
+        <!-- Bottom-Right Empty Ocean Corner: Festive Firework Bouquet & Stars -->
+        <g transform="translate(838, 378)">
+          <ellipse cx="48" cy="54" rx="48" ry="7" fill="#C084FC" opacity="0.14" />
+          <!-- Primary Golden Starburst Bouquet -->
+          <g class="ny-burst-bloom">
+            <circle cx="50" cy="24" r="19" fill="#FB7185" opacity="0.14" />
+            <line x1="50" y1="3" x2="50" y2="14" stroke="#FDE68A" stroke-width="2" stroke-linecap="round" />
+            <line x1="50" y1="34" x2="50" y2="45" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="29" y1="24" x2="40" y2="24" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="60" y1="24" x2="71" y2="24" stroke="#C084FC" stroke-width="1.8" stroke-linecap="round" />
+            <line x1="35" y1="9" x2="43" y2="17" stroke="#FB7185" stroke-width="1.7" stroke-linecap="round" />
+            <line x1="65" y1="9" x2="57" y2="17" stroke="#FBBF24" stroke-width="1.7" stroke-linecap="round" />
+            <line x1="35" y1="39" x2="43" y2="31" stroke="#C084FC" stroke-width="1.7" stroke-linecap="round" />
+            <line x1="65" y1="39" x2="57" y2="31" stroke="#22D3EE" stroke-width="1.7" stroke-linecap="round" />
+            <path d="M50 15 L52.6 21.4 L59 24 L52.6 26.6 L50 33 L47.4 26.6 L41 24 L47.4 21.4 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="0.7" />
+          </g>
+          <!-- Secondary Small Sparkle Star & Confetti -->
+          <g class="holiday-twinkle" style="animation-delay:0.5s;">
+            <path d="M22 22 L23.5 26.5 L28 28 L23.5 29.5 L22 34 L20.5 29.5 L16 28 L20.5 26.5 Z" fill="#22D3EE" />
+            <circle cx="76" cy="14" r="2" fill="#FDE68A" />
+            <circle cx="14" cy="40" r="1.8" fill="#FB7185" />
+          </g>
+          <path d="M10 30 Q 15 24 20 29" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" fill="none" />
+          <path d="M74 36 Q 79 30 85 35" stroke="#FB7185" stroke-width="1.8" stroke-linecap="round" fill="none" />
+          <rect x="26" y="44" width="5.5" height="2.4" rx="1" transform="rotate(18 26 44)" fill="#FDE68A" />
+          <rect x="68" y="44" width="5.5" height="2.4" rx="1" transform="rotate(-22 68 44)" fill="#22D3EE" />
+        </g>
       </g>
     </svg>
   </div>
@@ -996,9 +1066,302 @@ const ui = translations[locale].worldMapUi;
       });
   }
 
+  function initWorldMapNewYearFireworks() {
+    if (document.documentElement.getAttribute('data-holiday') !== 'newyear') return;
+    const canvas = document.getElementById('world-ny-fireworks-canvas') as HTMLCanvasElement | null;
+    if (!canvas) return;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const reducedMotion = typeof window.matchMedia === 'function'
+      && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (reducedMotion) {
+      canvas.style.display = 'none';
+      return;
+    }
+
+    let enabled = true;
+    try {
+      if (localStorage.getItem('agy-holiday-snow') === 'off') enabled = false;
+    } catch {}
+
+    let inView = true;
+    let rafId: number | null = null;
+    let width = 0;
+    let height = 0;
+    let nextLaunchAt = performance.now();
+    let launchIdx = 0;
+
+    // Normalized global New Year landmark coordinates matching viewBox="0 0 960 450"
+    const LANDMARKS = [
+      { name: 'Sydney', x: 0.877, y: 0.74 },
+      { name: 'Tokyo', x: 0.867, y: 0.34 },
+      { name: 'HK/TW', x: 0.804, y: 0.42 },
+      { name: 'Singapore', x: 0.780, y: 0.56 },
+      { name: 'Dubai', x: 0.645, y: 0.40 },
+      { name: 'London/Paris', x: 0.498, y: 0.23 },
+      { name: 'Rio', x: 0.380, y: 0.70 },
+      { name: 'New York', x: 0.298, y: 0.30 },
+      { name: 'San Francisco', x: 0.179, y: 0.32 },
+    ];
+
+    const WELCOME_ORDER = [2, 5, 7]; // Asia-Pacific -> Europe -> Americas
+
+    const DARK_PAIRS: Array<[string, string]> = [
+      ['rgba(253, 230, 138, ', 'rgba(251, 113, 133, '], // Champagne Gold + Coral Rose
+      ['rgba(34, 211, 238, ', 'rgba(251, 191, 36, '],  // Electric Cyan + Warm Gold
+      ['rgba(192, 132, 252, ', 'rgba(255, 255, 255, '], // Starlight Violet + Crisp White
+      ['rgba(244, 63, 94, ', 'rgba(52, 211, 153, '],   // Joyful Rose + Emerald Mint
+    ];
+
+    const LIGHT_PAIRS: Array<[string, string]> = [
+      ['rgba(180, 83, 9, ', 'rgba(225, 29, 72, '],
+      ['rgba(8, 145, 178, ', 'rgba(217, 119, 6, '],
+      ['rgba(124, 58, 237, ', 'rgba(225, 29, 72, '],
+      ['rgba(225, 29, 72, ', 'rgba(5, 150, 105, '],
+    ];
+
+    interface MapRocket {
+      x: number;
+      y: number;
+      px: number;
+      py: number;
+      vx: number;
+      vy: number;
+      targetY: number;
+      pairIdx: number;
+    }
+
+    interface MapSpark {
+      x: number;
+      y: number;
+      px: number;
+      py: number;
+      vx: number;
+      vy: number;
+      r: number;
+      life: number;
+      decay: number;
+      colorPrefix: string;
+    }
+
+    interface MapFlash {
+      x: number;
+      y: number;
+      r: number;
+      life: number;
+      colorPrefix: string;
+    }
+
+    const rockets: MapRocket[] = [];
+    const bursts: MapSpark[][] = [];
+    const flashes: MapFlash[] = [];
+
+    const resize = () => {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width <= 0 || rect.height <= 0) return;
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      width = rect.width;
+      height = rect.height;
+      canvas.width = Math.floor(width * dpr);
+      canvas.height = Math.floor(height * dpr);
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+    resize();
+    window.addEventListener('resize', resize, { passive: true });
+
+    const spawnLandmarkRocket = () => {
+      if (width <= 0 || height <= 0) return;
+      const lmIdx = launchIdx < WELCOME_ORDER.length
+        ? WELCOME_ORDER[launchIdx]
+        : Math.floor(Math.random() * LANDMARKS.length);
+      const lm = LANDMARKS[lmIdx];
+      launchIdx++;
+      const jitterX = (Math.random() - 0.5) * width * 0.03;
+      const jitterY = (Math.random() - 0.5) * height * 0.03;
+      const tx = Math.max(width * 0.08, Math.min(width * 0.92, lm.x * width + jitterX));
+      const ty = Math.max(height * 0.14, Math.min(height * 0.78, lm.y * height + jitterY));
+      const startY = Math.min(height + 6, ty + height * (0.16 + Math.random() * 0.08));
+      rockets.push({
+        x: tx,
+        y: startY,
+        px: tx,
+        py: startY,
+        vx: (Math.random() - 0.5) * 0.25,
+        vy: -(2.6 + Math.random() * 0.8),
+        targetY: ty,
+        pairIdx: Math.floor(Math.random() * DARK_PAIRS.length),
+      });
+    };
+
+    const explode = (cx: number, cy: number, pairIdx: number) => {
+      const isLight = document.documentElement.classList.contains('light');
+      const pair = (isLight ? LIGHT_PAIRS : DARK_PAIRS)[pairIdx];
+      const count = 22 + Math.floor(Math.random() * 13);
+      const ring: MapSpark[] = [];
+      for (let i = 0; i < count; i++) {
+        const isInner = i % 3 === 0;
+        const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.18;
+        const speed = (isInner ? 0.9 : 1.7) + Math.random() * (isInner ? 0.65 : 1.15);
+        ring.push({
+          x: cx,
+          y: cy,
+          px: cx,
+          py: cy,
+          vx: Math.cos(angle) * speed,
+          vy: Math.sin(angle) * speed,
+          r: isInner ? 1.15 + Math.random() * 0.6 : 1.45 + Math.random() * 0.9,
+          life: 1,
+          decay: 0.012 + Math.random() * 0.008,
+          colorPrefix: i % 2 === 0 ? pair[0] : pair[1],
+        });
+      }
+      bursts.push(ring);
+      flashes.push({ x: cx, y: cy, r: 24 + Math.random() * 16, life: 1, colorPrefix: pair[0] });
+    };
+
+    const syncVisibility = () => {
+      canvas.style.display = enabled ? 'block' : 'none';
+      if (enabled && inView && !document.hidden) {
+        if (rafId === null) rafId = window.requestAnimationFrame(draw);
+      } else {
+        if (rafId !== null) {
+          window.cancelAnimationFrame(rafId);
+          rafId = null;
+        }
+        if (!enabled) ctx.clearRect(0, 0, width, height);
+      }
+    };
+
+    const draw = () => {
+      if (!enabled || !inView || document.hidden) {
+        rafId = null;
+        return;
+      }
+      if (width <= 0 || height <= 0) resize();
+      const isLight = document.documentElement.classList.contains('light');
+      const now = performance.now();
+      ctx.clearRect(0, 0, width, height);
+
+      if (now >= nextLaunchAt && bursts.length + rockets.length < 5) {
+        spawnLandmarkRocket();
+        nextLaunchAt = launchIdx <= 2
+          ? now + 260
+          : now + 550 + Math.random() * 600;
+      }
+
+      // Ascending golden comet rockets
+      for (let ri = rockets.length - 1; ri >= 0; ri--) {
+        const rk = rockets[ri];
+        rk.px = rk.x;
+        rk.py = rk.y;
+        rk.x += rk.vx;
+        rk.y += rk.vy;
+        rk.vy *= 0.985;
+
+        ctx.beginPath();
+        ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.7)' : 'rgba(253, 230, 138, 0.9)';
+        ctx.lineWidth = 1.8;
+        ctx.lineCap = 'round';
+        ctx.moveTo(rk.px, rk.py);
+        ctx.lineTo(rk.x, rk.y);
+        ctx.stroke();
+
+        ctx.beginPath();
+        ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.85)' : 'rgba(255, 255, 255, 0.95)';
+        ctx.arc(rk.x, rk.y, 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        if (rk.y <= rk.targetY || rk.vy > -0.9) {
+          explode(rk.x, rk.y, rk.pairIdx);
+          rockets.splice(ri, 1);
+        }
+      }
+
+      // Radial bloom flashes
+      for (let fi = flashes.length - 1; fi >= 0; fi--) {
+        const fl = flashes[fi];
+        fl.life -= 0.05;
+        if (fl.life <= 0) {
+          flashes.splice(fi, 1);
+          continue;
+        }
+        const radius = fl.r * (1.25 - fl.life * 0.45);
+        const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, radius);
+        grad.addColorStop(0, `${fl.colorPrefix}${(fl.life * (isLight ? 0.28 : 0.4)).toFixed(2)})`);
+        grad.addColorStop(1, `${fl.colorPrefix}0)`);
+        ctx.fillStyle = grad;
+        ctx.beginPath();
+        ctx.arc(fl.x, fl.y, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      // Glowing burst trails + glitter finale
+      const maxAlpha = isLight ? 0.78 : 0.92;
+      for (let bi = bursts.length - 1; bi >= 0; bi--) {
+        const ring = bursts[bi];
+        let alive = 0;
+        for (const p of ring) {
+          if (p.life <= 0) continue;
+          p.px = p.x;
+          p.py = p.y;
+          p.x += p.vx;
+          p.y += p.vy;
+          p.vx *= 0.955;
+          p.vy = p.vy * 0.955 + 0.025;
+          p.life -= p.decay;
+          if (p.life <= 0) continue;
+          alive++;
+
+          const glitter = p.life < 0.45 && Math.random() > 0.62 ? 0.4 : 1;
+          const a = Math.max(0, Math.min(1, p.life * maxAlpha * glitter)).toFixed(2);
+
+          ctx.beginPath();
+          ctx.strokeStyle = `${p.colorPrefix}${a})`;
+          ctx.lineWidth = Math.max(0.9, p.r * 0.95 * p.life);
+          ctx.lineCap = 'round';
+          ctx.moveTo(p.px, p.py);
+          ctx.lineTo(p.x, p.y);
+          ctx.stroke();
+
+          ctx.beginPath();
+          ctx.fillStyle = `${p.colorPrefix}${a})`;
+          ctx.arc(p.x, p.y, p.r * (0.48 + p.life * 0.52), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        if (alive === 0) bursts.splice(bi, 1);
+      }
+
+      rafId = window.requestAnimationFrame(draw);
+    };
+
+    if (typeof IntersectionObserver === 'function') {
+      const observer = new IntersectionObserver((entries) => {
+        inView = entries.some((e) => e.isIntersecting);
+        syncVisibility();
+      }, { threshold: 0.05 });
+      observer.observe(canvas);
+    }
+
+    document.addEventListener('visibilitychange', syncVisibility);
+    window.addEventListener('agy-holiday-effects-change', (e: Event) => {
+      const detail = (e as CustomEvent<{ enabled?: boolean }>).detail;
+      if (typeof detail?.enabled === 'boolean') {
+        enabled = detail.enabled;
+        syncVisibility();
+      }
+    });
+
+    syncVisibility();
+  }
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initVisitorWorldMap);
+    document.addEventListener('DOMContentLoaded', () => {
+      initVisitorWorldMap();
+      initWorldMapNewYearFireworks();
+    });
   } else {
     initVisitorWorldMap();
+    initWorldMapNewYearFireworks();
   }
 </script>

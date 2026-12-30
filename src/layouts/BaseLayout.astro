@@ -98,7 +98,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
     {noindex && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={canonicalUrl} />
 
-    <!-- Anti-FOUC Theme (always dark on fresh entry; session-scoped toggle) & Holiday Init (Dec 20 – Jan 2) -->
+    <!-- Anti-FOUC Theme (always dark on fresh entry; session-scoped toggle) & Holiday Init (Christmas Dec 20–29, New Year Dec 30–Jan 5) -->
     <script is:inline>
       (function() {
         try {
@@ -114,14 +114,26 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             document.documentElement.classList.remove('dark');
           }
           var params = new URLSearchParams(window.location.search);
-          var forceHoliday = params.get('holiday');
+          var forceHoliday = (params.get('holiday') || '').toLowerCase();
           var now = new Date();
           var m = now.getMonth();
           var d = now.getDate();
-          var inHolidayWindow = (m === 11 && d >= 20) || (m === 0 && d <= 2);
-          var isHoliday = forceHoliday === '1' ? true : (forceHoliday === '0' ? false : inHolidayWindow);
-          if (isHoliday) {
-            document.documentElement.setAttribute('data-holiday', '1');
+          var holidayTheme = '';
+          if (forceHoliday === '0' || forceHoliday === 'off') {
+            holidayTheme = '';
+          } else if (forceHoliday === 'christmas' || forceHoliday === 'xmas') {
+            holidayTheme = 'christmas';
+          } else if (forceHoliday === 'newyear' || forceHoliday === 'ny' || forceHoliday === '2027') {
+            holidayTheme = 'newyear';
+          } else if (forceHoliday === '1') {
+            holidayTheme = (m === 11 && d >= 20 && d <= 29) ? 'christmas' : 'newyear';
+          } else if (m === 11 && d >= 20 && d <= 29) {
+            holidayTheme = 'christmas';
+          } else if ((m === 11 && d >= 30) || (m === 0 && d <= 5)) {
+            holidayTheme = 'newyear';
+          }
+          if (holidayTheme) {
+            document.documentElement.setAttribute('data-holiday', holidayTheme);
           }
         } catch (e) {}
       })();
@@ -169,14 +181,14 @@ const shouldTrackSubpage = trackSubpage && !noindex;
     class="antialiased min-h-[100dvh] flex flex-col selection:bg-emerald-500/20 selection:text-emerald-400"
     data-track-subpage={shouldTrackSubpage ? '1' : '0'}
   >
-    <!-- Full-Viewport Festive Ambient Halo (ruby + emerald + gold glow across the ENTIRE page, Dec 20 – Jan 2) -->
+    <!-- Full-Viewport Festive Ambient Halo (Dec 20 – Jan 5) -->
     <div
       id="holiday-ambient-aurora"
       aria-hidden="true"
       class="holiday-only-block fixed inset-0 pointer-events-none z-0"
     ></div>
 
-    <!-- Subtle Ambient Holiday Snowfall Canvas (active Dec 20 – Jan 2 only, pointer-events-none) -->
+    <!-- Subtle Ambient Festive Effects Canvas (active Dec 20 – Jan 5 only, pointer-events-none) -->
     <canvas
       id="holiday-snow-canvas"
       aria-hidden="true"
@@ -236,16 +248,19 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             <span>{t.layout.navAlerts}</span>
           </a>
 
-          <!-- Holiday Snow Toggle Button (Desktop sm+ during Dec 20 – Jan 2) -->
+          <!-- Festive Effects Toggle Button (Desktop sm+ during Dec 20 – Jan 5) -->
           <button
             id="holiday-snow-toggle"
             type="button"
             class="holiday-only-sm w-10 h-10 min-w-[40px] rounded-lg border border-amber-500/25 bg-[var(--bg-surface)] hover:bg-[var(--bg-surface-hover)] text-amber-600 dark:text-amber-300 items-center justify-center transition-colors cursor-pointer"
-            aria-label="Toggle Holiday Snow"
-            title="Holiday Snow"
+            aria-label="Toggle Festive Effects"
+            title="Toggle Festive Effects"
           >
-            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+            <svg class="holiday-xmas-only w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 2v20M4.93 7l14.14 10M19.07 7L4.93 17M10 4l2 2 2-2M10 20l2-2 2 2M5 9.5l2.5-.5.5-2.5M19 14.5l-2.5.5-.5 2.5M19 9.5l-2.5-.5-.5-2.5M5 14.5l2.5.5.5 2.5" />
+            </svg>
+            <svg class="holiday-ny-only w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M11 2l1.8 5.2L18 9l-5.2 1.8L11 16l-1.8-5.2L4 9l5.2-1.8L11 2zM18.5 14.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8.8-2.2z" />
             </svg>
           </button>
 
@@ -512,7 +527,70 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         }
 
         initSupportModal();
+        initNewYearCrest();
         initHolidaySnow();
+      }
+
+      function initNewYearCrest() {
+        if (document.documentElement.getAttribute('data-holiday') !== 'newyear') return;
+        const titleEl = document.getElementById('ny-crest-title');
+        const badgeEl = document.getElementById('ny-crest-badge');
+        const countdownWrap = document.getElementById('ny-crest-countdown-wrap');
+        const countdownEl = document.getElementById('ny-crest-countdown');
+        if (!titleEl || !countdownWrap || !countdownEl) return;
+
+        const targetMs = new Date(2027, 0, 1, 0, 0, 0).getTime();
+        const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
+        let timerId: number | null = null;
+
+        const stopTimer = () => {
+          if (timerId !== null) {
+            window.clearInterval(timerId);
+            timerId = null;
+          }
+        };
+
+        const render = () => {
+          const remaining = targetMs - Date.now();
+          if (remaining <= 0) {
+            titleEl.textContent = 'Happy New Year 2027';
+            if (badgeEl) badgeEl.innerHTML = '<span>✨</span><span>2027 LIVE · NEW CHAPTER</span>';
+            countdownWrap.classList.add('hidden');
+            countdownWrap.classList.remove('inline-flex');
+            stopTimer();
+            return;
+          }
+
+          const totalSec = Math.ceil(remaining / 1000);
+          const days = Math.floor(totalSec / 86400);
+          const hours = Math.floor((totalSec % 86400) / 3600);
+          const mins = Math.floor((totalSec % 3600) / 60);
+          const secs = totalSec % 60;
+
+          titleEl.textContent = 'Countdown to 2027';
+          countdownEl.textContent = days > 0
+            ? `${days}d ${pad(hours)}:${pad(mins)}:${pad(secs)}`
+            : `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
+          countdownWrap.classList.remove('hidden');
+          countdownWrap.classList.add('inline-flex');
+        };
+
+        const startTimer = () => {
+          render();
+          if (targetMs > Date.now() && !document.hidden && timerId === null) {
+            timerId = window.setInterval(render, 1000);
+          }
+        };
+
+        document.addEventListener('visibilitychange', () => {
+          if (document.hidden) {
+            stopTimer();
+          } else {
+            startTimer();
+          }
+        });
+
+        startTimer();
       }
 
       function initSupportModal() {
@@ -549,7 +627,8 @@ const shouldTrackSubpage = trackSubpage && !noindex;
       }
 
       function initHolidaySnow() {
-        if (document.documentElement.getAttribute('data-holiday') !== '1') return;
+        const holidayTheme = document.documentElement.getAttribute('data-holiday');
+        if (!holidayTheme) return;
         const canvas = document.getElementById('holiday-snow-canvas') as HTMLCanvasElement | null;
         const toggleBtn = document.getElementById('holiday-snow-toggle');
         if (!canvas) return;
@@ -563,17 +642,17 @@ const shouldTrackSubpage = trackSubpage && !noindex;
           return;
         }
 
-        let snowEnabled = true;
+        let effectsEnabled = true;
         try {
-          if (localStorage.getItem('agy-holiday-snow') === 'off') snowEnabled = false;
+          if (localStorage.getItem('agy-holiday-snow') === 'off') effectsEnabled = false;
         } catch {}
 
         const syncToggleStyle = () => {
           if (toggleBtn) {
-            toggleBtn.style.opacity = snowEnabled ? '1' : '0.45';
-            toggleBtn.setAttribute('aria-pressed', String(snowEnabled));
+            toggleBtn.style.opacity = effectsEnabled ? '1' : '0.45';
+            toggleBtn.setAttribute('aria-pressed', String(effectsEnabled));
           }
-          canvas.style.display = snowEnabled ? 'block' : 'none';
+          canvas.style.display = effectsEnabled ? 'block' : 'none';
         };
         syncToggleStyle();
 
@@ -581,20 +660,6 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         let width = 0;
         let height = 0;
 
-        interface Flake {
-          x: number;
-          y: number;
-          r: number;
-          vy: number;
-          vx: number;
-          phase: number;
-          gold: boolean;
-          crystal: boolean;
-          spin: number;
-          alpha: number;
-        }
-
-        const flakes: Flake[] = [];
         const resize = () => {
           const dpr = Math.min(window.devicePixelRatio || 1, 2);
           width = window.innerWidth;
@@ -606,99 +671,399 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         resize();
         window.addEventListener('resize', resize, { passive: true });
 
-        const count = width < 640 ? 26 : 48;
-        for (let i = 0; i < count; i++) {
-          const crystal = i % 5 === 0;
-          flakes.push({
-            x: Math.random() * width,
-            y: Math.random() * height,
-            r: crystal ? 3.2 + Math.random() * 2.2 : 1.3 + Math.random() * 2.2,
-            vy: 0.35 + Math.random() * 0.55,
-            vx: (Math.random() - 0.5) * 0.28,
-            phase: Math.random() * Math.PI * 2,
-            gold: i % 3 === 0,
-            crystal,
-            spin: Math.random() * Math.PI,
-            alpha: crystal ? 0.42 + Math.random() * 0.28 : 0.3 + Math.random() * 0.42,
-          });
+        let drawFrame: () => void;
+
+        if (holidayTheme === 'newyear') {
+          // Starlight Champagne 2027: Rising champagne stardust + joyful side-corridor & skyline fireworks
+          interface Spark {
+            x: number;
+            y: number;
+            r: number;
+            vy: number;
+            vx: number;
+            phase: number;
+            star: boolean;
+            palette: number;
+            alpha: number;
+          }
+
+          interface SkyRocket {
+            x: number;
+            y: number;
+            px: number;
+            py: number;
+            vx: number;
+            vy: number;
+            targetY: number;
+            colorIdx: number;
+          }
+
+          interface BurstParticle {
+            x: number;
+            y: number;
+            px: number;
+            py: number;
+            vx: number;
+            vy: number;
+            r: number;
+            life: number;
+            decay: number;
+            palette: number;
+          }
+
+          interface BurstFlash {
+            x: number;
+            y: number;
+            r: number;
+            life: number;
+            palette: number;
+          }
+
+          const dustCount = width < 640 ? 22 : 42;
+          const sparks: Spark[] = [];
+          for (let i = 0; i < dustCount; i++) {
+            const star = i % 5 === 0;
+            sparks.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              r: star ? 2.6 + Math.random() * 1.9 : 1.0 + Math.random() * 1.9,
+              vy: -(0.2 + Math.random() * 0.36),
+              vx: (Math.random() - 0.5) * 0.22,
+              phase: Math.random() * Math.PI * 2,
+              star,
+              palette: i % 5,
+              alpha: star ? 0.4 + Math.random() * 0.3 : 0.28 + Math.random() * 0.38,
+            });
+          }
+
+          const rockets: SkyRocket[] = [];
+          const bursts: BurstParticle[][] = [];
+          const flashes: BurstFlash[] = [];
+          let nextRocketAt = performance.now() + 150;
+          let launchCount = 0;
+
+          const pickColor = (palette: number, isLight: boolean, alpha: number) => {
+            const a = Math.max(0, Math.min(1, alpha)).toFixed(2);
+            if (isLight) {
+              if (palette === 0) return `rgba(217, 119, 6, ${a})`;   // warm gold
+              if (palette === 1) return `rgba(225, 29, 72, ${a})`;   // coral rose
+              if (palette === 2) return `rgba(124, 58, 237, ${a})`;  // violet
+              if (palette === 3) return `rgba(8, 145, 178, ${a})`;   // cyan
+              return `rgba(180, 83, 9, ${a})`;                       // amber
+            }
+            if (palette === 0) return `rgba(253, 230, 138, ${a})`;   // champagne gold
+            if (palette === 1) return `rgba(251, 113, 133, ${a})`;   // coral rose
+            if (palette === 2) return `rgba(192, 132, 252, ${a})`;   // starlight violet
+            if (palette === 3) return `rgba(34, 211, 238, ${a})`;    // electric cyan
+            return `rgba(255, 255, 255, ${a})`;                      // crisp star white
+          };
+
+          const spawnRocket = () => {
+            // Favor left/right side corridors & top skyline so center telemetry remains crystal clear
+            const laneRoll = launchCount % 3;
+            launchCount++;
+            let tx: number;
+            let ty: number;
+            if (width >= 1024 && laneRoll === 0) {
+              tx = width * (0.04 + Math.random() * 0.17);
+              ty = height * (0.12 + Math.random() * 0.34);
+            } else if (width >= 1024 && laneRoll === 1) {
+              tx = width * (0.79 + Math.random() * 0.17);
+              ty = height * (0.12 + Math.random() * 0.34);
+            } else {
+              tx = width * (0.1 + Math.random() * 0.8);
+              ty = height * (0.06 + Math.random() * 0.17);
+            }
+            const startY = Math.min(height + 16, ty + 140 + Math.random() * 140);
+            const speedY = -(4.4 + Math.random() * 1.4);
+            rockets.push({
+              x: tx + (Math.random() - 0.5) * 32,
+              y: startY,
+              px: tx,
+              py: startY,
+              vx: (Math.random() - 0.5) * 0.45,
+              vy: speedY,
+              targetY: ty,
+              colorIdx: Math.floor(Math.random() * 4),
+            });
+          };
+
+          const explodeAt = (cx: number, cy: number, basePalette: number) => {
+            const count = 24 + Math.floor(Math.random() * 11);
+            const secondaryPalette = (basePalette + 1 + Math.floor(Math.random() * 2)) % 4;
+            const ring: BurstParticle[] = [];
+            for (let i = 0; i < count; i++) {
+              const isInner = i % 3 === 0;
+              const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
+              const speed = isInner ? 1.1 + Math.random() * 0.8 : 2.1 + Math.random() * 1.5;
+              ring.push({
+                x: cx,
+                y: cy,
+                px: cx,
+                py: cy,
+                vx: Math.cos(angle) * speed,
+                vy: Math.sin(angle) * speed,
+                r: isInner ? 1.3 + Math.random() * 0.8 : 1.7 + Math.random() * 1.1,
+                life: 1,
+                decay: 0.011 + Math.random() * 0.007,
+                palette: isInner ? 4 : (i % 2 === 0 ? basePalette : secondaryPalette),
+              });
+            }
+            bursts.push(ring);
+            flashes.push({ x: cx, y: cy, r: 26 + Math.random() * 18, life: 1, palette: basePalette });
+          };
+
+          const drawFourPointStar = (x: number, y: number, r: number, color: string) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, -r);
+            ctx.lineTo(r * 0.28, -r * 0.28);
+            ctx.lineTo(r, 0);
+            ctx.lineTo(r * 0.28, r * 0.28);
+            ctx.lineTo(0, r);
+            ctx.lineTo(-r * 0.28, r * 0.28);
+            ctx.lineTo(-r, 0);
+            ctx.lineTo(-r * 0.28, -r * 0.28);
+            ctx.closePath();
+            ctx.fill();
+            ctx.restore();
+          };
+
+          drawFrame = () => {
+            if (!effectsEnabled || document.hidden) {
+              rafId = null;
+              return;
+            }
+            const isLight = document.documentElement.classList.contains('light');
+            const now = performance.now();
+            ctx.clearRect(0, 0, width, height);
+
+            if (now >= nextRocketAt && bursts.length + rockets.length < 4) {
+              spawnRocket();
+              nextRocketAt = launchCount <= 2
+                ? now + 350
+                : now + 950 + Math.random() * 900;
+            }
+
+            // Rising champagne stardust
+            for (const s of sparks) {
+              s.y += s.vy;
+              s.phase += 0.02;
+              s.x += s.vx + Math.sin(s.phase) * 0.22;
+              if (s.y < -10) {
+                s.y = height + 10;
+                s.x = Math.random() * width;
+              }
+              if (s.x < -10) s.x = width + 10;
+              if (s.x > width + 10) s.x = -10;
+
+              const twinkle = 0.65 + 0.35 * Math.sin(s.phase * 2.2);
+              const color = pickColor(s.palette, isLight, s.alpha * twinkle);
+              if (s.star) {
+                drawFourPointStar(s.x, s.y, s.r, color);
+              } else {
+                ctx.beginPath();
+                ctx.fillStyle = color;
+                ctx.arc(s.x, s.y, s.r, 0, Math.PI * 2);
+                ctx.fill();
+              }
+            }
+
+            // Ascending firework rockets with comet tails
+            for (let ri = rockets.length - 1; ri >= 0; ri--) {
+              const rk = rockets[ri];
+              rk.px = rk.x;
+              rk.py = rk.y;
+              rk.x += rk.vx;
+              rk.y += rk.vy;
+              rk.vy *= 0.985;
+
+              ctx.beginPath();
+              ctx.strokeStyle = pickColor(0, isLight, isLight ? 0.58 : 0.8);
+              ctx.lineWidth = 2;
+              ctx.lineCap = 'round';
+              ctx.moveTo(rk.px, rk.py);
+              ctx.lineTo(rk.x, rk.y);
+              ctx.stroke();
+
+              ctx.beginPath();
+              ctx.fillStyle = pickColor(4, isLight, isLight ? 0.7 : 0.92);
+              ctx.arc(rk.x, rk.y, 2, 0, Math.PI * 2);
+              ctx.fill();
+
+              if (rk.y <= rk.targetY || rk.vy > -1.3) {
+                explodeAt(rk.x, rk.y, rk.colorIdx);
+                rockets.splice(ri, 1);
+              }
+            }
+
+            // Soft burst flashes
+            for (let fi = flashes.length - 1; fi >= 0; fi--) {
+              const fl = flashes[fi];
+              fl.life -= 0.045;
+              if (fl.life <= 0) {
+                flashes.splice(fi, 1);
+                continue;
+              }
+              const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, fl.r * (1.2 - fl.life * 0.4));
+              grad.addColorStop(0, pickColor(fl.palette, isLight, fl.life * (isLight ? 0.22 : 0.34)));
+              grad.addColorStop(1, pickColor(fl.palette, isLight, 0));
+              ctx.fillStyle = grad;
+              ctx.beginPath();
+              ctx.arc(fl.x, fl.y, fl.r * 1.2, 0, Math.PI * 2);
+              ctx.fill();
+            }
+
+            // Joyful firework bursts with glowing trails & glitter finale
+            const maxAlpha = isLight ? 0.62 : 0.82;
+            for (let bi = bursts.length - 1; bi >= 0; bi--) {
+              const ring = bursts[bi];
+              let alive = 0;
+              for (const p of ring) {
+                if (p.life <= 0) continue;
+                p.px = p.x;
+                p.py = p.y;
+                p.x += p.vx;
+                p.y += p.vy;
+                p.vx *= 0.955;
+                p.vy = p.vy * 0.955 + 0.025;
+                p.life -= p.decay;
+                if (p.life <= 0) continue;
+                alive++;
+
+                const glitter = p.life < 0.42 && Math.random() > 0.65 ? 0.45 : 1;
+                const a = p.life * maxAlpha * glitter;
+
+                ctx.beginPath();
+                ctx.strokeStyle = pickColor(p.palette, isLight, a * 0.9);
+                ctx.lineWidth = Math.max(1, p.r * 0.95 * p.life);
+                ctx.lineCap = 'round';
+                ctx.moveTo(p.px, p.py);
+                ctx.lineTo(p.x, p.y);
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.fillStyle = pickColor(p.palette, isLight, a);
+                ctx.arc(p.x, p.y, p.r * (0.5 + p.life * 0.5), 0, Math.PI * 2);
+                ctx.fill();
+              }
+              if (alive === 0) bursts.splice(bi, 1);
+            }
+
+            rafId = window.requestAnimationFrame(drawFrame);
+          };
+        } else {
+          // Christmas Snowfall (Dec 20–29)
+          interface Flake {
+            x: number;
+            y: number;
+            r: number;
+            vy: number;
+            vx: number;
+            phase: number;
+            gold: boolean;
+            crystal: boolean;
+            spin: number;
+            alpha: number;
+          }
+
+          const flakes: Flake[] = [];
+          const count = width < 640 ? 26 : 48;
+          for (let i = 0; i < count; i++) {
+            const crystal = i % 5 === 0;
+            flakes.push({
+              x: Math.random() * width,
+              y: Math.random() * height,
+              r: crystal ? 3.2 + Math.random() * 2.2 : 1.3 + Math.random() * 2.2,
+              vy: 0.35 + Math.random() * 0.55,
+              vx: (Math.random() - 0.5) * 0.28,
+              phase: Math.random() * Math.PI * 2,
+              gold: i % 3 === 0,
+              crystal,
+              spin: Math.random() * Math.PI,
+              alpha: crystal ? 0.42 + Math.random() * 0.28 : 0.3 + Math.random() * 0.42,
+            });
+          }
+
+          const drawCrystal = (x: number, y: number, r: number, angle: number, color: string, isLight: boolean) => {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.strokeStyle = color;
+            ctx.lineWidth = isLight ? 1.4 : 1.15;
+            ctx.lineCap = 'round';
+            for (let k = 0; k < 3; k++) {
+              ctx.beginPath();
+              ctx.moveTo(-r, 0);
+              ctx.lineTo(r, 0);
+              ctx.stroke();
+              ctx.rotate(Math.PI / 3);
+            }
+            ctx.restore();
+          };
+
+          drawFrame = () => {
+            if (!effectsEnabled || document.hidden) {
+              rafId = null;
+              return;
+            }
+            const isLight = document.documentElement.classList.contains('light');
+            ctx.clearRect(0, 0, width, height);
+
+            for (let idx = 0; idx < flakes.length; idx++) {
+              const f = flakes[idx];
+              f.y += f.vy;
+              f.phase += 0.014;
+              f.spin += 0.008;
+              f.x += f.vx + Math.sin(f.phase) * 0.34;
+              if (f.y > height + 10) {
+                f.y = -10;
+                f.x = Math.random() * width;
+              }
+              if (f.x < -10) f.x = width + 10;
+              if (f.x > width + 10) f.x = -10;
+
+              let color: string;
+              if (isLight) {
+                if (idx % 6 === 0) {
+                  color = `rgba(220, 38, 38, ${(f.alpha * 0.72).toFixed(2)})`;
+                } else if (idx % 6 === 3) {
+                  color = `rgba(5, 150, 105, ${(f.alpha * 0.68).toFixed(2)})`;
+                } else if (f.gold) {
+                  color = `rgba(217, 119, 6, ${(f.alpha * 0.78).toFixed(2)})`;
+                } else {
+                  color = `rgba(255, 255, 255, ${(Math.min(1, f.alpha + 0.35)).toFixed(2)})`;
+                }
+              } else {
+                color = f.gold
+                  ? `rgba(252, 217, 160, ${(f.alpha * 0.95).toFixed(2)})`
+                  : `rgba(250, 250, 255, ${(f.alpha * 0.92).toFixed(2)})`;
+              }
+
+              if (f.crystal) {
+                drawCrystal(f.x, f.y, f.r * (isLight ? 1.15 : 1), f.spin, color, isLight);
+              } else {
+                ctx.beginPath();
+                ctx.fillStyle = color;
+                ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+                ctx.fill();
+                if (isLight && !f.gold && idx % 6 !== 0 && idx % 6 !== 3) {
+                  ctx.strokeStyle = 'rgba(180, 140, 95, 0.35)';
+                  ctx.lineWidth = 0.6;
+                  ctx.stroke();
+                }
+              }
+            }
+
+            rafId = window.requestAnimationFrame(drawFrame);
+          };
         }
 
-        const drawCrystal = (x: number, y: number, r: number, angle: number, color: string, isLight: boolean) => {
-          ctx.save();
-          ctx.translate(x, y);
-          ctx.rotate(angle);
-          ctx.strokeStyle = color;
-          ctx.lineWidth = isLight ? 1.4 : 1.15;
-          ctx.lineCap = 'round';
-          for (let k = 0; k < 3; k++) {
-            ctx.beginPath();
-            ctx.moveTo(-r, 0);
-            ctx.lineTo(r, 0);
-            ctx.stroke();
-            ctx.rotate(Math.PI / 3);
-          }
-          ctx.restore();
-        };
-
-        const draw = () => {
-          if (!snowEnabled || document.hidden) {
-            rafId = null;
-            return;
-          }
-          const isLight = document.documentElement.classList.contains('light');
-          ctx.clearRect(0, 0, width, height);
-
-          for (let idx = 0; idx < flakes.length; idx++) {
-            const f = flakes[idx];
-            f.y += f.vy;
-            f.phase += 0.014;
-            f.spin += 0.008;
-            f.x += f.vx + Math.sin(f.phase) * 0.34;
-            if (f.y > height + 10) {
-              f.y = -10;
-              f.x = Math.random() * width;
-            }
-            if (f.x < -10) f.x = width + 10;
-            if (f.x > width + 10) f.x = -10;
-
-            let color: string;
-            if (isLight) {
-              if (idx % 6 === 0) {
-                color = `rgba(220, 38, 38, ${(f.alpha * 0.72).toFixed(2)})`;
-              } else if (idx % 6 === 3) {
-                color = `rgba(5, 150, 105, ${(f.alpha * 0.68).toFixed(2)})`;
-              } else if (f.gold) {
-                color = `rgba(217, 119, 6, ${(f.alpha * 0.78).toFixed(2)})`;
-              } else {
-                color = `rgba(255, 255, 255, ${(Math.min(1, f.alpha + 0.35)).toFixed(2)})`;
-              }
-            } else {
-              color = f.gold
-                ? `rgba(252, 217, 160, ${(f.alpha * 0.95).toFixed(2)})`
-                : `rgba(250, 250, 255, ${(f.alpha * 0.92).toFixed(2)})`;
-            }
-
-            if (f.crystal) {
-              drawCrystal(f.x, f.y, f.r * (isLight ? 1.15 : 1), f.spin, color, isLight);
-            } else {
-              ctx.beginPath();
-              ctx.fillStyle = color;
-              ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
-              ctx.fill();
-              if (isLight && !f.gold && idx % 6 !== 0 && idx % 6 !== 3) {
-                ctx.strokeStyle = 'rgba(180, 140, 95, 0.35)';
-                ctx.lineWidth = 0.6;
-                ctx.stroke();
-              }
-            }
-          }
-
-          rafId = window.requestAnimationFrame(draw);
-        };
-
         const startLoop = () => {
-          if (snowEnabled && !document.hidden && rafId === null) {
-            rafId = window.requestAnimationFrame(draw);
+          if (effectsEnabled && !document.hidden && rafId === null) {
+            rafId = window.requestAnimationFrame(drawFrame);
           }
         };
 
@@ -707,10 +1072,11 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         });
 
         toggleBtn?.addEventListener('click', () => {
-          snowEnabled = !snowEnabled;
-          try { localStorage.setItem('agy-holiday-snow', snowEnabled ? 'on' : 'off'); } catch {}
+          effectsEnabled = !effectsEnabled;
+          try { localStorage.setItem('agy-holiday-snow', effectsEnabled ? 'on' : 'off'); } catch {}
           syncToggleStyle();
-          if (snowEnabled) {
+          window.dispatchEvent(new CustomEvent('agy-holiday-effects-change', { detail: { enabled: effectsEnabled } }));
+          if (effectsEnabled) {
             startLoop();
           } else {
             if (rafId !== null) {

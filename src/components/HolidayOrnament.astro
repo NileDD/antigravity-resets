@@ -33,440 +33,751 @@ const snowmanCardPosClass =
 ---
 
 {variant === 'hat-card' && (
-  <svg
-    aria-hidden="true"
-    class:list={[
-      'holiday-only pointer-events-none absolute z-20 w-11 h-11 sm:w-12 sm:h-12 drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]',
-      cardPosClass,
-      className,
-    ]}
-    viewBox="0 0 48 48"
-    fill="none"
-  >
-    <defs>
-      <linearGradient id={`hat-red-${uid}`} x1="8" y1="10" x2="36" y2="34" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#EF4444" />
-        <stop offset="55%" stop-color="#DC2626" />
-        <stop offset="100%" stop-color="#991B1B" />
-      </linearGradient>
-      <linearGradient id={`hat-fur-${uid}`} x1="5" y1="30" x2="33" y2="38" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#FFFFFF" />
-        <stop offset="100%" stop-color="#F3ECE0" />
-      </linearGradient>
-      <radialGradient id={`hat-pom-${uid}`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(40 19) rotate(45) scale(6)">
-        <stop offset="0%" stop-color="#FEF3C7" />
-        <stop offset="70%" stop-color="#FDE68A" />
-        <stop offset="100%" stop-color="#F59E0B" />
-      </radialGradient>
-    </defs>
-    <!-- Velvet Hat Body -->
-    <path
-      d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z"
-      fill={`url(#hat-red-${uid})`}
-    />
-    <!-- Specular Velvet Fold -->
-    <path
-      d="M13 22C17.2 15.2 24.4 12.2 31.8 13.4"
-      stroke="#FCA5A5"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      opacity="0.55"
-    />
-    <!-- Fluffy Fur Brim (with subtle warm border so white fur pops crisply on Light mode too) -->
-    <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill={`url(#hat-fur-${uid})`} stroke="#D6C7B2" stroke-width="0.9" />
-    <circle cx="8" cy="34" r="2.6" fill="#FFFFFF" opacity="0.9" />
-    <circle cx="15" cy="33.5" r="2.8" fill="#FFFFFF" opacity="0.85" />
-    <circle cx="23" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85" />
-    <circle cx="28.5" cy="34" r="2.4" fill="#F3ECE0" />
-    <!-- Champagne-Gold Pompom -->
-    <circle cx="41.2" cy="20.4" r="4.6" fill={`url(#hat-pom-${uid})`} stroke="#D97706" stroke-width="0.6" />
-    <circle cx="39.8" cy="18.9" r="1.4" fill="#FFFFFF" opacity="0.75" />
-  </svg>
-)}
-
-{variant === 'hat-portrait' && (
-  <svg
-    aria-hidden="true"
-    class:list={[
-      'holiday-only pointer-events-none absolute z-20 -top-6 -right-4 w-13 h-13 rotate-[16deg] drop-shadow-[0_5px_12px_rgba(0,0,0,0.55)]',
-      className,
-    ]}
-    viewBox="0 0 48 48"
-    fill="none"
-  >
-    <defs>
-      <linearGradient id="agy-hat-red-port" x1="8" y1="10" x2="36" y2="34" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stop-color="#F87171" />
-        <stop offset="45%" stop-color="#DC2626" />
-        <stop offset="100%" stop-color="#991B1B" />
-      </linearGradient>
-      <radialGradient id="agy-hat-pom-port" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(40 19) rotate(45) scale(6)">
-        <stop offset="0%" stop-color="#FFFBEB" />
-        <stop offset="65%" stop-color="#FDE68A" />
-        <stop offset="100%" stop-color="#D97706" />
-      </radialGradient>
-    </defs>
-    <path
-      d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z"
-      fill="url(#agy-hat-red-port)"
-    />
-    <path
-      d="M13 22C17.2 15.2 24.4 12.2 31.8 13.4"
-      stroke="#FECACA"
-      stroke-width="1.8"
-      stroke-linecap="round"
-      opacity="0.6"
-    />
-    <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill="#FAF7F2" stroke="#D6C7B2" stroke-width="0.9" />
-    <circle cx="8" cy="34" r="2.6" fill="#FFFFFF" />
-    <circle cx="15.5" cy="33.5" r="2.8" fill="#FFFFFF" opacity="0.85" />
-    <circle cx="23.5" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85" />
-    <circle cx="41.2" cy="20.4" r="4.8" fill="url(#agy-hat-pom-port)" stroke="#D97706" stroke-width="0.6" />
-    <circle cx="39.8" cy="18.9" r="1.5" fill="#FFFFFF" opacity="0.8" />
-  </svg>
-)}
-
-{variant === 'hat-logo' && (
-  <svg
-    aria-hidden="true"
-    class:list={[
-      'holiday-only pointer-events-none absolute -top-3.5 -left-2.5 w-6 h-6 -rotate-[16deg] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]',
-      className,
-    ]}
-    viewBox="0 0 48 48"
-    fill="none"
-  >
-    <path
-      d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z"
-      fill="#DC2626"
-    />
-    <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill="#FAF7F2" />
-    <circle cx="41.2" cy="20.4" r="4.8" fill="#FDE68A" />
-  </svg>
-)}
-
-{variant === 'holly' && (
-  <svg
-    aria-hidden="true"
-    class:list={['holiday-only shrink-0 w-5 h-5 inline-block', className]}
-    viewBox="0 0 24 24"
-    fill="none"
-  >
-    <path d="M12 13C9.5 10.2 5.5 9.6 3 11.5C4.5 13.5 5 15.2 4 17.5C6.8 17.2 9.5 16 12 13Z" fill="#059669" />
-    <path d="M12 13C14.5 10.2 18.5 9.6 21 11.5C19.5 13.5 19 15.2 20 17.5C17.2 17.2 14.5 16 12 13Z" fill="#10B981" />
-    <path d="M12 12C10.5 8.8 10.5 5.5 12 3C13.5 5.5 13.5 8.8 12 12Z" fill="#047857" />
-    <circle cx="12" cy="13.2" r="2.1" fill="#DC2626" />
-    <circle cx="10.1" cy="15.1" r="1.6" fill="#EF4444" />
-    <circle cx="13.9" cy="15.1" r="1.6" fill="#EF4444" />
-    <circle cx="11.5" cy="12.6" r="0.55" fill="#FECACA" />
-  </svg>
-)}
-
-{variant === 'fairy-lights' && (
-  <div
-    aria-hidden="true"
-    class="holiday-only-block pointer-events-none relative w-full h-4 overflow-hidden -mb-1.5"
-  >
-    <svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1200 24" fill="none">
-      <path
-        d="M0 4 Q 60 15 120 4 T 240 4 T 360 4 T 480 4 T 600 4 T 720 4 T 840 4 T 960 4 T 1080 4 T 1200 4"
-        stroke="currentColor"
-        class="text-emerald-800/40 dark:text-amber-200/30"
-        stroke-width="1.5"
-      />
-      {[
-        { x: 60, c: '#DC2626', d: '0s' },
-        { x: 180, c: '#F59E0B', d: '0.5s' },
-        { x: 300, c: '#059669', d: '1.0s' },
-        { x: 420, c: '#FBBF24', d: '1.5s' },
-        { x: 540, c: '#DC2626', d: '0.3s' },
-        { x: 660, c: '#059669', d: '0.8s' },
-        { x: 780, c: '#F59E0B', d: '1.3s' },
-        { x: 900, c: '#DC2626', d: '1.8s' },
-        { x: 1020, c: '#059669', d: '0.6s' },
-        { x: 1140, c: '#FBBF24', d: '1.1s' },
-      ].map((b) => (
-        <g class="holiday-bulb" style={`animation-delay: ${b.d};`}>
-          <circle cx={b.x} cy="12" r="7.5" fill={b.c} opacity="0.28" />
-          <circle cx={b.x} cy="12" r="3.4" fill={b.c} />
-          <circle cx={b.x - 0.8} cy="11" r="1" fill="#FFFFFF" opacity="0.7" />
-        </g>
-      ))}
-    </svg>
-  </div>
-)}
-
-{variant === 'hero-crest' && (
-  <div
-    aria-label="Merry Christmas"
-    class:list={[
-      'holiday-only-block relative select-none rounded-2xl border border-red-600/25 dark:border-amber-300/30 bg-gradient-to-br from-red-50/95 via-amber-50/90 to-emerald-50/90 dark:from-red-950/[0.42] dark:via-[#171216]/95 dark:to-emerald-950/[0.38] shadow-[0_12px_32px_-10px_rgba(185,28,28,0.18),0_0_0_1px_rgba(217,119,6,0.12)] dark:shadow-[0_14px_40px_-14px_rgba(0,0,0,0.8),0_0_36px_-12px_rgba(245,158,11,0.34)] p-5 overflow-visible',
-      className,
-    ]}
-  >
-    <!-- Soft inner festive aura -->
-    <div
-      aria-hidden="true"
-      class="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden"
-    >
-      <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-amber-400/[0.22] dark:bg-amber-300/[0.16] blur-2xl"></div>
-      <div class="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-red-500/[0.16] dark:bg-red-500/[0.18] blur-2xl"></div>
-      <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-red-500/80 via-amber-400/90 to-emerald-500/80"></div>
-    </div>
-
-    <!-- Big Santa Hat perched on the Crest Corner -->
+  <>
     <svg
       aria-hidden="true"
-      class="pointer-events-none absolute -top-6 -right-3 w-14 h-14 rotate-[16deg] drop-shadow-[0_6px_14px_rgba(0,0,0,0.4)] z-20"
+      class:list={[
+        'holiday-xmas-only pointer-events-none absolute z-20 w-11 h-11 sm:w-12 sm:h-12 drop-shadow-[0_4px_10px_rgba(0,0,0,0.5)]',
+        cardPosClass,
+        className,
+      ]}
       viewBox="0 0 48 48"
       fill="none"
     >
       <defs>
-        <linearGradient id={`hat-red-hero-${uid}`} x1="8" y1="10" x2="36" y2="34" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stop-color="#F87171" />
-          <stop offset="50%" stop-color="#DC2626" />
+        <linearGradient id={`hat-red-${uid}`} x1="8" y1="10" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#EF4444" />
+          <stop offset="55%" stop-color="#DC2626" />
           <stop offset="100%" stop-color="#991B1B" />
         </linearGradient>
+        <linearGradient id={`hat-fur-${uid}`} x1="5" y1="30" x2="33" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FFFFFF" />
+          <stop offset="100%" stop-color="#F3ECE0" />
+        </linearGradient>
+        <radialGradient id={`hat-pom-${uid}`} cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(40 19) rotate(45) scale(6)">
+          <stop offset="0%" stop-color="#FEF3C7" />
+          <stop offset="70%" stop-color="#FDE68A" />
+          <stop offset="100%" stop-color="#F59E0B" />
+        </radialGradient>
       </defs>
-      <path d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z" fill={`url(#hat-red-hero-${uid})`} />
-      <path d="M13 22C17.2 15.2 24.4 12.2 31.8 13.4" stroke="#FECACA" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
-      <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill="#FAF7F2" stroke="#D6C7B2" stroke-width="0.9" />
-      <circle cx="8" cy="34" r="2.6" fill="#FFFFFF" />
-      <circle cx="16" cy="33.6" r="2.8" fill="#FFFFFF" opacity="0.9" />
-      <circle cx="24" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85" />
-      <circle cx="41.2" cy="20.4" r="5" fill="#FDE68A" stroke="#D97706" stroke-width="0.6" />
-      <circle cx="39.8" cy="18.8" r="1.6" fill="#FFFFFF" opacity="0.8" />
+      <path
+        d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z"
+        fill={`url(#hat-red-${uid})`}
+      />
+      <path
+        d="M13 22C17.2 15.2 24.4 12.2 31.8 13.4"
+        stroke="#FCA5A5"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        opacity="0.55"
+      />
+      <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill={`url(#hat-fur-${uid})`} stroke="#D6C7B2" stroke-width="0.9" />
+      <circle cx="8" cy="34" r="2.6" fill="#FFFFFF" opacity="0.9" />
+      <circle cx="15" cy="33.5" r="2.8" fill="#FFFFFF" opacity="0.85" />
+      <circle cx="23" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85" />
+      <circle cx="28.5" cy="34" r="2.4" fill="#F3ECE0" />
+      <circle cx="41.2" cy="20.4" r="4.6" fill={`url(#hat-pom-${uid})`} stroke="#D97706" stroke-width="0.6" />
+      <circle cx="39.8" cy="18.9" r="1.4" fill="#FFFFFF" opacity="0.75" />
     </svg>
-
-    <!-- Cheerful Waving Snowman Perched Beside the Crest -->
+    <!-- 2027 New Year Champagne & Violet Party Hat -->
     <svg
       aria-hidden="true"
-      class="holiday-snowman-sway pointer-events-none absolute -top-9 -left-4 w-13 h-15 drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] z-20"
+      class:list={[
+        'holiday-ny-only pointer-events-none absolute z-20 w-10 h-10 sm:w-11 sm:h-11 drop-shadow-[0_4px_10px_rgba(0,0,0,0.45)]',
+        cardPosClass,
+        className,
+      ]}
+      viewBox="0 0 48 48"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id={`ny-hat-cone-${uid}`} x1="10" y1="36" x2="34" y2="8" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#5B21B6" />
+          <stop offset="55%" stop-color="#7C3AED" />
+          <stop offset="100%" stop-color="#A78BFA" />
+        </linearGradient>
+        <linearGradient id={`ny-hat-gold-${uid}`} x1="6" y1="34" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#F59E0B" />
+          <stop offset="50%" stop-color="#FEF3C7" />
+          <stop offset="100%" stop-color="#D97706" />
+        </linearGradient>
+      </defs>
+      <!-- Party Cone Body -->
+      <path d="M10 35 L24 9 L37 35 Z" fill={`url(#ny-hat-cone-${uid})`} stroke="#B45309" stroke-width="0.8" />
+      <!-- Champagne Diagonal Stripes -->
+      <path d="M14.5 28 L31.2 21.5 M17.5 22 L28.2 17.5" stroke="#FDE68A" stroke-width="2.1" stroke-linecap="round" opacity="0.92" />
+      <!-- Tiny Cyan Dot Accent -->
+      <circle cx="24" cy="28.5" r="1.8" fill="#67E8F9" />
+      <circle cx="19" cy="31" r="1.3" fill="#FEF3C7" />
+      <circle cx="30" cy="30.5" r="1.5" fill="#FDE68A" />
+      <!-- Gold Scalloped Brim -->
+      <rect x="7" y="33" width="33" height="5.5" rx="2.75" fill={`url(#ny-hat-gold-${uid})`} stroke="#B45309" stroke-width="0.7" />
+      <!-- Glowing 4-Point Starburst Topper -->
+      <path d="M24 1.5 L25.8 6.8 L31 8.5 L25.8 10.2 L24 15.5 L22.2 10.2 L17 8.5 L22.2 6.8 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="0.6" class="holiday-twinkle" />
+    </svg>
+  </>
+)}
+
+{variant === 'hat-portrait' && (
+  <>
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-xmas-only pointer-events-none absolute z-20 -top-6 -right-4 w-13 h-13 rotate-[16deg] drop-shadow-[0_5px_12px_rgba(0,0,0,0.55)]',
+        className,
+      ]}
+      viewBox="0 0 48 48"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id="agy-hat-red-port" x1="8" y1="10" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#F87171" />
+          <stop offset="45%" stop-color="#DC2626" />
+          <stop offset="100%" stop-color="#991B1B" />
+        </linearGradient>
+        <radialGradient id="agy-hat-pom-port" cx="0" cy="0" r="1" gradientUnits="userSpaceOnUse" gradientTransform="translate(40 19) rotate(45) scale(6)">
+          <stop offset="0%" stop-color="#FFFBEB" />
+          <stop offset="65%" stop-color="#FDE68A" />
+          <stop offset="100%" stop-color="#D97706" />
+        </radialGradient>
+      </defs>
+      <path
+        d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z"
+        fill="url(#agy-hat-red-port)"
+      />
+      <path
+        d="M13 22C17.2 15.2 24.4 12.2 31.8 13.4"
+        stroke="#FECACA"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        opacity="0.6"
+      />
+      <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill="#FAF7F2" stroke="#D6C7B2" stroke-width="0.9" />
+      <circle cx="8" cy="34" r="2.6" fill="#FFFFFF" />
+      <circle cx="15.5" cy="33.5" r="2.8" fill="#FFFFFF" opacity="0.85" />
+      <circle cx="23.5" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85" />
+      <circle cx="41.2" cy="20.4" r="4.8" fill="url(#agy-hat-pom-port)" stroke="#D97706" stroke-width="0.6" />
+      <circle cx="39.8" cy="18.9" r="1.5" fill="#FFFFFF" opacity="0.8" />
+    </svg>
+    <!-- 2027 Regal Champagne-Gold Crown for Saint Varun -->
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-ny-only pointer-events-none absolute z-20 -top-6 -right-3 w-13 h-12 rotate-[15deg] drop-shadow-[0_5px_14px_rgba(251,191,36,0.42)]',
+        className,
+      ]}
+      viewBox="0 0 56 44"
+      fill="none"
+    >
+      <defs>
+        <linearGradient id={`ny-crown-grad-${uid}`} x1="8" y1="8" x2="48" y2="38" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FEF3C7" />
+          <stop offset="45%" stop-color="#FBBF24" />
+          <stop offset="100%" stop-color="#B45309" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M8 34 L4 14 L18 22 L28 6 L38 22 L52 14 L48 34 Z"
+        fill={`url(#ny-crown-grad-${uid})`}
+        stroke="#92400E"
+        stroke-width="1"
+        stroke-linejoin="round"
+      />
+      <rect x="8" y="32" width="40" height="6" rx="2.5" fill="#D97706" stroke="#78350F" stroke-width="0.8" />
+      <!-- Gem Accents -->
+      <circle cx="28" cy="25" r="3" fill="#22D3EE" stroke="#FEF3C7" stroke-width="0.8" class="holiday-twinkle" />
+      <circle cx="17" cy="28" r="2.2" fill="#A78BFA" stroke="#FEF3C7" stroke-width="0.7" />
+      <circle cx="39" cy="28" r="2.2" fill="#A78BFA" stroke="#FEF3C7" stroke-width="0.7" />
+      <!-- Peak Pearls -->
+      <circle cx="4" cy="13" r="2.2" fill="#FEF3C7" />
+      <circle cx="28" cy="5" r="2.8" fill="#FFFBEB" class="holiday-twinkle" />
+      <circle cx="52" cy="13" r="2.2" fill="#FEF3C7" />
+    </svg>
+  </>
+)}
+
+{variant === 'hat-logo' && (
+  <>
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-xmas-only pointer-events-none absolute -top-3.5 -left-2.5 w-6 h-6 -rotate-[16deg] drop-shadow-[0_2px_4px_rgba(0,0,0,0.5)]',
+        className,
+      ]}
+      viewBox="0 0 48 48"
+      fill="none"
+    >
+      <path
+        d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z"
+        fill="#DC2626"
+      />
+      <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill="#FAF7F2" />
+      <circle cx="41.2" cy="20.4" r="4.8" fill="#FDE68A" />
+    </svg>
+    <!-- 2027 Mini Champagne-Gold Crown on Logo -->
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-ny-only pointer-events-none absolute -top-3.5 -left-2 w-5.5 h-5 -rotate-[14deg] drop-shadow-[0_2px_6px_rgba(251,191,36,0.5)]',
+        className,
+      ]}
+      viewBox="0 0 48 36"
+      fill="none"
+    >
+      <path d="M6 28 L3 10 L16 18 L24 4 L32 18 L45 10 L42 28 Z" fill="#FBBF24" stroke="#92400E" stroke-width="1.2" stroke-linejoin="round" />
+      <rect x="6" y="27" width="36" height="5" rx="2" fill="#D97706" />
+      <circle cx="24" cy="20" r="2.6" fill="#22D3EE" />
+    </svg>
+  </>
+)}
+
+{variant === 'holly' && (
+  <>
+    <svg
+      aria-hidden="true"
+      class:list={['holiday-xmas-only shrink-0 w-5 h-5 inline-block', className]}
+      viewBox="0 0 24 24"
+      fill="none"
+    >
+      <path d="M12 13C9.5 10.2 5.5 9.6 3 11.5C4.5 13.5 5 15.2 4 17.5C6.8 17.2 9.5 16 12 13Z" fill="#059669" />
+      <path d="M12 13C14.5 10.2 18.5 9.6 21 11.5C19.5 13.5 19 15.2 20 17.5C17.2 17.2 14.5 16 12 13Z" fill="#10B981" />
+      <path d="M12 12C10.5 8.8 10.5 5.5 12 3C13.5 5.5 13.5 8.8 12 12Z" fill="#047857" />
+      <circle cx="12" cy="13.2" r="2.1" fill="#DC2626" />
+      <circle cx="10.1" cy="15.1" r="1.6" fill="#EF4444" />
+      <circle cx="13.9" cy="15.1" r="1.6" fill="#EF4444" />
+      <circle cx="11.5" cy="12.6" r="0.55" fill="#FECACA" />
+    </svg>
+    <!-- 2027 Twin 4-Point Champagne-Gold & Ice-Cyan Sparkle Crest -->
+    <svg
+      aria-hidden="true"
+      class:list={['holiday-ny-only shrink-0 w-5 h-5 inline-block', className]}
+      viewBox="0 0 24 24"
+      fill="none"
+    >
+      <path d="M10.5 2 L12.3 8.2 L18.5 10 L12.3 11.8 L10.5 18 L8.7 11.8 L2.5 10 L8.7 8.2 Z" fill="#FBBF24" stroke="#B45309" stroke-width="0.6" class="holiday-twinkle" />
+      <path d="M18.5 13 L19.5 16.5 L23 17.5 L19.5 18.5 L18.5 22 L17.5 18.5 L14 17.5 L17.5 16.5 Z" fill="#22D3EE" class="holiday-twinkle" style="animation-delay:0.8s;" />
+    </svg>
+  </>
+)}
+
+{variant === 'fairy-lights' && (
+  <>
+    <div
+      aria-hidden="true"
+      class="holiday-xmas-block pointer-events-none relative w-full h-4 overflow-hidden -mb-1.5"
+    >
+      <svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1200 24" fill="none">
+        <path
+          d="M0 4 Q 60 15 120 4 T 240 4 T 360 4 T 480 4 T 600 4 T 720 4 T 840 4 T 960 4 T 1080 4 T 1200 4"
+          stroke="currentColor"
+          class="text-emerald-800/40 dark:text-amber-200/30"
+          stroke-width="1.5"
+        />
+        {[
+          { x: 60, c: '#DC2626', d: '0s' },
+          { x: 180, c: '#F59E0B', d: '0.5s' },
+          { x: 300, c: '#059669', d: '1.0s' },
+          { x: 420, c: '#FBBF24', d: '1.5s' },
+          { x: 540, c: '#DC2626', d: '0.3s' },
+          { x: 660, c: '#059669', d: '0.8s' },
+          { x: 780, c: '#F59E0B', d: '1.3s' },
+          { x: 900, c: '#DC2626', d: '1.8s' },
+          { x: 1020, c: '#059669', d: '0.6s' },
+          { x: 1140, c: '#FBBF24', d: '1.1s' },
+        ].map((b) => (
+          <g class="holiday-bulb" style={`animation-delay: ${b.d};`}>
+            <circle cx={b.x} cy="12" r="7.5" fill={b.c} opacity="0.28" />
+            <circle cx={b.x} cy="12" r="3.4" fill={b.c} />
+            <circle cx={b.x - 0.8} cy="11" r="1" fill="#FFFFFF" opacity="0.7" />
+          </g>
+        ))}
+      </svg>
+    </div>
+    <!-- 2027 Champagne Gold, Warm Pearl, Starlight Violet & Ice Cyan Garland -->
+    <div
+      aria-hidden="true"
+      class="holiday-ny-block pointer-events-none relative w-full h-4 overflow-hidden -mb-1.5"
+    >
+      <svg class="w-full h-full" preserveAspectRatio="none" viewBox="0 0 1200 24" fill="none">
+        <path
+          d="M0 4 Q 60 15 120 4 T 240 4 T 360 4 T 480 4 T 600 4 T 720 4 T 840 4 T 960 4 T 1080 4 T 1200 4"
+          stroke="currentColor"
+          class="text-violet-700/35 dark:text-amber-200/30"
+          stroke-width="1.5"
+        />
+        {[
+          { x: 60, c: '#FBBF24', d: '0s' },
+          { x: 180, c: '#FB7185', d: '0.5s' },
+          { x: 300, c: '#A78BFA', d: '1.0s' },
+          { x: 420, c: '#22D3EE', d: '1.5s' },
+          { x: 540, c: '#FBBF24', d: '0.3s' },
+          { x: 660, c: '#FB7185', d: '0.8s' },
+          { x: 780, c: '#22D3EE', d: '1.3s' },
+          { x: 900, c: '#FEF3C7', d: '1.8s' },
+          { x: 1020, c: '#FB7185', d: '0.6s' },
+          { x: 1140, c: '#A78BFA', d: '1.1s' },
+        ].map((b) => (
+          <g class="holiday-bulb" style={`animation-delay: ${b.d};`}>
+            <circle cx={b.x} cy="12" r="7.5" fill={b.c} opacity="0.28" />
+            <circle cx={b.x} cy="12" r="3.2" fill={b.c} />
+            <circle cx={b.x - 0.8} cy="11" r="1" fill="#FFFFFF" opacity="0.75" />
+          </g>
+        ))}
+      </svg>
+    </div>
+  </>
+)}
+
+{variant === 'hero-crest' && (
+  <>
+    <div
+      aria-label="Merry Christmas"
+      class:list={[
+        'holiday-xmas-block relative select-none rounded-2xl border border-red-600/25 dark:border-amber-300/30 bg-gradient-to-br from-red-50/95 via-amber-50/90 to-emerald-50/90 dark:from-red-950/[0.42] dark:via-[#171216]/95 dark:to-emerald-950/[0.38] shadow-[0_12px_32px_-10px_rgba(185,28,28,0.18),0_0_0_1px_rgba(217,119,6,0.12)] dark:shadow-[0_14px_40px_-14px_rgba(0,0,0,0.8),0_0_36px_-12px_rgba(245,158,11,0.34)] p-5 overflow-visible',
+        className,
+      ]}
+    >
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden">
+        <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-amber-400/[0.22] dark:bg-amber-300/[0.16] blur-2xl"></div>
+        <div class="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-red-500/[0.16] dark:bg-red-500/[0.18] blur-2xl"></div>
+        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-red-500/80 via-amber-400/90 to-emerald-500/80"></div>
+      </div>
+
+      <svg
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-6 -right-3 w-14 h-14 rotate-[16deg] drop-shadow-[0_6px_14px_rgba(0,0,0,0.4)] z-20"
+        viewBox="0 0 48 48"
+        fill="none"
+      >
+        <defs>
+          <linearGradient id={`hat-red-hero-${uid}`} x1="8" y1="10" x2="36" y2="34" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#F87171" />
+            <stop offset="50%" stop-color="#DC2626" />
+            <stop offset="100%" stop-color="#991B1B" />
+          </linearGradient>
+        </defs>
+        <path d="M7 33C9.6 18 20.5 8.5 33.8 11.4C38.1 12.3 41.2 15.6 42.1 20C38 17.8 33 18.2 30 22.3C27.8 25.4 27.9 29.4 28.5 33H7Z" fill={`url(#hat-red-hero-${uid})`} />
+        <path d="M13 22C17.2 15.2 24.4 12.2 31.8 13.4" stroke="#FECACA" stroke-width="1.8" stroke-linecap="round" opacity="0.6" />
+        <rect x="4" y="30.5" width="27.5" height="7" rx="3.5" fill="#FAF7F2" stroke="#D6C7B2" stroke-width="0.9" />
+        <circle cx="8" cy="34" r="2.6" fill="#FFFFFF" />
+        <circle cx="16" cy="33.6" r="2.8" fill="#FFFFFF" opacity="0.9" />
+        <circle cx="24" cy="34" r="2.6" fill="#FFFFFF" opacity="0.85" />
+        <circle cx="41.2" cy="20.4" r="5" fill="#FDE68A" stroke="#D97706" stroke-width="0.6" />
+        <circle cx="39.8" cy="18.8" r="1.6" fill="#FFFFFF" opacity="0.8" />
+      </svg>
+
+      <svg
+        aria-hidden="true"
+        class="holiday-snowman-sway pointer-events-none absolute -top-9 -left-4 w-13 h-15 drop-shadow-[0_6px_14px_rgba(0,0,0,0.45)] z-20"
+        viewBox="0 0 64 76"
+        fill="none"
+      >
+        <defs>
+          <radialGradient id={`sm-hero-snow-${uid}`} cx="38%" cy="32%" r="68%">
+            <stop offset="0%" stop-color="#FFFFFF" />
+            <stop offset="72%" stop-color="#F1F5F9" />
+            <stop offset="100%" stop-color="#CBD5E1" />
+          </radialGradient>
+        </defs>
+        <ellipse cx="32" cy="70" rx="19" ry="4" fill="#FFFFFF" opacity="0.22" />
+        <circle cx="32" cy="54" r="15.5" fill={`url(#sm-hero-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
+        <circle cx="32" cy="31" r="11" fill={`url(#sm-hero-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
+        <path d="M18 47 L8 39 M11 41 L9 36" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M46 47 L56 38 M52 41 L55 34" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" />
+        <path d="M56 33 L57.5 36.2 L61 36.7 L58.4 39 L59 42.4 L56 40.7 L53 42.4 L53.6 39 L51 36.7 L54.5 36.2 Z" fill="#FDE68A" class="holiday-twinkle" />
+        <rect x="21" y="38.5" width="22" height="5.2" rx="2.6" fill="#DC2626" />
+        <path d="M36 42.5 L40 54 L34 53 L31.5 43 Z" fill="#B91C1C" />
+        <path d="M25 38.8 V43.4 M31 38.8 V43.4 M37 38.8 V43.4" stroke="#FDE68A" stroke-width="1.3" opacity="0.85" />
+        <circle cx="32" cy="49" r="1.8" fill="#1E293B" />
+        <circle cx="32" cy="56" r="1.8" fill="#1E293B" />
+        <circle cx="32" cy="63" r="1.8" fill="#1E293B" />
+        <circle cx="28" cy="29" r="1.7" fill="#0F172A" />
+        <circle cx="36" cy="29" r="1.7" fill="#0F172A" />
+        <circle cx="25" cy="32.5" r="2.2" fill="#FB7185" opacity="0.45" />
+        <circle cx="39" cy="32.5" r="2.2" fill="#FB7185" opacity="0.45" />
+        <path d="M32 30.8 L42 33.2 L32 34.4 Z" fill="#F97316" stroke="#EA580C" stroke-width="0.6" />
+        <path d="M28.5 35.5 Q32 38 35.5 35.5" stroke="#1E293B" stroke-width="1.3" stroke-linecap="round" fill="none" />
+        <rect x="20" y="18.5" width="24" height="3.6" rx="1.8" fill="#1E293B" />
+        <rect x="23.5" y="7" width="17" height="12.5" rx="2.4" fill="#0F172A" />
+        <rect x="23.5" y="15.5" width="17" height="3" fill="#DC2626" />
+        <circle cx="37.5" cy="17" r="2" fill="#10B981" />
+        <circle cx="39.5" cy="18.2" r="1.6" fill="#EF4444" />
+      </svg>
+
+      <div class="relative z-10 flex items-center gap-4">
+        <div class="shrink-0 relative w-16 h-20 flex items-center justify-center">
+          <svg class="w-16 h-20 drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]" viewBox="0 0 64 80" fill="none">
+            <defs>
+              <linearGradient id="agy-tree-pine" x1="32" y1="14" x2="32" y2="68" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#34D399" />
+                <stop offset="55%" stop-color="#059669" />
+                <stop offset="100%" stop-color="#065F46" />
+              </linearGradient>
+              <linearGradient id="agy-tree-star" x1="32" y1="2" x2="32" y2="16" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#FEF3C7" />
+                <stop offset="100%" stop-color="#F59E0B" />
+              </linearGradient>
+            </defs>
+            <circle cx="32" cy="9" r="8" fill="#FBBF24" opacity="0.22" class="holiday-twinkle" />
+            <path d="M32 2L34.3 6.8L39.6 7.5L35.7 11.2L36.7 16.4L32 13.8L27.3 16.4L28.3 11.2L24.4 7.5L29.7 6.8L32 2Z" fill="url(#agy-tree-star)" />
+            <path d="M32 14L47 34H17L32 14Z" fill="url(#agy-tree-pine)" />
+            <path d="M32 26L52 49H12L32 26Z" fill="url(#agy-tree-pine)" />
+            <path d="M32 39L57 65H7L32 39Z" fill="url(#agy-tree-pine)" />
+            <path d="M22 31C27 34 37 34 42 31" stroke="#FDE68A" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
+            <path d="M17 45C25 49 39 49 47 45" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
+            <path d="M12 60C23 65 41 65 52 60" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
+            <circle cx="28" cy="27" r="2.3" fill="#EF4444" class="holiday-twinkle" />
+            <circle cx="38" cy="37" r="2.5" fill="#FBBF24" class="holiday-twinkle" style="animation-delay:0.6s;" />
+            <circle cx="24" cy="43" r="2.4" fill="#EF4444" class="holiday-twinkle" style="animation-delay:1.1s;" />
+            <circle cx="34" cy="54" r="2.7" fill="#FDE68A" class="holiday-twinkle" style="animation-delay:0.3s;" />
+            <circle cx="44" cy="57" r="2.4" fill="#EF4444" class="holiday-twinkle" style="animation-delay:0.9s;" />
+            <circle cx="20" cy="57" r="2.3" fill="#FBBF24" class="holiday-twinkle" style="animation-delay:1.4s;" />
+            <rect x="27.5" y="65" width="9" height="10" rx="2" fill="#92400E" />
+          </svg>
+        </div>
+
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono-telemetry font-semibold uppercase tracking-wider bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/30">
+            <span>✦</span>
+            <span>HOLIDAY EDITION · 2026</span>
+          </div>
+          <div class="holiday-title-gradient font-serif italic text-2xl md:text-[28px] font-bold tracking-tight leading-tight">
+            Merry Christmas
+          </div>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            “A holiday reset, on us” · May your Gemini quota stay full &amp; green 🎄✨
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Starlight Champagne 2027 New Year Hero Centerpiece -->
+    <div
+      aria-label="New Year 2027"
+      class:list={[
+        'holiday-ny-block relative select-none rounded-2xl border border-amber-500/35 dark:border-amber-300/30 bg-gradient-to-br from-amber-50/95 via-violet-50/90 to-cyan-50/88 dark:from-[#171226]/95 dark:via-[#141320]/96 dark:to-[#0f1c24]/95 shadow-[0_12px_32px_-10px_rgba(124,58,237,0.16),0_0_0_1px_rgba(217,119,6,0.14)] dark:shadow-[0_14px_40px_-14px_rgba(0,0,0,0.8),0_0_38px_-12px_rgba(251,191,36,0.28)] p-5 overflow-visible',
+        className,
+      ]}
+    >
+      <!-- Soft inner starlight aura -->
+      <div aria-hidden="true" class="pointer-events-none absolute inset-0 rounded-2xl overflow-hidden">
+        <div class="absolute -top-10 -right-10 w-40 h-40 rounded-full bg-amber-400/[0.24] dark:bg-amber-300/[0.20] blur-2xl"></div>
+        <div class="absolute -bottom-10 -left-10 w-40 h-40 rounded-full bg-violet-500/[0.16] dark:bg-violet-500/[0.22] blur-2xl"></div>
+        <div class="absolute top-6 left-1/3 w-28 h-28 rounded-full bg-rose-400/[0.14] dark:bg-rose-400/[0.18] blur-2xl"></div>
+        <div class="absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-violet-500/85 via-rose-400/90 to-amber-400/95"></div>
+      </div>
+
+      <!-- Corner Champagne Party Hat (top-right) -->
+      <svg
+        aria-hidden="true"
+        class="pointer-events-none absolute -top-6 -right-3 w-12 h-12 rotate-[16deg] drop-shadow-[0_6px_14px_rgba(0,0,0,0.4)] z-20"
+        viewBox="0 0 48 48"
+        fill="none"
+      >
+        <defs>
+          <linearGradient id={`ny-hero-hat-${uid}`} x1="10" y1="36" x2="34" y2="8" gradientUnits="userSpaceOnUse">
+            <stop offset="0%" stop-color="#5B21B6" />
+            <stop offset="55%" stop-color="#7C3AED" />
+            <stop offset="100%" stop-color="#A78BFA" />
+          </linearGradient>
+        </defs>
+        <path d="M10 35 L24 9 L37 35 Z" fill={`url(#ny-hero-hat-${uid})`} stroke="#B45309" stroke-width="0.9" />
+        <path d="M14.5 28 L31.2 21.5 M17.5 22 L28.2 17.5" stroke="#FDE68A" stroke-width="2.1" stroke-linecap="round" />
+        <rect x="7" y="33" width="33" height="5.5" rx="2.75" fill="#FBBF24" stroke="#92400E" stroke-width="0.7" />
+        <path d="M24 1.5 L25.8 6.8 L31 8.5 L25.8 10.2 L24 15.5 L22.2 10.2 L17 8.5 L22.2 6.8 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="0.6" class="holiday-twinkle" />
+      </svg>
+
+      <!-- Mini Starburst Firework Accent (top-left) -->
+      <svg
+        aria-hidden="true"
+        class="ny-float pointer-events-none absolute -top-7 -left-3 w-12 h-12 drop-shadow-[0_4px_12px_rgba(251,191,36,0.45)] z-20"
+        viewBox="0 0 48 48"
+        fill="none"
+      >
+        <circle cx="24" cy="24" r="14" stroke="#FBBF24" stroke-width="1" stroke-dasharray="2 4" opacity="0.55" />
+        <path d="M24 5 L27 18 L40 24 L27 30 L24 43 L21 30 L8 24 L21 18 Z" fill="#FDE68A" stroke="#D97706" stroke-width="0.8" class="holiday-twinkle" />
+        <circle cx="12" cy="12" r="2" fill="#22D3EE" />
+        <circle cx="37" cy="11" r="1.8" fill="#A78BFA" />
+        <circle cx="36" cy="36" r="1.8" fill="#FBBF24" />
+      </svg>
+
+      <div class="relative z-10 flex items-center gap-4">
+        <!-- Gilded 2027 Orbital Ring & Firework Emblem -->
+        <div class="shrink-0 relative w-16 h-20 flex items-center justify-center">
+          <svg class="w-16 h-20 drop-shadow-[0_4px_14px_rgba(251,191,36,0.32)]" viewBox="0 0 64 80" fill="none">
+            <defs>
+              <linearGradient id={`ny-ring-${uid}`} x1="8" y1="16" x2="56" y2="68" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stop-color="#A78BFA" />
+                <stop offset="50%" stop-color="#FBBF24" />
+                <stop offset="100%" stop-color="#22D3EE" />
+              </linearGradient>
+            </defs>
+            <!-- Top Firework Burst -->
+            <g class="ny-burst-bloom">
+              <circle cx="32" cy="18" r="11" fill="#FB7185" opacity="0.18" />
+              <circle cx="32" cy="18" r="8" fill="#FBBF24" opacity="0.22" />
+              <line x1="32" y1="3" x2="32" y2="11" stroke="#FBBF24" stroke-width="1.9" stroke-linecap="round" />
+              <line x1="19" y1="8" x2="25" y2="14" stroke="#FB7185" stroke-width="1.7" stroke-linecap="round" />
+              <line x1="45" y1="8" x2="39" y2="14" stroke="#22D3EE" stroke-width="1.7" stroke-linecap="round" />
+              <line x1="15" y1="19" x2="22" y2="19" stroke="#C084FC" stroke-width="1.6" stroke-linecap="round" />
+              <line x1="49" y1="19" x2="42" y2="19" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" />
+              <circle cx="32" cy="18" r="3" fill="#FEF3C7" stroke="#D97706" stroke-width="0.8" />
+            </g>
+            <!-- Gilded 2027 Orbital Medallion -->
+            <circle cx="32" cy="50" r="22" fill="rgba(251,191,36,0.08)" stroke={`url(#ny-ring-${uid})`} stroke-width="2" />
+            <circle cx="32" cy="50" r="17.5" stroke="#FBBF24" stroke-width="0.8" stroke-dasharray="3 3" opacity="0.65" />
+            <text
+              x="32"
+              y="55"
+              text-anchor="middle"
+              font-family="ui-monospace, SFMono-Regular, Menlo, monospace"
+              font-size="13.5"
+              font-weight="800"
+              fill="currentColor"
+              class="text-amber-700 dark:text-amber-200"
+              letter-spacing="0.4"
+            >
+              2027
+            </text>
+          </svg>
+        </div>
+
+        <!-- Editorial New Year Typography + Live Local Countdown -->
+        <div class="min-w-0 flex-1 space-y-1.5">
+          <div
+            id="ny-crest-badge"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono-telemetry font-semibold uppercase tracking-wider bg-violet-500/12 text-violet-700 dark:text-amber-200 border border-violet-500/30 dark:border-amber-300/30"
+          >
+            <span>✦</span>
+            <span>NEW YEAR EDITION · 2027</span>
+          </div>
+          <div
+            id="ny-crest-title"
+            class="ny-title-gradient font-serif italic text-2xl md:text-[26px] font-bold tracking-tight leading-tight"
+          >
+            Happy New Year 2027
+          </div>
+          <div
+            id="ny-crest-countdown-wrap"
+            class="hidden items-center gap-1.5 px-2 py-0.5 rounded-md w-fit bg-amber-500/12 dark:bg-amber-400/15 border border-amber-500/30 text-[11px] font-mono-telemetry font-semibold text-amber-800 dark:text-amber-200"
+            aria-live="polite"
+          >
+            <span class="opacity-75">2027 IN</span>
+            <span id="ny-crest-countdown">--:--:--</span>
+          </div>
+          <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
+            Hello 2027 · May your Gemini quota stay full &amp; green ✨
+          </p>
+        </div>
+      </div>
+    </div>
+  </>
+)}
+
+{variant === 'snowman-card' && (
+  <>
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-xmas-only holiday-snowman-sway pointer-events-none absolute z-20 w-10 h-12 sm:w-11 sm:h-13 drop-shadow-[0_5px_12px_rgba(0,0,0,0.45)]',
+        snowmanCardPosClass,
+        className,
+      ]}
       viewBox="0 0 64 76"
       fill="none"
     >
       <defs>
-        <radialGradient id={`sm-hero-snow-${uid}`} cx="38%" cy="32%" r="68%">
+        <radialGradient id={`sm-card-snow-${uid}`} cx="38%" cy="30%" r="70%">
           <stop offset="0%" stop-color="#FFFFFF" />
           <stop offset="72%" stop-color="#F1F5F9" />
           <stop offset="100%" stop-color="#CBD5E1" />
         </radialGradient>
       </defs>
-      <ellipse cx="32" cy="70" rx="19" ry="4" fill="#FFFFFF" opacity="0.22" />
-      <circle cx="32" cy="54" r="15.5" fill={`url(#sm-hero-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
-      <circle cx="32" cy="31" r="11" fill={`url(#sm-hero-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
-      <path d="M18 47 L8 39 M11 41 L9 36" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" />
-      <path d="M46 47 L56 38 M52 41 L55 34" stroke="#92400E" stroke-width="2.2" stroke-linecap="round" />
-      <path d="M56 33 L57.5 36.2 L61 36.7 L58.4 39 L59 42.4 L56 40.7 L53 42.4 L53.6 39 L51 36.7 L54.5 36.2 Z" fill="#FDE68A" class="holiday-twinkle" />
-      <rect x="21" y="38.5" width="22" height="5.2" rx="2.6" fill="#DC2626" />
-      <path d="M36 42.5 L40 54 L34 53 L31.5 43 Z" fill="#B91C1C" />
-      <path d="M25 38.8 V43.4 M31 38.8 V43.4 M37 38.8 V43.4" stroke="#FDE68A" stroke-width="1.3" opacity="0.85" />
-      <circle cx="32" cy="49" r="1.8" fill="#1E293B" />
-      <circle cx="32" cy="56" r="1.8" fill="#1E293B" />
-      <circle cx="32" cy="63" r="1.8" fill="#1E293B" />
-      <circle cx="28" cy="29" r="1.7" fill="#0F172A" />
-      <circle cx="36" cy="29" r="1.7" fill="#0F172A" />
-      <circle cx="25" cy="32.5" r="2.2" fill="#FB7185" opacity="0.45" />
-      <circle cx="39" cy="32.5" r="2.2" fill="#FB7185" opacity="0.45" />
-      <path d="M32 30.8 L42 33.2 L32 34.4 Z" fill="#F97316" stroke="#EA580C" stroke-width="0.6" />
-      <path d="M28.5 35.5 Q32 38 35.5 35.5" stroke="#1E293B" stroke-width="1.3" stroke-linecap="round" fill="none" />
-      <rect x="20" y="18.5" width="24" height="3.6" rx="1.8" fill="#1E293B" />
-      <rect x="23.5" y="7" width="17" height="12.5" rx="2.4" fill="#0F172A" />
-      <rect x="23.5" y="15.5" width="17" height="3" fill="#DC2626" />
-      <circle cx="37.5" cy="17" r="2" fill="#10B981" />
-      <circle cx="39.5" cy="18.2" r="1.6" fill="#EF4444" />
+      <ellipse cx="32" cy="70" rx="18" ry="4" fill="#FFFFFF" opacity="0.2" />
+      <circle cx="32" cy="54" r="15" fill={`url(#sm-card-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
+      <circle cx="32" cy="31" r="10.8" fill={`url(#sm-card-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
+      <path d="M18 48 L9 40 M12 42 L10 37" stroke="#92400E" stroke-width="2.1" stroke-linecap="round" />
+      <path d="M46 48 L55 39 M51 42 L54 36" stroke="#92400E" stroke-width="2.1" stroke-linecap="round" />
+      <rect x="21.5" y="38.5" width="21" height="5" rx="2.5" fill="#059669" />
+      <path d="M35.5 42.5 L39.5 53.5 L33.8 52.5 L31.2 43 Z" fill="#047857" />
+      <path d="M25.5 38.8 V43.2 M31.5 38.8 V43.2 M37.5 38.8 V43.2" stroke="#FDE68A" stroke-width="1.25" opacity="0.88" />
+      <circle cx="32" cy="49.5" r="1.7" fill="#1E293B" />
+      <circle cx="32" cy="56" r="1.7" fill="#1E293B" />
+      <circle cx="32" cy="62.5" r="1.7" fill="#1E293B" />
+      <circle cx="28" cy="29" r="1.65" fill="#0F172A" />
+      <circle cx="36" cy="29" r="1.65" fill="#0F172A" />
+      <circle cx="25.2" cy="32.4" r="2.1" fill="#FB7185" opacity="0.45" />
+      <circle cx="38.8" cy="32.4" r="2.1" fill="#FB7185" opacity="0.45" />
+      <path d="M32 30.8 L41.5 33.1 L32 34.3 Z" fill="#F97316" stroke="#EA580C" stroke-width="0.6" />
+      <path d="M28.6 35.4 Q32 37.8 35.4 35.4" stroke="#1E293B" stroke-width="1.25" stroke-linecap="round" fill="none" />
+      <rect x="20.5" y="18.8" width="23" height="3.4" rx="1.7" fill="#1E293B" />
+      <rect x="24" y="8" width="16" height="11.8" rx="2.2" fill="#0F172A" />
+      <rect x="24" y="15.8" width="16" height="2.8" fill="#DC2626" />
+      <circle cx="37" cy="17.2" r="1.8" fill="#10B981" />
+      <circle cx="39" cy="18.2" r="1.5" fill="#EF4444" />
     </svg>
-
-    <div class="relative z-10 flex items-center gap-4">
-      <!-- Illustrated Champagne-Gold & Pine Christmas Tree Emblem -->
-      <div class="shrink-0 relative w-16 h-20 flex items-center justify-center">
-        <svg class="w-16 h-20 drop-shadow-[0_4px_14px_rgba(245,158,11,0.35)]" viewBox="0 0 64 80" fill="none">
-          <defs>
-            <linearGradient id="agy-tree-pine" x1="32" y1="14" x2="32" y2="68" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#34D399" />
-              <stop offset="55%" stop-color="#059669" />
-              <stop offset="100%" stop-color="#065F46" />
-            </linearGradient>
-            <linearGradient id="agy-tree-star" x1="32" y1="2" x2="32" y2="16" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stop-color="#FEF3C7" />
-              <stop offset="100%" stop-color="#F59E0B" />
-            </linearGradient>
-          </defs>
-          <!-- Glowing Top Star -->
-          <circle cx="32" cy="9" r="8" fill="#FBBF24" opacity="0.22" class="holiday-twinkle" />
-          <path d="M32 2L34.3 6.8L39.6 7.5L35.7 11.2L36.7 16.4L32 13.8L27.3 16.4L28.3 11.2L24.4 7.5L29.7 6.8L32 2Z" fill="url(#agy-tree-star)" />
-          <!-- Layered Pine Tiers -->
-          <path d="M32 14L47 34H17L32 14Z" fill="url(#agy-tree-pine)" />
-          <path d="M32 26L52 49H12L32 26Z" fill="url(#agy-tree-pine)" />
-          <path d="M32 39L57 65H7L32 39Z" fill="url(#agy-tree-pine)" />
-          <!-- Golden Garland Arcs -->
-          <path d="M22 31C27 34 37 34 42 31" stroke="#FDE68A" stroke-width="1.4" stroke-linecap="round" opacity="0.85" />
-          <path d="M17 45C25 49 39 49 47 45" stroke="#FDE68A" stroke-width="1.5" stroke-linecap="round" opacity="0.85" />
-          <path d="M12 60C23 65 41 65 52 60" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" opacity="0.85" />
-          <!-- Ruby & Gold Baubles -->
-          <circle cx="28" cy="27" r="2.3" fill="#EF4444" class="holiday-twinkle" />
-          <circle cx="38" cy="37" r="2.5" fill="#FBBF24" class="holiday-twinkle" style="animation-delay:0.6s;" />
-          <circle cx="24" cy="43" r="2.4" fill="#EF4444" class="holiday-twinkle" style="animation-delay:1.1s;" />
-          <circle cx="34" cy="54" r="2.7" fill="#FDE68A" class="holiday-twinkle" style="animation-delay:0.3s;" />
-          <circle cx="44" cy="57" r="2.4" fill="#EF4444" class="holiday-twinkle" style="animation-delay:0.9s;" />
-          <circle cx="20" cy="57" r="2.3" fill="#FBBF24" class="holiday-twinkle" style="animation-delay:1.4s;" />
-          <!-- Trunk -->
-          <rect x="27.5" y="65" width="9" height="10" rx="2" fill="#92400E" />
-        </svg>
-      </div>
-
-      <!-- Editorial Merry Christmas Typography -->
-      <div class="min-w-0 flex-1 space-y-1.5">
-        <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono-telemetry font-semibold uppercase tracking-wider bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/30">
-          <span>✦</span>
-          <span>HOLIDAY EDITION · 2026</span>
-        </div>
-        <div class="holiday-title-gradient font-serif italic text-2xl md:text-[28px] font-bold tracking-tight leading-tight">
-          Merry Christmas
-        </div>
-        <p class="text-xs text-[var(--text-secondary)] leading-relaxed">
-          “A holiday reset, on us” · May your Gemini quota stay full &amp; green 🎄✨
-        </p>
-      </div>
-    </div>
-  </div>
-)}
-
-{variant === 'snowman-card' && (
-  <svg
-    aria-hidden="true"
-    class:list={[
-      'holiday-only holiday-snowman-sway pointer-events-none absolute z-20 w-10 h-12 sm:w-11 sm:h-13 drop-shadow-[0_5px_12px_rgba(0,0,0,0.45)]',
-      snowmanCardPosClass,
-      className,
-    ]}
-    viewBox="0 0 64 76"
-    fill="none"
-  >
-    <defs>
-      <radialGradient id={`sm-card-snow-${uid}`} cx="38%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#FFFFFF" />
-        <stop offset="72%" stop-color="#F1F5F9" />
-        <stop offset="100%" stop-color="#CBD5E1" />
-      </radialGradient>
-    </defs>
-    <ellipse cx="32" cy="70" rx="18" ry="4" fill="#FFFFFF" opacity="0.2" />
-    <!-- Snowman Lower & Upper Bodies -->
-    <circle cx="32" cy="54" r="15" fill={`url(#sm-card-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
-    <circle cx="32" cy="31" r="10.8" fill={`url(#sm-card-snow-${uid})`} stroke="#B8A992" stroke-width="1" />
-    <!-- Twig Arms -->
-    <path d="M18 48 L9 40 M12 42 L10 37" stroke="#92400E" stroke-width="2.1" stroke-linecap="round" />
-    <path d="M46 48 L55 39 M51 42 L54 36" stroke="#92400E" stroke-width="2.1" stroke-linecap="round" />
-    <!-- Emerald & Gold Scarf -->
-    <rect x="21.5" y="38.5" width="21" height="5" rx="2.5" fill="#059669" />
-    <path d="M35.5 42.5 L39.5 53.5 L33.8 52.5 L31.2 43 Z" fill="#047857" />
-    <path d="M25.5 38.8 V43.2 M31.5 38.8 V43.2 M37.5 38.8 V43.2" stroke="#FDE68A" stroke-width="1.25" opacity="0.88" />
-    <!-- Coal Buttons -->
-    <circle cx="32" cy="49.5" r="1.7" fill="#1E293B" />
-    <circle cx="32" cy="56" r="1.7" fill="#1E293B" />
-    <circle cx="32" cy="62.5" r="1.7" fill="#1E293B" />
-    <!-- Face: Eyes, Rosy Cheeks, Carrot Nose, Smile -->
-    <circle cx="28" cy="29" r="1.65" fill="#0F172A" />
-    <circle cx="36" cy="29" r="1.65" fill="#0F172A" />
-    <circle cx="25.2" cy="32.4" r="2.1" fill="#FB7185" opacity="0.45" />
-    <circle cx="38.8" cy="32.4" r="2.1" fill="#FB7185" opacity="0.45" />
-    <path d="M32 30.8 L41.5 33.1 L32 34.3 Z" fill="#F97316" stroke="#EA580C" stroke-width="0.6" />
-    <path d="M28.6 35.4 Q32 37.8 35.4 35.4" stroke="#1E293B" stroke-width="1.25" stroke-linecap="round" fill="none" />
-    <!-- Classic Top Hat with Crimson Ribbon & Holly -->
-    <rect x="20.5" y="18.8" width="23" height="3.4" rx="1.7" fill="#1E293B" />
-    <rect x="24" y="8" width="16" height="11.8" rx="2.2" fill="#0F172A" />
-    <rect x="24" y="15.8" width="16" height="2.8" fill="#DC2626" />
-    <circle cx="37" cy="17.2" r="1.8" fill="#10B981" />
-    <circle cx="39" cy="18.2" r="1.5" fill="#EF4444" />
-  </svg>
+    <!-- 2027 Champagne & Violet Starburst Firework Cluster Ornament -->
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-ny-only ny-float pointer-events-none absolute z-20 w-9 h-9 sm:w-10 sm:h-10 drop-shadow-[0_4px_12px_rgba(251,191,36,0.38)]',
+        snowmanCardPosClass,
+        className,
+      ]}
+      viewBox="0 0 48 48"
+      fill="none"
+    >
+      <circle cx="24" cy="24" r="16" stroke="#A78BFA" stroke-width="0.9" stroke-dasharray="2 5" opacity="0.55" />
+      <g class="holiday-twinkle">
+        <line x1="24" y1="6" x2="24" y2="14" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="24" y1="34" x2="24" y2="42" stroke="#FBBF24" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="6" y1="24" x2="14" y2="24" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="34" y1="24" x2="42" y2="24" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="11.5" y1="11.5" x2="17" y2="17" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="31" y1="31" x2="36.5" y2="36.5" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="36.5" y1="11.5" x2="31" y2="17" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="17" y1="31" x2="11.5" y2="36.5" stroke="#FDE68A" stroke-width="1.6" stroke-linecap="round" />
+      </g>
+      <path d="M24 14 L26.5 21.5 L34 24 L26.5 26.5 L24 34 L21.5 26.5 L14 24 L21.5 21.5 Z" fill="#FEF3C7" stroke="#B45309" stroke-width="0.7" />
+    </svg>
+  </>
 )}
 
 {variant === 'snowman-mini' && (
-  <svg
-    aria-hidden="true"
-    class:list={[
-      'holiday-only holiday-snowman-sway shrink-0 w-6 h-7 inline-block drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]',
-      className,
-    ]}
-    viewBox="0 0 40 48"
-    fill="none"
-  >
-    <defs>
-      <radialGradient id={`sm-mini-snow-${uid}`} cx="38%" cy="30%" r="70%">
-        <stop offset="0%" stop-color="#FFFFFF" />
-        <stop offset="75%" stop-color="#F1F5F9" />
-        <stop offset="100%" stop-color="#CBD5E1" />
-      </radialGradient>
-    </defs>
-    <circle cx="20" cy="34" r="10.2" fill={`url(#sm-mini-snow-${uid})`} stroke="#B8A992" stroke-width="0.9" />
-    <circle cx="20" cy="19" r="7.4" fill={`url(#sm-mini-snow-${uid})`} stroke="#B8A992" stroke-width="0.9" />
-    <path d="M10.5 30 L5 25 M29.5 30 L35 25" stroke="#92400E" stroke-width="1.6" stroke-linecap="round" />
-    <!-- Red Festive Scarf -->
-    <rect x="13" y="24" width="14" height="3.6" rx="1.8" fill="#DC2626" />
-    <path d="M22.5 27 L25 34.5 L21 34 L19.8 27 Z" fill="#B91C1C" />
-    <circle cx="20" cy="31.5" r="1.2" fill="#1E293B" />
-    <circle cx="20" cy="36.2" r="1.2" fill="#1E293B" />
-    <circle cx="17.5" cy="17.8" r="1.2" fill="#0F172A" />
-    <circle cx="22.5" cy="17.8" r="1.2" fill="#0F172A" />
-    <path d="M20 19 L26.5 20.6 L20 21.6 Z" fill="#F97316" />
-    <!-- Cozy Red Santa Beanie -->
-    <path d="M13 13.5 C14.5 6.5 24.5 5 28 12.5 Z" fill="#DC2626" />
-    <rect x="12" y="12" width="16" height="3.2" rx="1.6" fill="#FAF7F2" stroke="#D6C7B2" stroke-width="0.6" />
-    <circle cx="28.5" cy="11.5" r="2.2" fill="#FDE68A" />
-  </svg>
+  <>
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-xmas-only holiday-snowman-sway shrink-0 w-6 h-7 inline-block drop-shadow-[0_2px_6px_rgba(0,0,0,0.35)]',
+        className,
+      ]}
+      viewBox="0 0 40 48"
+      fill="none"
+    >
+      <defs>
+        <radialGradient id={`sm-mini-snow-${uid}`} cx="38%" cy="30%" r="70%">
+          <stop offset="0%" stop-color="#FFFFFF" />
+          <stop offset="75%" stop-color="#F1F5F9" />
+          <stop offset="100%" stop-color="#CBD5E1" />
+        </radialGradient>
+      </defs>
+      <circle cx="20" cy="34" r="10.2" fill={`url(#sm-mini-snow-${uid})`} stroke="#B8A992" stroke-width="0.9" />
+      <circle cx="20" cy="19" r="7.4" fill={`url(#sm-mini-snow-${uid})`} stroke="#B8A992" stroke-width="0.9" />
+      <path d="M10.5 30 L5 25 M29.5 30 L35 25" stroke="#92400E" stroke-width="1.6" stroke-linecap="round" />
+      <rect x="13" y="24" width="14" height="3.6" rx="1.8" fill="#DC2626" />
+      <path d="M22.5 27 L25 34.5 L21 34 L19.8 27 Z" fill="#B91C1C" />
+      <circle cx="20" cy="31.5" r="1.2" fill="#1E293B" />
+      <circle cx="20" cy="36.2" r="1.2" fill="#1E293B" />
+      <circle cx="17.5" cy="17.8" r="1.2" fill="#0F172A" />
+      <circle cx="22.5" cy="17.8" r="1.2" fill="#0F172A" />
+      <path d="M20 19 L26.5 20.6 L20 21.6 Z" fill="#F97316" />
+      <path d="M13 13.5 C14.5 6.5 24.5 5 28 12.5 Z" fill="#DC2626" />
+      <rect x="12" y="12" width="16" height="3.2" rx="1.6" fill="#FAF7F2" stroke="#D6C7B2" stroke-width="0.6" />
+      <circle cx="28.5" cy="11.5" r="2.2" fill="#FDE68A" />
+    </svg>
+    <!-- 2027 Delicate Twin Gold-Cyan Sparkle Burst -->
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-ny-only shrink-0 w-5 h-5 inline-block drop-shadow-[0_2px_6px_rgba(251,191,36,0.4)]',
+        className,
+      ]}
+      viewBox="0 0 28 28"
+      fill="none"
+    >
+      <path d="M12 2 L14.2 9.2 L21.5 11.5 L14.2 13.8 L12 21 L9.8 13.8 L2.5 11.5 L9.8 9.2 Z" fill="#FBBF24" stroke="#B45309" stroke-width="0.6" class="holiday-twinkle" />
+      <path d="M21 15 L22.2 18.8 L26 20 L22.2 21.2 L21 25 L19.8 21.2 L16 20 L19.8 18.8 Z" fill="#22D3EE" class="holiday-twinkle" style="animation-delay:0.6s;" />
+      <circle cx="21" cy="7" r="1.4" fill="#A78BFA" />
+    </svg>
+  </>
 )}
 
 {variant === 'snowman-side' && (
-  <svg
-    aria-hidden="true"
-    class:list={[
-      'holiday-only holiday-snowman-sway pointer-events-none w-16 h-20 drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]',
-      className,
-    ]}
-    viewBox="0 0 80 96"
-    fill="none"
-  >
-    <defs>
-      <radialGradient id={`sm-side-snow-${uid}`} cx="36%" cy="30%" r="72%">
-        <stop offset="0%" stop-color="#FFFFFF" />
-        <stop offset="70%" stop-color="#F1F5F9" />
-        <stop offset="100%" stop-color="#CBD5E1" />
-      </radialGradient>
-      <radialGradient id={`sm-side-glow-${uid}`} cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.7" />
-        <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
-      </radialGradient>
-    </defs>
-    <!-- Soft Snowbank -->
-    <ellipse cx="40" cy="87" rx="32" ry="7" fill="#FFFFFF" opacity="0.22" />
-    <!-- Lower & Upper Snowballs -->
-    <circle cx="40" cy="67" r="20" fill={`url(#sm-side-snow-${uid})`} stroke="#B8A992" stroke-width="1.2" />
-    <circle cx="40" cy="38" r="14" fill={`url(#sm-side-snow-${uid})`} stroke="#B8A992" stroke-width="1.2" />
-    <!-- Waving Twig Arms + Glowing Star Lantern -->
-    <path d="M22 59 L9 48 M13 51 L10 44" stroke="#92400E" stroke-width="2.6" stroke-linecap="round" />
-    <path d="M58 59 L70 47 M66 51 L69 44" stroke="#92400E" stroke-width="2.6" stroke-linecap="round" />
-    <circle cx="70" cy="40" r="9" fill={`url(#sm-side-glow-${uid})`} class="holiday-twinkle" />
-    <path d="M70 33 L71.8 37.2 L76.2 37.8 L72.9 40.7 L73.8 45 L70 42.8 L66.2 45 L67.1 40.7 L63.8 37.8 L68.2 37.2 Z" fill="#FDE68A" />
-    <!-- Crimson & Gold Striped Scarf -->
-    <rect x="26" y="47.5" width="28" height="6.5" rx="3.2" fill="#DC2626" />
-    <path d="M45 52.5 L50 67 L42.5 65.5 L39.5 53 Z" fill="#B91C1C" />
-    <path d="M31 48 V53.5 M38.5 48 V53.5 M46 48 V53.5" stroke="#FDE68A" stroke-width="1.6" opacity="0.9" />
-    <!-- Coal Buttons -->
-    <circle cx="40" cy="61.5" r="2.2" fill="#1E293B" />
-    <circle cx="40" cy="69.5" r="2.2" fill="#1E293B" />
-    <circle cx="40" cy="77.5" r="2.2" fill="#1E293B" />
-    <!-- Expressive Face -->
-    <circle cx="35" cy="35.5" r="2.1" fill="#0F172A" />
-    <circle cx="45" cy="35.5" r="2.1" fill="#0F172A" />
-    <circle cx="31.5" cy="39.8" r="2.7" fill="#FB7185" opacity="0.45" />
-    <circle cx="48.5" cy="39.8" r="2.7" fill="#FB7185" opacity="0.45" />
-    <path d="M40 37.8 L52.5 40.8 L40 42.2 Z" fill="#F97316" stroke="#EA580C" stroke-width="0.7" />
-    <path d="M35.5 43.8 Q40 46.8 44.5 43.8" stroke="#1E293B" stroke-width="1.6" stroke-linecap="round" fill="none" />
-    <!-- Top Hat with Emerald Ribbon & Berry -->
-    <rect x="25" y="22" width="30" height="4.5" rx="2.2" fill="#1E293B" />
-    <rect x="29.5" y="8" width="21" height="15" rx="3" fill="#0F172A" />
-    <rect x="29.5" y="18.2" width="21" height="3.6" fill="#059669" />
-    <circle cx="46.5" cy="20" r="2.3" fill="#EF4444" />
-    <circle cx="43.5" cy="21" r="1.8" fill="#FDE68A" />
-  </svg>
+  <>
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-xmas-only holiday-snowman-sway pointer-events-none w-16 h-20 drop-shadow-[0_10px_24px_rgba(0,0,0,0.45)]',
+        className,
+      ]}
+      viewBox="0 0 80 96"
+      fill="none"
+    >
+      <defs>
+        <radialGradient id={`sm-side-snow-${uid}`} cx="36%" cy="30%" r="72%">
+          <stop offset="0%" stop-color="#FFFFFF" />
+          <stop offset="70%" stop-color="#F1F5F9" />
+          <stop offset="100%" stop-color="#CBD5E1" />
+        </radialGradient>
+        <radialGradient id={`sm-side-glow-${uid}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.7" />
+          <stop offset="100%" stop-color="#F59E0B" stop-opacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="40" cy="87" rx="32" ry="7" fill="#FFFFFF" opacity="0.22" />
+      <circle cx="40" cy="67" r="20" fill={`url(#sm-side-snow-${uid})`} stroke="#B8A992" stroke-width="1.2" />
+      <circle cx="40" cy="38" r="14" fill={`url(#sm-side-snow-${uid})`} stroke="#B8A992" stroke-width="1.2" />
+      <path d="M22 59 L9 48 M13 51 L10 44" stroke="#92400E" stroke-width="2.6" stroke-linecap="round" />
+      <path d="M58 59 L70 47 M66 51 L69 44" stroke="#92400E" stroke-width="2.6" stroke-linecap="round" />
+      <circle cx="70" cy="40" r="9" fill={`url(#sm-side-glow-${uid})`} class="holiday-twinkle" />
+      <path d="M70 33 L71.8 37.2 L76.2 37.8 L72.9 40.7 L73.8 45 L70 42.8 L66.2 45 L67.1 40.7 L63.8 37.8 L68.2 37.2 Z" fill="#FDE68A" />
+      <rect x="26" y="47.5" width="28" height="6.5" rx="3.2" fill="#DC2626" />
+      <path d="M45 52.5 L50 67 L42.5 65.5 L39.5 53 Z" fill="#B91C1C" />
+      <path d="M31 48 V53.5 M38.5 48 V53.5 M46 48 V53.5" stroke="#FDE68A" stroke-width="1.6" opacity="0.9" />
+      <circle cx="40" cy="61.5" r="2.2" fill="#1E293B" />
+      <circle cx="40" cy="69.5" r="2.2" fill="#1E293B" />
+      <circle cx="40" cy="77.5" r="2.2" fill="#1E293B" />
+      <circle cx="35" cy="35.5" r="2.1" fill="#0F172A" />
+      <circle cx="45" cy="35.5" r="2.1" fill="#0F172A" />
+      <circle cx="31.5" cy="39.8" r="2.7" fill="#FB7185" opacity="0.45" />
+      <circle cx="48.5" cy="39.8" r="2.7" fill="#FB7185" opacity="0.45" />
+      <path d="M40 37.8 L52.5 40.8 L40 42.2 Z" fill="#F97316" stroke="#EA580C" stroke-width="0.7" />
+      <path d="M35.5 43.8 Q40 46.8 44.5 43.8" stroke="#1E293B" stroke-width="1.6" stroke-linecap="round" fill="none" />
+      <rect x="25" y="22" width="30" height="4.5" rx="2.2" fill="#1E293B" />
+      <rect x="29.5" y="8" width="21" height="15" rx="3" fill="#0F172A" />
+      <rect x="29.5" y="18.2" width="21" height="3.6" fill="#059669" />
+      <circle cx="46.5" cy="20" r="2.3" fill="#EF4444" />
+      <circle cx="43.5" cy="21" r="1.8" fill="#FDE68A" />
+    </svg>
+    <!-- 2027 Wide-Screen Margin Starlight Firework Spire -->
+    <svg
+      aria-hidden="true"
+      class:list={[
+        'holiday-ny-only ny-float pointer-events-none w-16 h-24 opacity-85 drop-shadow-[0_10px_24px_rgba(251,191,36,0.3)]',
+        className,
+      ]}
+      viewBox="0 0 80 112"
+      fill="none"
+    >
+      <defs>
+        <radialGradient id={`ny-spire-glow-${uid}`} cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#FDE68A" stop-opacity="0.55" />
+          <stop offset="55%" stop-color="#A78BFA" stop-opacity="0.18" />
+          <stop offset="100%" stop-color="#A78BFA" stop-opacity="0" />
+        </radialGradient>
+        <linearGradient id={`ny-spire-stem-${uid}`} x1="40" y1="36" x2="40" y2="104" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#FBBF24" stop-opacity="0.85" />
+          <stop offset="100%" stop-color="#A78BFA" stop-opacity="0.12" />
+        </linearGradient>
+      </defs>
+      <circle cx="40" cy="34" r="30" fill={`url(#ny-spire-glow-${uid})`} class="holiday-twinkle" />
+      <!-- Ascending Light Trail -->
+      <line x1="40" y1="44" x2="40" y2="102" stroke={`url(#ny-spire-stem-${uid})`} stroke-width="1.8" stroke-dasharray="3 4" stroke-linecap="round" />
+      <!-- Starburst Crown -->
+      <g class="holiday-twinkle">
+        <line x1="40" y1="8" x2="40" y2="22" stroke="#FDE68A" stroke-width="2" stroke-linecap="round" />
+        <line x1="40" y1="46" x2="40" y2="58" stroke="#A78BFA" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="14" y1="34" x2="28" y2="34" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="52" y1="34" x2="66" y2="34" stroke="#22D3EE" stroke-width="1.8" stroke-linecap="round" />
+        <line x1="21" y1="15" x2="31" y2="25" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="59" y1="15" x2="49" y2="25" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="21" y1="53" x2="31" y2="43" stroke="#FBBF24" stroke-width="1.6" stroke-linecap="round" />
+        <line x1="59" y1="53" x2="49" y2="43" stroke="#A78BFA" stroke-width="1.6" stroke-linecap="round" />
+      </g>
+      <path d="M40 22 L43.2 30.8 L52 34 L43.2 37.2 L40 46 L36.8 37.2 L28 34 L36.8 30.8 Z" fill="#FEF3C7" stroke="#D97706" stroke-width="0.9" />
+      <!-- Subtle Floating Base Ring -->
+      <ellipse cx="40" cy="102" rx="18" ry="3.5" fill="#FBBF24" opacity="0.2" />
+      <text x="40" y="92" text-anchor="middle" font-family="ui-monospace, SFMono-Regular, Menlo, monospace" font-size="11" font-weight="700" fill="currentColor" class="text-amber-700/80 dark:text-amber-200/80">2027</text>
+    </svg>
+  </>
 )}

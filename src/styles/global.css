@@ -248,28 +248,36 @@ main > *:nth-child(6) { animation-delay: 0.30s; }
   border-radius: 4px;
 }
 
-/* Seasonal Holiday Mode (auto-enabled Dec 20 – Jan 2 via html[data-holiday="1"]) */
+/* Seasonal Holiday Mode: christmas (Dec 20–29) & newyear (Dec 30–Jan 5) via html[data-holiday] */
 .holiday-only,
 .holiday-only-block,
-.holiday-only-sm {
+.holiday-only-sm,
+.holiday-xmas-only,
+.holiday-xmas-block,
+.holiday-ny-only,
+.holiday-ny-block {
   display: none;
 }
 
-html[data-holiday="1"] .holiday-only {
+html[data-holiday] .holiday-only,
+html[data-holiday="christmas"] .holiday-xmas-only,
+html[data-holiday="newyear"] .holiday-ny-only {
   display: inline-flex;
 }
 
-html[data-holiday="1"] .holiday-only-block {
+html[data-holiday] .holiday-only-block,
+html[data-holiday="christmas"] .holiday-xmas-block,
+html[data-holiday="newyear"] .holiday-ny-block {
   display: block;
 }
 
 @media (min-width: 640px) {
-  html[data-holiday="1"] .holiday-only-sm {
+  html[data-holiday] .holiday-only-sm {
     display: inline-flex;
   }
 }
 
-html[data-holiday="1"] .holiday-top-ribbon {
+html[data-holiday="christmas"] .holiday-top-ribbon {
   background: linear-gradient(
     90deg,
     transparent 0%,
@@ -281,16 +289,29 @@ html[data-holiday="1"] .holiday-top-ribbon {
   );
 }
 
-/* Rich festive ambient glow spanning the ENTIRE viewport & scroll depth during Dec 20 – Jan 2 */
-html[data-holiday="1"].dark {
+html[data-holiday="newyear"] .holiday-top-ribbon {
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    rgba(168, 85, 247, 0.88) 14%,
+    rgba(251, 113, 133, 0.9) 34%,
+    rgba(251, 191, 36, 0.98) 54%,
+    rgba(34, 211, 238, 0.92) 76%,
+    rgba(244, 63, 94, 0.85) 90%,
+    transparent 100%
+  );
+}
+
+/* Rich festive ambient glow spanning the ENTIRE viewport & scroll depth during Dec 20 – Jan 5 */
+html[data-holiday].dark {
   --ambient-glow: none;
 }
 
-html[data-holiday="1"].light {
+html[data-holiday].light {
   --ambient-glow: none;
 }
 
-html[data-holiday="1"].dark #holiday-ambient-aurora {
+html[data-holiday="christmas"].dark #holiday-ambient-aurora {
   background-image:
     radial-gradient(ellipse 46% 52% at 6% 18%, rgba(220, 38, 38, 0.22), transparent 72%),
     radial-gradient(ellipse 46% 54% at 94% 22%, rgba(16, 185, 129, 0.20), transparent 72%),
@@ -300,7 +321,7 @@ html[data-holiday="1"].dark #holiday-ambient-aurora {
     radial-gradient(ellipse 60% 34% at 50% 102%, rgba(245, 158, 11, 0.15), transparent 72%);
 }
 
-html[data-holiday="1"].light #holiday-ambient-aurora {
+html[data-holiday="christmas"].light #holiday-ambient-aurora {
   background-image:
     radial-gradient(ellipse 46% 52% at 6% 18%, rgba(220, 38, 38, 0.14), transparent 72%),
     radial-gradient(ellipse 46% 54% at 94% 22%, rgba(5, 150, 105, 0.14), transparent 72%),
@@ -308,6 +329,31 @@ html[data-holiday="1"].light #holiday-ambient-aurora {
     radial-gradient(ellipse 48% 50% at 8% 82%, rgba(5, 150, 105, 0.13), transparent 72%),
     radial-gradient(ellipse 48% 52% at 92% 84%, rgba(220, 38, 38, 0.13), transparent 72%),
     radial-gradient(ellipse 60% 34% at 50% 102%, rgba(217, 119, 6, 0.12), transparent 72%);
+}
+
+/* Starlight Champagne 2027 New Year ambient aurora (champagne gold + coral rose + starlight violet + ice cyan) */
+html[data-holiday="newyear"].dark #holiday-ambient-aurora {
+  background-image:
+    radial-gradient(ellipse 48% 50% at 8% 18%, rgba(139, 92, 246, 0.20), transparent 72%),
+    radial-gradient(ellipse 44% 48% at 24% 8%, rgba(251, 113, 133, 0.14), transparent 70%),
+    radial-gradient(ellipse 46% 52% at 92% 20%, rgba(34, 211, 238, 0.15), transparent 72%),
+    radial-gradient(ellipse 70% 40% at 50% -5%, rgba(251, 191, 36, 0.24), transparent 70%),
+    radial-gradient(ellipse 48% 50% at 10% 82%, rgba(6, 182, 212, 0.14), transparent 72%),
+    radial-gradient(ellipse 46% 48% at 80% 86%, rgba(251, 113, 133, 0.14), transparent 72%),
+    radial-gradient(ellipse 48% 52% at 90% 84%, rgba(168, 85, 247, 0.18), transparent 72%),
+    radial-gradient(ellipse 60% 34% at 50% 102%, rgba(251, 191, 36, 0.15), transparent 72%);
+}
+
+html[data-holiday="newyear"].light #holiday-ambient-aurora {
+  background-image:
+    radial-gradient(ellipse 48% 50% at 8% 18%, rgba(124, 58, 237, 0.11), transparent 72%),
+    radial-gradient(ellipse 44% 48% at 24% 8%, rgba(244, 63, 94, 0.09), transparent 70%),
+    radial-gradient(ellipse 46% 52% at 92% 20%, rgba(8, 145, 178, 0.11), transparent 72%),
+    radial-gradient(ellipse 70% 40% at 50% -5%, rgba(217, 119, 6, 0.18), transparent 70%),
+    radial-gradient(ellipse 48% 50% at 10% 82%, rgba(8, 145, 178, 0.09), transparent 72%),
+    radial-gradient(ellipse 46% 48% at 80% 86%, rgba(251, 113, 133, 0.09), transparent 72%),
+    radial-gradient(ellipse 48% 52% at 90% 84%, rgba(124, 58, 237, 0.10), transparent 72%),
+    radial-gradient(ellipse 60% 34% at 50% 102%, rgba(217, 119, 6, 0.13), transparent 72%);
 }
 
 .holiday-title-gradient {
@@ -326,6 +372,22 @@ html.light .holiday-title-gradient {
   -webkit-text-fill-color: transparent;
 }
 
+.ny-title-gradient {
+  background: linear-gradient(135deg, #ffffff 8%, #fde68a 48%, #c4b5fd 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
+html.light .ny-title-gradient {
+  background: linear-gradient(135deg, #78350f 8%, #b45309 48%, #5b21b6 95%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  -webkit-text-fill-color: transparent;
+}
+
 @keyframes holiday-twinkle {
   0%, 100% { opacity: 1; }
   50% { opacity: 0.45; }
@@ -334,6 +396,16 @@ html.light .holiday-title-gradient {
 @keyframes snowman-sway {
   0%, 100% { transform: rotate(-2deg); }
   50% { transform: rotate(2.4deg); }
+}
+
+@keyframes ny-float {
+  0%, 100% { transform: translateY(0) rotate(-1.5deg); }
+  50% { transform: translateY(-3px) rotate(1.5deg); }
+}
+
+@keyframes ny-burst-bloom {
+  0%, 100% { transform: scale(0.92); opacity: 0.78; }
+  50% { transform: scale(1.08); opacity: 1; }
 }
 
 .holiday-twinkle {
@@ -349,13 +421,27 @@ html.light .holiday-title-gradient {
   animation: snowman-sway 4.2s ease-in-out infinite;
 }
 
+.ny-float {
+  transform-origin: center;
+  animation: ny-float 4.6s ease-in-out infinite;
+}
+
+.ny-burst-bloom {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: ny-burst-bloom 2.6s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  #holiday-snow-canvas {
+  #holiday-snow-canvas,
+  #world-ny-fireworks-canvas {
     display: none !important;
   }
   .holiday-twinkle,
   .holiday-bulb,
-  .holiday-snowman-sway {
+  .holiday-snowman-sway,
+  .ny-float,
+  .ny-burst-bloom {
     animation: none;
   }
 }

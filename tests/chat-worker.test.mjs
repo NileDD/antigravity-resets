@@ -1,0 +1,83 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  normalizeCountryCode,
+  countryCodeToFlag,
+  getCountryInfo,
+  isValidRoomId,
+  getRoomMeta,
+  getAutoAvatar,
+  getAutoNickname,
+  sanitizeAvatar,
+  sanitizeNickname,
+  sanitizeUserId
+} from '../workers/chat/src/geo.ts';
+import { renderChatHtml } from '../workers/chat/src/ui.ts';
+
+test('geo normalization, flag emojis, and Mode A room routing', () => {
+  assert.equal(normalizeCountryCode('cn'), 'CN');
+  assert.equal(normalizeCountryCode('XX'), 'UN');
+  assert.equal(normalizeCountryCode('T1'), 'UN');
+  assert.equal(normalizeCountryCode(undefined), 'UN');
+
+  assert.equal(countryCodeToFlag('CN'), '🇨🇳');
+  assert.equal(countryCodeToFlag('JP'), '🇯🇵');
+  assert.equal(countryCodeToFlag('US'), '🇺🇸');
+  assert.equal(countryCodeToFlag('UN'), '🌍');
+
+  const cn = getCountryInfo('CN');
+  assert.equal(cn.roomId, 'cc-cn');
+  assert.equal(cn.flag, '🇨🇳');
+  assert.equal(cn.nameZh, '中国大陆');
+
+  const unknown = getCountryInfo('XX');
+  assert.equal(unknown.roomId, 'global');
+  assert.equal(unknown.code, 'UN');
+
+  assert.equal(isValidRoomId('global'), true);
+  assert.equal(isValidRoomId('cc-cn'), true);
+  assert.equal(isValidRoomId('cc-12'), false);
+  assert.equal(isValidRoomId('../admin'), false);
+
+  const globalMeta = getRoomMeta('global');
+  assert.equal(globalMeta.kind, 'global');
+  assert.equal(getRoomMeta('cc-jp').nameZh, '日本');
+});
+
+test('nickname, userId, and avatar sanitization blocks svg+xml and arbitrary URLs', () => {
+  const autoAv = getAutoAvatar('seed-1');
+  assert.match(autoAv, /^preset:\d{1,2}$/);
+  assert.equal(sanitizeAvatar('preset:5', 'seed-1'), 'preset:5');
+  assert.equal(sanitizeAvatar('preset:99', 'seed-1'), autoAv);
+
+  const validPng = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=';
+  assert.equal(sanitizeAvatar(validPng, 'seed-1'), validPng);
+
+  // Must reject SVG (XSS risk) and external/javascript URLs
+  assert.equal(sanitizeAvatar('data:image/svg+xml;base64,PHN2Zy8+', 'seed-1'), autoAv);
+  assert.equal(sanitizeAvatar('https://evil.example/a.png', 'seed-1'), autoAv);
+  assert.equal(sanitizeAvatar('javascript:alert(1)', 'seed-1'), autoAv);
+
+  assert.equal(sanitizeNickname('  星辉\n\t开发者  ', 'seed-1', 'zh'), '星辉 开发者');
+  assert.equal(sanitizeNickname('   ', 'seed-1', 'zh'), getAutoNickname('seed-1', 'zh'));
+  assert.equal(Array.from(sanitizeNickname('x'.repeat(40), 'seed-1', 'en')).length, 24);
+
+  assert.equal(sanitizeUserId('user_123-abc', 'fallback1'), 'user_123-abc');
+  assert.equal(sanitizeUserId('bad<script>', 'fallback1'), 'fallback1');
+});
+
+test('renderChatHtml produces Starlight Violet UI with required interactive controls', () => {
+  const html = renderChatHtml(getCountryInfo('CN'), 'zh', 'https://reset-antigravity.com');
+  assert.ok(html.includes('2027 跨年星辉聊天群'));
+  assert.ok(html.includes('Starlight'));
+  assert.ok(html.includes('#131024'));
+  assert.ok(html.includes('#8b5cf6'));
+  assert.ok(html.includes('#fbbf24'));
+  assert.ok(html.includes('chat-boot'));
+  assert.ok(html.includes('tab-country'));
+  assert.ok(html.includes('tab-global'));
+  assert.ok(html.includes('profile-modal'));
+  assert.ok(html.includes('avatar-file'));
+  assert.ok(html.includes('fx-canvas'));
+  assert.ok(html.includes('agy_ny_chat_profile_v1'));
+});

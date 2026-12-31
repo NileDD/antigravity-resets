@@ -12,6 +12,7 @@ import { generateResetSummary } from './summarizer.ts';
 import { evaluateAndTriggerAlerts } from './alerts.ts';
 import { getIngestHealthStatus } from './health.ts';
 import { dispatchPublishedReset, dispatchPendingAlert } from './dispatchers/index.ts';
+import { maybeDispatchScheduledNewYearEmail } from '../../../src/api/newyear-email.ts';
 
 export interface IngestCycleResult {
   processed: number;
@@ -309,7 +310,12 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
 export default {
   // Cron handler triggered every 2 minutes
   async scheduled(_event: ScheduledEvent, env: IngestEnv, ctx: ExecutionContext): Promise<void> {
-    ctx.waitUntil(runIngestCycle(env));
+    ctx.waitUntil(
+      Promise.allSettled([
+        runIngestCycle(env),
+        maybeDispatchScheduledNewYearEmail(env)
+      ])
+    );
   },
 
   // HTTP Fetch handler supporting /health and manual /trigger

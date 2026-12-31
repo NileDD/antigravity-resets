@@ -25,7 +25,9 @@ import {
   handleAdminGetVisitorBlocks,
   handleAdminPutVisitorBlocks,
   handleAdminPatchVisitorBlocks,
-  handleAdminDeleteVisitorBlocks
+  handleAdminDeleteVisitorBlocks,
+  handleAdminGetNewYearEmailStatus,
+  handleAdminPostNewYearEmail
 } from './admin.ts';
 import { attachClearVisitorBlockCookie, checkVisitorBlock } from './visitor-blocks.ts';
 
@@ -245,6 +247,15 @@ export default {
 
           if (pathname === '/api/admin/ops-notify' && request.method === 'POST') {
             return await handleAdminOpsNotify(request, env);
+          }
+
+          if (pathname === '/api/admin/newyear-email') {
+            if (request.method === 'GET') {
+              return await handleAdminGetNewYearEmailStatus(request, env);
+            }
+            if (request.method === 'POST') {
+              return await handleAdminPostNewYearEmail(request, env);
+            }
           }
 
           if (pathname === '/api/admin/visitor-blocks') {

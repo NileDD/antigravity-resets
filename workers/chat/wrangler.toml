@@ -1,0 +1,26 @@
+name = "agy-newyear-chat"
+main = "src/index.ts"
+compatibility_date = "2025-02-14"
+compatibility_flags = ["nodejs_compat"]
+account_id = "a2ea209d113d606c7c8533c4de01d525"
+workers_dev = true
+
+routes = [
+  { pattern = "chat.whersmyfeature.com", custom_domain = true }
+]
+
+[[durable_objects.bindings]]
+name = "CHAT_ROOM"
+class_name = "ChatRoom"
+
+[[durable_objects.bindings]]
+name = "CHAT_DIRECTORY"
+class_name = "ChatDirectory"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["ChatRoom", "ChatDirectory"]
+
+[vars]
+SITE_URL = "https://reset-antigravity.com"
+CHAT_ORIGIN = "https://chat.whersmyfeature.com"

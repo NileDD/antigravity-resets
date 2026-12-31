@@ -3,6 +3,13 @@ import { isSafeWatchBannerHref, parseActiveWatchBanner, purgeResetsEdgeCache, WA
 import { dispatchVerificationEmail } from './subscribe.ts';
 import { hasEmailProvider, sendBatchResetEmails, sendTransactionalEmail } from './email.ts';
 import {
+  DEFAULT_CHAT_URL,
+  NEW_YEAR_2027_SEND_AT_UTC,
+  readNewYearEmailStatus,
+  sendNewYearBroadcast,
+  sendNewYearPreviewEmail
+} from './newyear-email.ts';
+import {
   findMatchingVisitorBlock,
   generateBlockId,
   loadVisitorBlocks,
@@ -1633,4 +1640,123 @@ export async function handleAdminReport(request: Request, env: Env): Promise<Res
     locales,
     topPages
   });
+}
+
+export async function handleAdminGetNewYearEmailStatus(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  const statusRecord = await readNewYearEmailStatus(env.DB);
+  const { results } = await env.DB.prepare(
+    'SELECT locale, COUNT(*) as cnt FROM subscribers WHERE status = "active" GROUP BY locale'
+  ).all<{ locale: string; cnt: number }>();
+
+  const byLocale: Record<string, number> = {};
+  let totalActive = 0;
+  for (const row of results || []) {
+    const cnt = Number(row.cnt || 0);
+    byLocale[row.locale || 'en'] = cnt;
+    totalActive += cnt;
+  }
+
+  return jsonResponse({
+    scheduledUtc: NEW_YEAR_2027_SEND_AT_UTC,
+    chatUrl: DEFAULT_CHAT_URL,
+    totalActive,
+    activeByLocale: byLocale,
+    status: statusRecord
+  });
+}
+
+export async function handleAdminPostNewYearEmail(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401);
+  }
+
+  let body: {
+    mode?: string;
+    to?: string;
+    locale?: string;
+    chatUrl?: string;
+    confirm?: boolean;
+    force?: boolean;
+  } = {};
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400);
+  }
+
+  const mode = (body.mode || '').trim().toLowerCase();
+  const appUrl = env.APP_URL || 'https://reset-antigravity.com';
+  const rawChatUrl = typeof body.chatUrl === 'string' && /^https?:\/\//i.test(body.chatUrl.trim())
+    ? body.chatUrl.trim()
+    : DEFAULT_CHAT_URL;
+
+  if (mode === 'test') {
+    const toEmail = (body.to || env.OPS_NOTIFY_EMAIL || DEFAULT_OPS_NOTIFY_EMAIL).trim().toLowerCase();
+    if (!SIMPLE_EMAIL_REGEX.test(toEmail)) {
+      return jsonResponse({ error: 'Invalid recipient email address' }, 400);
+    }
+    const res = await sendNewYearPreviewEmail(env, toEmail, body.locale || 'zh', {
+      appUrl,
+      chatUrl: rawChatUrl,
+      isPreview: true
+    });
+    if (!res.ok) {
+      return jsonResponse(
+        { ok: false, error: 'Upstream email provider rejected preview email.', detail: res.detail || '' },
+        res.status
+      );
+    }
+    return jsonResponse({
+      success: true,
+      mode: 'test',
+      to: toEmail,
+      locale: res.locale,
+      subject: res.subject,
+      chatUrl: res.chatUrl,
+      provider: res.provider,
+      fallbackFrom: res.fallbackFrom,
+      id: res.id || null
+    });
+  }
+
+  if (mode === 'broadcast') {
+    if (body.confirm !== true) {
+      return jsonResponse(
+        { error: 'Explicit confirm: true is required to broadcast the New Year email.' },
+        400
+      );
+    }
+    const res = await sendNewYearBroadcast(env, {
+      appUrl,
+      chatUrl: rawChatUrl,
+      force: Boolean(body.force),
+      triggerSource: 'admin_manual_broadcast'
+    });
+    if (res.skipped) {
+      return jsonResponse(
+        { ok: false, skipped: true, reason: res.reason, existing: res.existing },
+        409
+      );
+    }
+    if (!res.ok) {
+      return jsonResponse(
+        {
+          ok: false,
+          error: 'New Year broadcast failed.',
+          totalActive: res.totalActive,
+          sent: res.sent,
+          failed: res.failed,
+          detail: res.lastErrorDetail
+        },
+        res.reason === 'unconfigured' ? 503 : 502
+      );
+    }
+    return jsonResponse({ success: true, mode: 'broadcast', ...res });
+  }
+
+  return jsonResponse({ error: 'Invalid mode; expected "test" or "broadcast".' }, 400);
 }

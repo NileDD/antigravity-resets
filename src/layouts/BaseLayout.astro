@@ -1,6 +1,7 @@
 ---
 import '../styles/global.css';
 import HolidayOrnament from '../components/HolidayOrnament.astro';
+import NewYearCareModal from '../components/NewYearCareModal.astro';
 import {
   translations,
   SUPPORTED_LOCALES,
@@ -248,6 +249,19 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             <span>{t.layout.navAlerts}</span>
           </a>
 
+          <!-- New Year 2027 Care Card Reopen Button (Dec 30 – Jan 5) -->
+          <button
+            id="ny-care-open-btn"
+            type="button"
+            class="holiday-ny-only w-10 h-10 min-w-[40px] rounded-lg border border-violet-500/35 bg-violet-500/10 hover:bg-violet-500/20 text-violet-600 dark:text-violet-300 items-center justify-center transition-colors cursor-pointer"
+            aria-label={t.newYearUi.reopenAria}
+            title={t.newYearUi.reopenAria}
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+            </svg>
+          </button>
+
           <!-- Festive Effects Toggle Button (Desktop sm+ during Dec 20 – Jan 5) -->
           <button
             id="holiday-snow-toggle"
@@ -474,9 +488,12 @@ const shouldTrackSubpage = trackSubpage && !noindex;
       </div>
     </dialog>
 
+    <NewYearCareModal locale={locale} />
+
     <!-- Theme Toggle, Language Menu Outside-Click & Subpage Telemetry (Pure ES Module, No define:vars!) -->
     <script>
       import { trackSubpageVisit } from '../lib/telemetry-client';
+      import { parseSimTimeOffset } from '../lib/newyear-timezones';
 
       function initBaseLayout() {
         if (document.body.getAttribute('data-track-subpage') === '1') {
@@ -539,9 +556,12 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         const countdownEl = document.getElementById('ny-crest-countdown');
         if (!titleEl || !countdownWrap || !countdownEl) return;
 
+        const simOffsetMs = parseSimTimeOffset(window.location.search);
+        const getNowMs = () => Date.now() + simOffsetMs;
         const targetMs = new Date(2027, 0, 1, 0, 0, 0).getTime();
         const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
         let timerId: number | null = null;
+        let wasBeforeMidnight = targetMs - getNowMs() > 0;
 
         const stopTimer = () => {
           if (timerId !== null) {
@@ -551,16 +571,24 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         };
 
         const render = () => {
-          const remaining = targetMs - Date.now();
+          const remaining = targetMs - getNowMs();
           if (remaining <= 0) {
             titleEl.textContent = 'Happy New Year 2027';
             if (badgeEl) badgeEl.innerHTML = '<span>✨</span><span>2027 LIVE · NEW CHAPTER</span>';
             countdownWrap.classList.add('hidden');
             countdownWrap.classList.remove('inline-flex');
+            if (wasBeforeMidnight) {
+              wasBeforeMidnight = false;
+              window.dispatchEvent(new CustomEvent('agy-ny-local-midnight'));
+              window.dispatchEvent(
+                new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 8, palette: 0 } }),
+              );
+            }
             stopTimer();
             return;
           }
 
+          wasBeforeMidnight = true;
           const totalSec = Math.ceil(remaining / 1000);
           const days = Math.floor(totalSec / 86400);
           const hours = Math.floor((totalSec % 86400) / 3600);
@@ -577,7 +605,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
 
         const startTimer = () => {
           render();
-          if (targetMs > Date.now() && !document.hidden && timerId === null) {
+          if (targetMs > getNowMs() && !document.hidden && timerId === null) {
             timerId = window.setInterval(render, 1000);
           }
         };
@@ -758,7 +786,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             return `rgba(255, 255, 255, ${a})`;                      // crisp star white
           };
 
-          const spawnRocket = () => {
+          const spawnRocket = (forcedColorIdx?: number) => {
             // Favor left/right side corridors & top skyline so center telemetry remains crystal clear
             const laneRoll = launchCount % 3;
             launchCount++;
@@ -784,9 +812,25 @@ const shouldTrackSubpage = trackSubpage && !noindex;
               vx: (Math.random() - 0.5) * 0.45,
               vy: speedY,
               targetY: ty,
-              colorIdx: Math.floor(Math.random() * 4),
+              colorIdx: typeof forcedColorIdx === 'number'
+                ? Math.max(0, Math.min(3, Math.floor(forcedColorIdx)))
+                : Math.floor(Math.random() * 4),
             });
           };
+
+          window.addEventListener('agy-ny-fireworks-salvo', (e: Event) => {
+            if (!effectsEnabled || reducedMotion) return;
+            const detail = (e as CustomEvent<{ count?: number; palette?: number }>).detail;
+            const count = Math.max(1, Math.min(10, Math.floor(detail?.count ?? 4)));
+            const palette = typeof detail?.palette === 'number' ? detail.palette : undefined;
+            for (let i = 0; i < count; i++) {
+              window.setTimeout(() => {
+                if (!effectsEnabled || document.hidden) return;
+                spawnRocket(palette !== undefined ? (palette + (i % 2)) % 4 : undefined);
+                if (rafId === null) rafId = window.requestAnimationFrame(drawFrame);
+              }, i * 160);
+            }
+          });
 
           const explodeAt = (cx: number, cy: number, basePalette: number) => {
             const count = 24 + Math.floor(Math.random() * 11);

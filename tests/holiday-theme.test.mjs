@@ -4,6 +4,13 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
+import {
+  NEW_YEAR_TIMEZONES,
+  formatCountdownHms,
+  getTimezoneWaveState,
+  resolveGreetingPhase,
+  parseSimTimeOffset,
+} from '../src/lib/newyear-timezones.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -94,10 +101,82 @@ test('Holiday Theme - built HTML includes both seasonal layers and New Year 2027
     assert.match(html, /id="ny-crest-title"/);
     assert.match(html, /id="ny-crest-countdown"/);
     assert.match(html, /id="world-ny-fireworks-canvas"/);
+    assert.match(html, /id="world-ny-tz-console"/);
+    assert.match(html, /id="world-ny-tz-ribbon"/);
+    assert.match(html, /id="btn-map-salvo"/);
+    assert.match(html, /id="ny-care-modal"/);
+    assert.match(html, /id="ny-care-open-btn"/);
     assert.match(html, /Happy New Year 2027/);
     assert.match(html, /Midnight Wave/);
     assert.match(html, /data-holiday/);
     assert.match(html, /'newyear'/);
     assert.match(html, /'christmas'/);
   }
+});
+
+test('New Year 2027 - 12 timezone ordering, wave state progression, and countdown formatter', () => {
+  assert.equal(NEW_YEAR_TIMEZONES.length, 12);
+  assert.equal(NEW_YEAR_TIMEZONES[0].id, 'akl');
+  assert.equal(NEW_YEAR_TIMEZONES[0].offsetLabel, 'UTC+13');
+  assert.equal(NEW_YEAR_TIMEZONES[11].id, 'sfo');
+  assert.equal(NEW_YEAR_TIMEZONES[11].offsetLabel, 'UTC-8');
+
+  for (let i = 0; i < NEW_YEAR_TIMEZONES.length; i++) {
+    const tz = NEW_YEAR_TIMEZONES[i];
+    assert.ok(tz.x >= 0 && tz.x <= 1, `${tz.id} x out of [0,1]`);
+    assert.ok(tz.y >= 0 && tz.y <= 1, `${tz.id} y out of [0,1]`);
+    if (i > 0) {
+      assert.ok(
+        tz.midnightUtcMs > NEW_YEAR_TIMEZONES[i - 1].midnightUtcMs,
+        `${tz.id} midnightUtcMs must strictly ascend`,
+      );
+    }
+  }
+
+  // 1) Before Auckland midnight (UTC+13 = 2026-12-31T11:00:00Z)
+  const beforeAkl = getTimezoneWaveState(Date.parse('2026-12-31T10:59:00Z'));
+  assert.equal(beforeAkl.progressCount, 0);
+  assert.equal(beforeAkl.justCrossed, null);
+  assert.equal(beforeAkl.nextZone?.id, 'akl');
+  assert.equal(beforeAkl.allCelebrated, false);
+
+  // 2) Between Tokyo (15:00Z) and Beijing (16:00Z) — 30 min after Tokyo so past 10 min window
+  const midAsia = getTimezoneWaveState(Date.parse('2026-12-31T15:30:00Z'));
+  assert.equal(midAsia.progressCount, 3);
+  assert.equal(midAsia.justCrossed, null);
+  assert.equal(midAsia.nextZone?.id, 'bjs');
+  assert.deepEqual(midAsia.celebratedIds, ['akl', 'syd', 'tyo']);
+
+  // 3) 2 seconds after Beijing midnight (16:00:02Z)
+  const justBjs = getTimezoneWaveState(Date.parse('2026-12-31T16:00:02Z'));
+  assert.equal(justBjs.progressCount, 4);
+  assert.equal(justBjs.justCrossed?.id, 'bjs');
+  assert.equal(justBjs.nextZone?.id, 'bkk');
+  assert.equal(justBjs.allCelebrated, false);
+
+  // 4) After San Francisco midnight (2027-01-01T08:00:00Z)
+  const allDone = getTimezoneWaveState(Date.parse('2027-01-01T08:20:00Z'));
+  assert.equal(allDone.progressCount, 12);
+  assert.equal(allDone.nextZone, null);
+  assert.equal(allDone.allCelebrated, true);
+
+  assert.equal(formatCountdownHms(0), '00:00:00');
+  assert.equal(formatCountdownHms(-5000), '00:00:00');
+  assert.equal(formatCountdownHms(3_661_000), '01:01:01');
+  assert.equal(formatCountdownHms(90_000_000), '1d 01:00:00');
+  assert.equal(parseSimTimeOffset('?simTime=2026-12-31T16:00:00Z', Date.parse('2026-12-31T15:59:50Z')), 10_000);
+  assert.equal(parseSimTimeOffset('?simTime=not-a-date', 1000), 0);
+});
+
+test('New Year 2027 - greeting phase resolves Dec 31 NYE, Jan 1-5 2027, off windows, and overrides', () => {
+  assert.equal(resolveGreetingPhase(new Date(2026, 11, 30, 12, 0, 0)), '');
+  assert.equal(resolveGreetingPhase(new Date(2026, 11, 31, 18, 0, 0)), 'nye');
+  assert.equal(resolveGreetingPhase(new Date(2027, 0, 1, 0, 1, 0)), '2027');
+  assert.equal(resolveGreetingPhase(new Date(2027, 0, 5, 23, 59, 0)), '2027');
+  assert.equal(resolveGreetingPhase(new Date(2027, 0, 6, 0, 0, 0)), '');
+
+  assert.equal(resolveGreetingPhase(new Date(2026, 11, 30, 12, 0, 0), '?greet=nye'), 'nye');
+  assert.equal(resolveGreetingPhase(new Date(2026, 11, 31, 12, 0, 0), '?greet=2027'), '2027');
+  assert.equal(resolveGreetingPhase(new Date(2026, 11, 31, 12, 0, 0), '?greet=0'), '');
+  assert.equal(resolveGreetingPhase(new Date(2027, 0, 1, 12, 0, 0), '?greet=off'), '');
 });

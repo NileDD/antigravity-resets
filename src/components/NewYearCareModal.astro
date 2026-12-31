@@ -1,0 +1,428 @@
+---
+import { translations, type Locale } from '../i18n/translations';
+
+interface Props {
+  locale?: Locale;
+}
+
+const { locale = 'en' } = Astro.props;
+const ny = translations[locale].newYearUi;
+---
+
+<dialog
+  id="ny-care-modal"
+  aria-labelledby="ny-care-active-title"
+  data-i18n={JSON.stringify(ny)}
+  class="m-auto p-0 w-[calc(100%-2rem)] max-w-[440px] rounded-2xl border border-violet-500/30 dark:border-violet-400/35 bg-gradient-to-br from-[#faf5ff] via-[#fbf8f1] to-[#f2f9fb] dark:from-[#19132b] dark:via-[#141322] dark:to-[#0f1a24] text-[var(--text-primary)] shadow-[0_24px_64px_-16px_rgba(124,58,237,0.32)] dark:shadow-[0_28px_72px_-16px_rgba(0,0,0,0.85),0_0_48px_-14px_rgba(167,139,250,0.28)] backdrop:bg-black/65 backdrop:backdrop-blur-xs overflow-hidden"
+>
+  <!-- Top Starlight Violet -> Coral Rose -> Champagne Gold Hairline -->
+  <div
+    aria-hidden="true"
+    class="h-[2px] w-full bg-gradient-to-r from-violet-500/90 via-rose-400/90 to-amber-400/95"
+  ></div>
+
+  <div class="relative p-5 sm:p-6">
+    <!-- Subtle Inner Aura Orbs -->
+    <div aria-hidden="true" class="pointer-events-none absolute -top-12 -right-12 w-36 h-36 rounded-full bg-amber-400/18 dark:bg-amber-300/15 blur-2xl"></div>
+    <div aria-hidden="true" class="pointer-events-none absolute -bottom-12 -left-12 w-36 h-36 rounded-full bg-violet-500/16 dark:bg-violet-500/22 blur-2xl"></div>
+
+    <!-- Phase 1: 2026 New Year's Eve Humanistic Check-In -->
+    <div id="ny-care-panel-nye" class="relative z-10 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-telemetry font-semibold tracking-wider bg-violet-500/12 dark:bg-violet-400/18 text-violet-800 dark:text-amber-200 border border-violet-500/30 dark:border-amber-300/30">
+          <span>✦</span>
+          <span>{ny.nyeBadge}</span>
+        </div>
+        <button
+          type="button"
+          data-ny-close="1"
+          aria-label={ny.closeAria}
+          class="shrink-0 w-10 h-10 -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-violet-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60 transition-colors cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-2.5">
+        <h2
+          id="ny-care-active-title"
+          class="ny-title-gradient font-serif italic text-2xl sm:text-[26px] font-bold tracking-tight leading-snug"
+        >
+          {ny.nyeTitle}
+        </h2>
+        <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+          {ny.nyeBody}
+        </p>
+      </div>
+
+      <!-- Local Countdown Strip -->
+      <div class="flex items-center justify-between gap-2 px-3.5 py-2.5 rounded-xl bg-amber-500/10 dark:bg-amber-400/12 border border-amber-500/30 text-xs sm:text-sm">
+        <span class="text-amber-900 dark:text-amber-100/90 font-medium">{ny.nyeCountdownPrefix}</span>
+        <span id="ny-care-countdown" class="font-mono-telemetry font-bold text-amber-800 dark:text-amber-200">--:--:--</span>
+      </div>
+
+      <!-- 3 Interactive Mood Buttons (Local-only) -->
+      <div class="space-y-2">
+        <p class="text-xs font-medium text-[var(--text-muted)]">{ny.moodPrompt}</p>
+        <div class="grid grid-cols-1 gap-2">
+          <button
+            type="button"
+            data-ny-mood="good"
+            class="ny-mood-btn flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-violet-500/25 dark:border-white/12 bg-[var(--bg-surface)]/80 hover:border-amber-500/55 hover:bg-amber-500/10 text-left text-sm font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0 text-amber-500 dark:text-amber-300" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M12 2l2.4 6.2L21 10.5l-5 4.4 1.5 6.6L12 18l-5.5 3.5L8 14.9 3 10.5l6.6-2.3L12 2z" />
+            </svg>
+            <span>{ny.moodGoodLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            data-ny-mood="steady"
+            class="ny-mood-btn flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-violet-500/25 dark:border-white/12 bg-[var(--bg-surface)]/80 hover:border-cyan-500/55 hover:bg-cyan-500/10 text-left text-sm font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0 text-cyan-600 dark:text-cyan-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M17 8h1a4 4 0 110 8h-1M3 8h14v9a4 4 0 01-4 4H7a4 4 0 01-4-4V8zM6 2v3M10 2v3M14 2v3" />
+            </svg>
+            <span>{ny.moodSteadyLabel}</span>
+          </button>
+
+          <button
+            type="button"
+            data-ny-mood="tired"
+            class="ny-mood-btn flex items-center gap-2.5 px-3.5 py-2.5 min-h-[44px] rounded-xl border border-violet-500/25 dark:border-white/12 bg-[var(--bg-surface)]/80 hover:border-violet-500/60 hover:bg-violet-500/12 text-left text-sm font-medium text-[var(--text-primary)] transition-colors cursor-pointer"
+          >
+            <svg class="w-4 h-4 shrink-0 text-violet-600 dark:text-violet-300" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />
+            </svg>
+            <span>{ny.moodTiredLabel}</span>
+          </button>
+        </div>
+
+        <div
+          id="ny-care-mood-reply"
+          class="hidden rounded-xl px-3.5 py-3 text-xs sm:text-sm leading-relaxed border border-violet-500/30 dark:border-violet-400/30 bg-violet-500/10 dark:bg-violet-500/14 text-[var(--text-primary)]"
+          aria-live="polite"
+        ></div>
+      </div>
+
+      <div class="pt-1 flex justify-end">
+        <button
+          type="button"
+          data-ny-close="1"
+          class="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold border border-violet-500/40 dark:border-amber-300/35 bg-gradient-to-r from-violet-600/90 via-violet-500/90 to-amber-500/85 hover:brightness-110 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 transition-all cursor-pointer"
+        >
+          {ny.nyeDismissBtn}
+        </button>
+      </div>
+    </div>
+
+    <!-- Phase 2: 2027 First-Visit Welcome & Wish Drawer -->
+    <div id="ny-care-panel-2027" class="hidden relative z-10 space-y-4">
+      <div class="flex items-start justify-between gap-3">
+        <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono-telemetry font-semibold tracking-wider bg-amber-500/14 dark:bg-amber-400/16 text-amber-800 dark:text-amber-200 border border-amber-500/35">
+          <span>✨</span>
+          <span>{ny.ny2027Badge}</span>
+        </div>
+        <button
+          type="button"
+          data-ny-close="1"
+          aria-label={ny.closeAria}
+          class="shrink-0 w-10 h-10 -mr-2 -mt-2 inline-flex items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--text-primary)] hover:bg-violet-500/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400/60 transition-colors cursor-pointer"
+        >
+          ✕
+        </button>
+      </div>
+
+      <div class="space-y-2.5">
+        <h2
+          id="ny-care-2027-title"
+          class="ny-title-gradient font-serif italic text-2xl sm:text-[26px] font-bold tracking-tight leading-snug"
+        >
+          {ny.ny2027Title}
+        </h2>
+        <p class="text-sm leading-relaxed text-[var(--text-secondary)]">
+          {ny.ny2027Body}
+        </p>
+      </div>
+
+      <!-- Overnight Continuity Line (shown only if visitor logged NYE mood locally) -->
+      <div
+        id="ny-care-continuity"
+        class="hidden rounded-xl px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed border border-rose-500/30 dark:border-rose-400/30 bg-rose-500/10 dark:bg-rose-400/12 text-rose-900 dark:text-rose-100"
+      ></div>
+
+      <!-- Interactive Fortune / Firework Drawer -->
+      <div class="space-y-2.5">
+        <button
+          id="btn-ny-fortune"
+          type="button"
+          class="w-full flex items-center justify-center gap-2 px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold border border-amber-500/40 bg-amber-500/14 hover:bg-amber-500/22 dark:bg-amber-400/15 dark:hover:bg-amber-400/25 text-amber-900 dark:text-amber-200 transition-colors cursor-pointer"
+        >
+          <span aria-hidden="true">✨</span>
+          <span id="btn-ny-fortune-label">{ny.fortuneBtn}</span>
+        </button>
+
+        <div
+          id="ny-care-fortune-box"
+          class="hidden rounded-xl p-3.5 border border-violet-500/30 dark:border-violet-400/35 bg-violet-500/10 dark:bg-violet-500/14 space-y-1.5"
+          aria-live="polite"
+        >
+          <div class="inline-flex items-center gap-1 text-[10px] font-mono-telemetry font-bold uppercase tracking-wider text-violet-700 dark:text-amber-200">
+            <span>✦</span>
+            <span>{ny.fortuneTag}</span>
+          </div>
+          <p id="ny-care-fortune-text" class="text-sm font-medium leading-relaxed text-[var(--text-primary)]"></p>
+        </div>
+      </div>
+
+      <div class="pt-1 flex justify-end">
+        <button
+          type="button"
+          data-ny-close="1"
+          class="px-4 py-2.5 min-h-[44px] rounded-xl text-sm font-semibold border border-violet-500/40 dark:border-amber-300/35 bg-gradient-to-r from-violet-600/90 via-violet-500/90 to-amber-500/85 hover:brightness-110 text-white shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-300/70 transition-all cursor-pointer"
+        >
+          {ny.ny2027DismissBtn}
+        </button>
+      </div>
+    </div>
+  </div>
+</dialog>
+
+<script>
+  import { formatCountdownHms, parseSimTimeOffset, resolveGreetingPhase } from '../lib/newyear-timezones';
+
+  const SEEN_NYE_KEY = 'agy-ny-care-seen-2026-nye';
+  const SEEN_2027_KEY = 'agy-ny-care-seen-2027';
+  const MOOD_KEY = 'agy-ny-mood-2026';
+
+  function initNewYearCareModal() {
+    if (document.documentElement.getAttribute('data-holiday') !== 'newyear') return;
+    const modal = document.getElementById('ny-care-modal') as HTMLDialogElement | null;
+    const panelNye = document.getElementById('ny-care-panel-nye');
+    const panel2027 = document.getElementById('ny-care-panel-2027');
+    const openBtn = document.getElementById('ny-care-open-btn');
+    const countdownEl = document.getElementById('ny-care-countdown');
+    const moodReplyEl = document.getElementById('ny-care-mood-reply');
+    const continuityEl = document.getElementById('ny-care-continuity');
+    const fortuneBtn = document.getElementById('btn-ny-fortune');
+    const fortuneLabel = document.getElementById('btn-ny-fortune-label');
+    const fortuneBox = document.getElementById('ny-care-fortune-box');
+    const fortuneText = document.getElementById('ny-care-fortune-text');
+    if (!modal || !panelNye || !panel2027) return;
+
+    let ny: {
+      moodGoodReply?: string;
+      moodSteadyReply?: string;
+      moodTiredReply?: string;
+      continuityGood?: string;
+      continuitySteady?: string;
+      continuityTired?: string;
+      fortuneAgainBtn?: string;
+      fortunes?: string[];
+    } = {};
+    try {
+      ny = JSON.parse(modal.getAttribute('data-i18n') || '{}');
+    } catch {}
+
+    const simOffsetMs = parseSimTimeOffset(window.location.search);
+    const getLocalNow = () => new Date(Date.now() + simOffsetMs);
+    const params = new URLSearchParams(window.location.search);
+    const explicitGreet = (params.get('greet') || '').toLowerCase();
+    const isExplicitPreview =
+      explicitGreet === 'nye' ||
+      explicitGreet === '2026' ||
+      explicitGreet === '2027' ||
+      explicitGreet === 'ny';
+
+    const localMidnightMs = new Date(2027, 0, 1, 0, 0, 0).getTime();
+    let activePhase: 'nye' | '2027' = 'nye';
+    let lastFortuneIdx = -1;
+    let cdTimerId: number | null = null;
+
+    const stopCountdown = () => {
+      if (cdTimerId !== null) {
+        window.clearInterval(cdTimerId);
+        cdTimerId = null;
+      }
+    };
+
+    const updateCountdown = () => {
+      if (!countdownEl) return;
+      const remaining = localMidnightMs - (Date.now() + simOffsetMs);
+      countdownEl.textContent = formatCountdownHms(remaining);
+    };
+
+    const syncContinuity = () => {
+      if (!continuityEl) return;
+      let savedMood = '';
+      try { savedMood = localStorage.getItem(MOOD_KEY) || ''; } catch {}
+      const text =
+        savedMood === 'good'
+          ? ny.continuityGood
+          : savedMood === 'steady'
+          ? ny.continuitySteady
+          : savedMood === 'tired'
+          ? ny.continuityTired
+          : '';
+      if (text) {
+        continuityEl.textContent = text;
+        continuityEl.classList.remove('hidden');
+      } else {
+        continuityEl.classList.add('hidden');
+      }
+    };
+
+    const showPhase = (phase: 'nye' | '2027') => {
+      activePhase = phase;
+      if (phase === 'nye') {
+        panelNye.classList.remove('hidden');
+        panel2027.classList.add('hidden');
+        modal.setAttribute('aria-labelledby', 'ny-care-active-title');
+        updateCountdown();
+        if (cdTimerId === null) cdTimerId = window.setInterval(updateCountdown, 1000);
+      } else {
+        panelNye.classList.add('hidden');
+        panel2027.classList.remove('hidden');
+        modal.setAttribute('aria-labelledby', 'ny-care-2027-title');
+        stopCountdown();
+        syncContinuity();
+      }
+    };
+
+    const markSeen = (phase: 'nye' | '2027') => {
+      if (isExplicitPreview) return;
+      try {
+        localStorage.setItem(phase === 'nye' ? SEEN_NYE_KEY : SEEN_2027_KEY, '1');
+      } catch {}
+    };
+
+    const openModal = (phase: 'nye' | '2027') => {
+      showPhase(phase);
+      if (!modal.open && typeof modal.showModal === 'function') {
+        modal.showModal();
+      }
+    };
+
+    const closeModal = () => {
+      markSeen(activePhase);
+      stopCountdown();
+      if (modal.open) modal.close();
+    };
+
+    modal.querySelectorAll('[data-ny-close]').forEach((btn) => {
+      btn.addEventListener('click', closeModal);
+    });
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) closeModal();
+    });
+    modal.addEventListener('cancel', () => {
+      markSeen(activePhase);
+      stopCountdown();
+    });
+
+    // Restore highlighted mood if already picked earlier tonight
+    const applyMoodSelection = (mood: string, fireSalvo: boolean) => {
+      modal.querySelectorAll<HTMLButtonElement>('[data-ny-mood]').forEach((btn) => {
+        const selected = btn.getAttribute('data-ny-mood') === mood;
+        btn.classList.toggle('border-amber-500/70', selected);
+        btn.classList.toggle('bg-amber-500/14', selected);
+        btn.classList.toggle('dark:border-amber-300/60', selected);
+        btn.classList.toggle('dark:bg-amber-400/14', selected);
+      });
+      if (moodReplyEl) {
+        const reply =
+          mood === 'good'
+            ? ny.moodGoodReply
+            : mood === 'steady'
+            ? ny.moodSteadyReply
+            : mood === 'tired'
+            ? ny.moodTiredReply
+            : '';
+        if (reply) {
+          moodReplyEl.textContent = reply;
+          moodReplyEl.classList.remove('hidden');
+        }
+      }
+      if (fireSalvo) {
+        const palette = mood === 'good' ? 0 : mood === 'steady' ? 3 : 2;
+        window.dispatchEvent(
+          new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 5, palette } }),
+        );
+      }
+    };
+
+    try {
+      const existingMood = localStorage.getItem(MOOD_KEY);
+      if (existingMood === 'good' || existingMood === 'steady' || existingMood === 'tired') {
+        applyMoodSelection(existingMood, false);
+      }
+    } catch {}
+
+    modal.querySelectorAll<HTMLButtonElement>('[data-ny-mood]').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const mood = btn.getAttribute('data-ny-mood') || '';
+        if (mood !== 'good' && mood !== 'steady' && mood !== 'tired') return;
+        try { localStorage.setItem(MOOD_KEY, mood); } catch {}
+        applyMoodSelection(mood, true);
+      });
+    });
+
+    // 2027 Wish / Fortune drawer
+    fortuneBtn?.addEventListener('click', () => {
+      const list = Array.isArray(ny.fortunes) ? ny.fortunes : [];
+      if (list.length > 0 && fortuneBox && fortuneText) {
+        let idx = Math.floor(Math.random() * list.length);
+        if (list.length > 1 && idx === lastFortuneIdx) {
+          idx = (idx + 1) % list.length;
+        }
+        lastFortuneIdx = idx;
+        fortuneText.textContent = list[idx];
+        fortuneBox.classList.remove('hidden');
+        if (fortuneLabel && ny.fortuneAgainBtn) {
+          fortuneLabel.textContent = ny.fortuneAgainBtn;
+        }
+      }
+      window.dispatchEvent(
+        new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 6, palette: 0 } }),
+      );
+    });
+
+    // Header reopen button (defaults to NYE preview if clicked on Dec 30 before Dec 31)
+    openBtn?.addEventListener('click', () => {
+      const resolved = resolveGreetingPhase(getLocalNow(), window.location.search);
+      openModal(resolved || 'nye');
+    });
+
+    // Live local midnight flip listener from Hero crest timer
+    window.addEventListener('agy-ny-local-midnight', () => {
+      if (explicitGreet === '0' || explicitGreet === 'off') return;
+      let seen2027 = false;
+      try { seen2027 = localStorage.getItem(SEEN_2027_KEY) === '1'; } catch {}
+      showPhase('2027');
+      if (!seen2027 && !modal.open) {
+        openModal('2027');
+      }
+    });
+
+    // Automatic first-visit opening logic
+    const initialPhase = resolveGreetingPhase(getLocalNow(), window.location.search);
+    if (isExplicitPreview && initialPhase) {
+      window.setTimeout(() => openModal(initialPhase), 300);
+    } else if (initialPhase === 'nye') {
+      let seen = false;
+      try { seen = localStorage.getItem(SEEN_NYE_KEY) === '1'; } catch {}
+      if (!seen) window.setTimeout(() => openModal('nye'), 900);
+    } else if (initialPhase === '2027') {
+      let seen = false;
+      try { seen = localStorage.getItem(SEEN_2027_KEY) === '1'; } catch {}
+      if (!seen) window.setTimeout(() => openModal('2027'), 900);
+    }
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', initNewYearCareModal);
+  } else {
+    initNewYearCareModal();
+  }
+</script>

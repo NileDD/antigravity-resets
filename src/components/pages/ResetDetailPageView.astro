@@ -1,8 +1,8 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import { translations, localePath, type Locale } from '../../i18n/translations';
+import { translations, LOCALE_META, localePath, type Locale } from '../../i18n/translations';
 import { formatScope, formatSourceBadge, pickEventSummary } from '../../lib/telemetry-client';
-import type { ResetArchiveEntry } from '../../lib/reset-archives';
+import { RESET_ARCHIVES, getNearbyArchives, type ResetArchiveEntry } from '../../lib/reset-archives';
 
 interface Props {
   locale: Locale;
@@ -26,9 +26,48 @@ const pageDesc = rd.descTemplate
   .replace('{summary}', summary.slice(0, 110));
 
 const homeHref = localePath(locale, '/');
+const guideHref = localePath(locale, '/guide');
+const faqHref = localePath(locale, '/faq');
 const bankedHref = localePath(locale, '/banked-reset');
 const subscribeHref = `${homeHref}#subscribe`;
 const pageUrl = `https://reset-antigravity.com${localePath(locale, `/resets/${entry.slug}`)}`;
+const ogImageUrl = `https://reset-antigravity.com${LOCALE_META[locale].ogImage}?v=20261225`;
+
+const cadenceTemplate =
+  entry.gapPace === 'baseline'
+    ? rd.cadenceBaselineBody
+    : entry.gapPace === 'faster'
+      ? rd.cadenceFasterBody
+      : entry.gapPace === 'slower'
+        ? rd.cadenceSlowerBody
+        : rd.cadenceTypicalBody;
+
+const cadenceBody = cadenceTemplate
+  .replace('{date}', entry.dateStr)
+  .replace('{num}', String(entry.sequenceNumber))
+  .replace('{total}', String(entry.totalArchiveCount))
+  .replace('{author}', authorLabel)
+  .replace('{gap}', entry.gapFromPrevDays || '0.0')
+  .replace('{median}', entry.medianIntervalDays || '0.0')
+  .replace('{prevDate}', entry.prevDate || entry.dateStr);
+
+const scopeLower = (event.scope || '').toLowerCase();
+const scopeDetailText =
+  scopeLower === 'all_tiers' || scopeLower === 'all'
+    ? rd.scopeDetailAll
+    : scopeLower === 'pro_tier' || scopeLower === 'pro'
+      ? rd.scopeDetailPro
+      : rd.scopeDetailGlobal;
+
+const isPostDec2026Rule = Date.parse(event.reset_at) >= Date.parse('2026-12-24T00:00:00Z');
+const ruleContextNote = isPostDec2026Rule ? rd.postDec2026Note : rd.preDec2026Note;
+
+const verifiedUtcIso = entry.snowflakeDecodedUtc || event.reset_at;
+const provenanceText = rd.provenanceBody
+  .replace('{snowflake}', entry.snowflakeId || '—')
+  .replace('{utc}', verifiedUtcIso);
+
+const nearbyEntries = getNearbyArchives(RESET_ARCHIVES, entry.slug, 5);
 
 const structuredData = [
   {
@@ -54,6 +93,8 @@ const structuredData = [
     '@type': 'NewsArticle',
     headline: rd.h1Template.replace('{date}', entry.dateStr),
     description: pageDesc,
+    image: ogImageUrl,
+    inLanguage: LOCALE_META[locale].htmlLang,
     datePublished: event.reset_at,
     dateModified: event.reset_at,
     author: {
@@ -176,6 +217,145 @@ const structuredData = [
         <a
           href={bankedHref}
           class="inline-flex items-center justify-center px-4 py-2 min-h-[40px] rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-xs font-mono text-[var(--text-secondary)] hover:text-[var(--text-primary)] hover:border-cyan-500/40 transition-colors"
+        >
+          {rd.bankedGuideCta}
+        </a>
+      </div>
+    </section>
+
+    <!-- Cadence, Scope & Timestamp Verification -->
+    <section class="openstatus-card p-5 md:p-6 space-y-5">
+      <div class="space-y-3">
+        <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          {rd.analysisHeading}
+        </h2>
+        <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+          {cadenceBody}
+        </p>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="rounded-xl bg-[var(--bg-subtle)] p-4 space-y-2 min-w-0">
+          <h3 class="text-sm md:text-base font-semibold text-[var(--text-primary)]">
+            {rd.scopeHeading}
+          </h3>
+          <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+            {scopeDetailText}
+          </p>
+          <p class="text-xs text-[var(--text-muted)] leading-relaxed pt-2 border-t border-[var(--border-subtle)] max-w-[65ch]">
+            {ruleContextNote}
+          </p>
+        </div>
+
+        <div class="rounded-xl bg-[var(--bg-subtle)] p-4 space-y-2 min-w-0">
+          <h3 class="text-sm md:text-base font-semibold text-[var(--text-primary)]">
+            {rd.provenanceHeading}
+          </h3>
+          <p class="text-sm text-[var(--text-secondary)] leading-relaxed font-mono-telemetry max-w-[65ch]">
+            {provenanceText}
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- Nearby Verified Resets Comparison Table -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <div class="space-y-1">
+        <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+          {rd.nearbyHeading}
+        </h2>
+        <p class="text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+          {rd.nearbySub}
+        </p>
+      </div>
+
+      <div class="overflow-x-auto -mx-1 px-1">
+        <table class="w-full text-left border-collapse text-xs sm:text-sm">
+          <thead>
+            <tr class="border-b border-[var(--border-subtle)] text-xs font-medium uppercase tracking-wider text-[var(--text-muted)]">
+              <th class="px-4 py-3 whitespace-nowrap">{rd.nearbyColDate}</th>
+              <th class="px-4 py-3 whitespace-nowrap">{rd.nearbyColScope}</th>
+              <th class="px-4 py-3 whitespace-nowrap">{rd.nearbyColGap}</th>
+              <th class="px-4 py-3 min-w-[220px]">{rd.nearbyColSummary}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {nearbyEntries.map((item) => {
+              const isCurrent = item.slug === entry.slug;
+              const itemScope = formatScope(item.event.scope, locale);
+              const itemSummary = pickEventSummary(item.event, locale);
+              return (
+                <tr class={`min-h-[44px] border-b border-[var(--border-subtle)] last:border-b-0 ${isCurrent ? 'bg-[var(--bg-subtle)]' : ''}`}>
+                  <td class="px-4 py-3 whitespace-nowrap font-mono-telemetry">
+                    <div class="flex items-center gap-2">
+                      {isCurrent ? (
+                        <span class="font-bold text-[var(--text-primary)]">{item.dateStr}</span>
+                      ) : (
+                        <a
+                          href={localePath(locale, `/resets/${item.slug}`)}
+                          class="font-medium text-cyan-700 dark:text-cyan-400 hover:underline"
+                        >
+                          {item.dateStr}
+                        </a>
+                      )}
+                      {isCurrent && (
+                        <span class="px-2 py-0.5 rounded-full text-[10px] font-sans font-semibold bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 border border-emerald-500/25">
+                          {rd.nearbyCurrentTag}
+                        </span>
+                      )}
+                    </div>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap">
+                    <span class={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-sans font-medium border ${itemScope.badgeClass}`}>
+                      {itemScope.label}
+                    </span>
+                  </td>
+                  <td class="px-4 py-3 whitespace-nowrap font-mono-telemetry text-[var(--text-secondary)]">
+                    {item.gapFromPrevDays
+                      ? rd.intervalDaysTemplate.replace('{days}', item.gapFromPrevDays)
+                      : rd.firstRecordedLabel}
+                  </td>
+                  <td class="px-4 py-3 text-[var(--text-secondary)] leading-relaxed">
+                    {itemSummary}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Post-Reset Verification Checklist -->
+    <section class="openstatus-card p-5 md:p-6 space-y-4">
+      <h2 class="text-lg md:text-xl font-semibold tracking-tight text-[var(--text-primary)]">
+        {rd.checklistHeading}
+      </h2>
+
+      <ol class="list-decimal pl-5 space-y-3 text-sm text-[var(--text-secondary)] leading-relaxed max-w-[65ch]">
+        {rd.checklistItems.map((item) => (
+          <li>
+            <strong class="text-[var(--text-primary)]">{item.lead}</strong> — {item.text}
+          </li>
+        ))}
+      </ol>
+
+      <div class="flex flex-wrap items-center gap-3 pt-2 border-t border-[var(--border-subtle)] text-xs font-mono">
+        <a
+          href={guideHref}
+          class="inline-flex items-center min-h-[40px] px-3 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+        >
+          {rd.guideLinkLabel}
+        </a>
+        <a
+          href={faqHref}
+          class="inline-flex items-center min-h-[40px] px-3 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-[var(--text-primary)] hover:border-[var(--border-strong)] transition-colors"
+        >
+          {rd.faqLinkLabel}
+        </a>
+        <a
+          href={bankedHref}
+          class="inline-flex items-center min-h-[40px] px-3 py-2 rounded-lg bg-[var(--bg-subtle)] border border-[var(--border-subtle)] text-cyan-700 dark:text-cyan-400 hover:border-cyan-500/40 transition-colors"
         >
           {rd.bankedGuideCta}
         </a>

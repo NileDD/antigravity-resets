@@ -9,7 +9,10 @@
     "source_url": "https://x.com/_mohansolo/status/2057331857755422922",
     "source_author": "@_mohansolo",
     "summary_en": "Permanent 3x rate limit increase rolled out for Gemini models across all paid tiers alongside a full weekly quota reset.",
-    "summary_zh": "全区付费层级 Gemini 速率上限永久提升至 3 倍，并同步下发本周全量配额提前刷新。"
+    "summary_zh": "全区付费层级 Gemini 速率上限永久提升至 3 倍，并同步下发本周全量配额提前刷新。",
+    "summary_zh_hant": "全區付費層級 Gemini 速率上限永久提升至 3 倍，並同步發放本週全量配額提前刷新。",
+    "summary_ja": "全有料プランの Gemini モデルでレート制限が恒久的に 3 倍へ引き上げられ、あわせて週間クォータの完全リセットも実施されました。",
+    "summary_ko": "모든 유료 플랜의 Gemini 모델 속도 제한이 영구적으로 3배 상향되었으며, 주간 쿼터 전체 리셋이 함께 적용되었습니다."
   },
   {
     "event_uid": "evt-20261022-01",
@@ -21,7 +24,10 @@
     "source_url": "https://x.com/kevinhou22/status/2057680701374582790",
     "source_author": "@kevinhou22",
     "summary_en": "Antigravity team confirmed 3x weekly limit expansion accompanied by a full one-time quota reset across all active workspaces.",
-    "summary_zh": "Antigravity 官方团队确认 3 倍周限额扩容，并伴随全网一次性配额清零重置。"
+    "summary_zh": "Antigravity 官方团队确认 3 倍周限额扩容，并伴随全网一次性配额清零重置。",
+    "summary_zh_hant": "Antigravity 官方團隊確認 3 倍週限額擴容，並伴隨全網一次性配額清零重置。",
+    "summary_ja": "Antigravity 公式チームが週間制限の 3 倍拡大を確認し、あわせてすべてのアクティブワークスペースで 1 回限りのクォータ完全リセットを実施しました。",
+    "summary_ko": "Antigravity 공식 팀이 주간 한도 3배 확장을 확인했으며, 모든 활성 워크스페이스에 일회성 전체 쿼터 리셋이 동반되었습니다."
   },
   {
     "event_uid": "evt-20261107-01",
@@ -33,7 +39,10 @@
     "source_url": "https://x.com/_mohansolo/status/2118855362518675720",
     "source_author": "@_mohansolo",
     "summary_en": "Weekend building boost: resetting everyone's Gemini and Argon quota on Antigravity across all tiers.",
-    "summary_zh": "周末算力充能：Antigravity 全体用户的 Gemini 与 Argon 额度同步全量重置完成。"
+    "summary_zh": "周末算力充能：Antigravity 全体用户的 Gemini 与 Argon 额度同步全量重置完成。",
+    "summary_zh_hant": "週末算力充能：Antigravity 全體使用者的 Gemini 與 Argon 配額同步全量重置完成。",
+    "summary_ja": "週末の開発ブーストとして、Antigravity の全プランを対象に Gemini と Argon のクォータが一斉リセットされました。",
+    "summary_ko": "주말 개발 부스트로 Antigravity 전체 플랜 사용자의 Gemini 및 Argon 쿼터가 일괄 리셋되었습니다."
   },
   {
     "event_uid": "evt-20261114-01",
@@ -45,7 +54,10 @@
     "source_url": "https://x.com/_mohansolo/status/2121380918355234957",
     "source_author": "@_mohansolo",
     "summary_en": "Celebrating a week of relentless shipping by resetting everyone's Gemini quota on Antigravity for swarm workflows.",
-    "summary_zh": "庆祝团队连续高频发版，Antigravity 全员 Gemini 额度完成全量刷新，加速开发者智能体工作流。"
+    "summary_zh": "庆祝团队连续高频发版，Antigravity 全员 Gemini 额度完成全量刷新，加速开发者智能体工作流。",
+    "summary_zh_hant": "慶祝團隊連續高頻發版，Antigravity 全員 Gemini 配額完成全量刷新，加速開發者智慧代理工作流程。",
+    "summary_ja": "チームの連続リリースを記念し、swarm ワークフロー向けに Antigravity 全ユーザーの Gemini クォータがリセットされました。",
+    "summary_ko": "팀의 연속 릴리스를 기념하여 swarm 워크플로를 위한 Antigravity 전체 사용자의 Gemini 쿼터가 리셋되었습니다."
   },
   {
     "event_uid": "evt-20261117-01",
@@ -57,7 +69,10 @@
     "source_url": "https://x.com/_mohansolo/status/2122836883877347836",
     "source_author": "@_mohansolo",
     "summary_en": "In honor of Antigravity turning 1, global quota reset deployed for everyone across all models.",
-    "summary_zh": "Antigravity 一周年官方庆典：全模型、全用户配额同步全量重置！"
+    "summary_zh": "Antigravity 一周年官方庆典：全模型、全用户配额同步全量重置！",
+    "summary_zh_hant": "Antigravity 一週年官方慶典：全模型、全使用者配額同步全量重置！",
+    "summary_ja": "Antigravity の 1 周年を記念し、全モデル・全ユーザーを対象としたグローバルクォータリセットが実施されました。",
+    "summary_ko": "Antigravity 출시 1주년을 기념하여 모든 모델과 전체 사용자를 대상으로 글로벌 쿼터 리셋이 배포되었습니다."
   },
   {
     "event_uid": "evt-20261121-01",
@@ -69,7 +84,10 @@
     "source_url": "https://x.com/_mohansolo/status/2124070033534161407",
     "source_author": "@_mohansolo",
     "summary_en": "Reset everyone's Gemini quota on Antigravity; caching improvements boost effective quota throughput by 22%.",
-    "summary_zh": "全员 Gemini 额度清零重置，结合上下文缓存大幅提升 22% 实际可用吞吐量。"
+    "summary_zh": "全员 Gemini 额度清零重置，结合上下文缓存大幅提升 22% 实际可用吞吐量。",
+    "summary_zh_hant": "全員 Gemini 配額清零重置，結合上下文快取大幅提升 22% 實際可用吞吐量。",
+    "summary_ja": "Antigravity 全ユーザーの Gemini クォータをリセット。キャッシュ最適化により、実効クォータスループットが 22% 向上しました。",
+    "summary_ko": "Antigravity 전체 사용자의 Gemini 쿼터가 리셋되었으며, 캐싱 개선으로 실질 쿼터 처리량이 22% 향상되었습니다."
   },
   {
     "event_uid": "x-status-2124960419429458207",
@@ -81,7 +99,10 @@
     "source_url": "https://x.com/_mohansolo/status/2124960419429458207",
     "source_author": "@_mohansolo",
     "summary_en": "Upgrading model tiers across Antigravity with Carbon for Pro and Hydrogen for all users alongside a full quota reset.",
-    "summary_zh": "Antigravity 模型层级升级：全员配额清零重置，Pro 开放 Carbon、全员开放 Hydrogen。"
+    "summary_zh": "Antigravity 模型层级升级：全员配额清零重置，Pro 开放 Carbon、全员开放 Hydrogen。",
+    "summary_zh_hant": "Antigravity 模型層級升級：全員配額清零重置，Pro 開放 Carbon、全員開放 Hydrogen。",
+    "summary_ja": "Antigravity のモデル階層アップグレードに伴い、全ユーザーのクォータを完全リセット。Pro 向けに Carbon、全ユーザー向けに Hydrogen が提供されます。",
+    "summary_ko": "Antigravity 모델 등급 업그레이드와 함께 전체 쿼터가 리셋되었으며, Pro에 Carbon, 전체 사용자에게 Hydrogen이 개방되었습니다."
   },
   {
     "event_uid": "evt-20261126-01",
@@ -93,7 +114,10 @@
     "source_url": "https://x.com/_mohansolo/status/2125851902009311306",
     "source_author": "@_mohansolo",
     "summary_en": "Thanksgiving celebration: resetting Gemini quota for all Antigravity users worldwide.",
-    "summary_zh": "感恩节全员特别重置：全球所有 Antigravity 用户的 Gemini 配额已完全重置并恢复上限。"
+    "summary_zh": "感恩节全员特别重置：全球所有 Antigravity 用户的 Gemini 配额已完全重置并恢复上限。",
+    "summary_zh_hant": "感恩節全員特別重置：全球所有 Antigravity 使用者的 Gemini 配額已完全重置並恢復上限。",
+    "summary_ja": "感謝祭を記念して、世界中のすべての Antigravity ユーザーの Gemini クォータが一斉リセットされました。",
+    "summary_ko": "추수감사절 기념으로 전 세계 모든 Antigravity 사용자의 Gemini 쿼터가 일괄 리셋되었습니다."
   },
   {
     "event_uid": "evt-20261201-01",
@@ -105,7 +129,10 @@
     "source_url": "https://x.com/_mohansolo/status/2127648858826223888",
     "source_author": "@_mohansolo",
     "summary_en": "Resetting Gemini quota on Antigravity for all users as legacy models (Gemini 3.8 Flash, Argon) retire to consolidate capacity around Neon.",
-    "summary_zh": "Varun Mohan 宣布面向全员重置 Antigravity Gemini 配额，同时下线 Gemini 3.8 Flash 与 Argon 等旧模型，将算力集中至 Neon 等主力模型。"
+    "summary_zh": "Varun Mohan 宣布面向全员重置 Antigravity Gemini 配额，同时下线 Gemini 3.8 Flash 与 Argon 等旧模型，将算力集中至 Neon 等主力模型。",
+    "summary_zh_hant": "Varun Mohan 宣布面向全員重置 Antigravity Gemini 配額，同時下線 Gemini 3.8 Flash 與 Argon 等舊模型，將算力集中至 Neon 等主力模型。",
+    "summary_ja": "旧モデル（Gemini 3.8 Flash・Argon）の提供終了と Neon への計算資源集中に伴い、Varun Mohan が全ユーザーの Antigravity Gemini クォータリセットを発表しました。",
+    "summary_ko": "기존 모델(Gemini 3.8 Flash, Argon) 종료 및 Neon 중심으로 연산 자원을 집중함에 따라 Varun Mohan이 전체 사용자의 Antigravity Gemini 쿼터 리셋을 발표했습니다."
   },
   {
     "event_uid": "x-status-2129336314948681895",
@@ -117,7 +144,10 @@
     "source_url": "https://x.com/_mohansolo/status/2129336314948681895",
     "source_author": "@_mohansolo",
     "summary_en": "Global Antigravity Gemini quota reset confirmed by Varun Mohan.",
-    "summary_zh": "Varun Mohan 宣布 Google Antigravity 全球 Gemini 配额再次全量重置。"
+    "summary_zh": "Varun Mohan 宣布 Google Antigravity 全球 Gemini 配额再次全量重置。",
+    "summary_zh_hant": "Varun Mohan 宣布 Google Antigravity 全球 Gemini 配額再次全量重置。",
+    "summary_ja": "Varun Mohan により、Google Antigravity のグローバル Gemini クォータリセットが再び公式確認されました。",
+    "summary_ko": "Varun Mohan이 Google Antigravity 글로벌 Gemini 쿼터의 추가 전체 리셋을 공식 확인했습니다."
   },
   {
     "event_uid": "x-status-2136233307503525904",
@@ -129,7 +159,10 @@
     "source_url": "https://x.com/_mohansolo/status/2136233307503525904",
     "source_author": "@_mohansolo",
     "summary_en": "Holiday Gemini quota reset confirmed by Varun Mohan (weekly refresh timers remain unchanged).",
-    "summary_zh": "Varun Mohan 宣布 Antigravity 圣诞惊喜 Gemini 配额全量重置，且保留原有周刷新周期不变。"
+    "summary_zh": "Varun Mohan 宣布 Antigravity 圣诞惊喜 Gemini 配额全量重置，且保留原有周刷新周期不变。",
+    "summary_zh_hant": "Varun Mohan 宣布 Antigravity 聖誕驚喜 Gemini 配額全量重置，且保留原有每週刷新週期不變。",
+    "summary_ja": "Varun Mohan がホリデー特別企画の Gemini クォータ全量リセットを確認しました（週間更新タイマーは変更なし）。",
+    "summary_ko": "Varun Mohan이 홀리데이 기념 Gemini 쿼터 전체 리셋을 확인했습니다(기존 주간 갱신 주기는 변경되지 않음)."
   },
   {
     "event_uid": "x-status-2137657618319728735",
@@ -141,6 +174,9 @@
     "source_url": "https://x.com/_mohansolo/status/2137657618319728735",
     "source_author": "@_mohansolo",
     "summary_en": "Year-end Gemini quota reset confirmed by Varun Mohan for all Antigravity users to power a final push with Neon and Helium (weekly refresh timers remain unchanged).",
-    "summary_zh": "Varun Mohan 宣布面向全体 Antigravity 用户开启年终 Gemini 配额全量重置，助力 Neon 与 Helium 年末冲刺，且保留个人原有周刷新周期不变。"
+    "summary_zh": "Varun Mohan 宣布面向全体 Antigravity 用户开启年终 Gemini 配额全量重置，助力 Neon 与 Helium 年末冲刺，且保留个人原有周刷新周期不变。",
+    "summary_zh_hant": "Varun Mohan 宣布面向全體 Antigravity 使用者開啟年終 Gemini 配額全量重置，助力 Neon 與 Helium 年末衝刺，且保留個人原有每週刷新週期不變。",
+    "summary_ja": "年末の Neon・Helium での追い込みを支援するため、Varun Mohan が全 Antigravity ユーザー向けの年末 Gemini クォータ全量リセットを確認しました（週間更新タイマーは維持）。",
+    "summary_ko": "연말 Neon 및 Helium 집중 작업을 지원하기 위해 Varun Mohan이 전체 Antigravity 사용자를 대상으로 연말 Gemini 쿼터 전체 리셋을 확인했습니다(주간 갱신 주기는 그대로 유지)."
   }
 ]

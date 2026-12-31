@@ -394,13 +394,17 @@ const ny = translations[locale].newYearUi;
       openModal(resolved || 'nye');
     });
 
-    // Live local midnight flip listener from Hero crest timer (delay modal so full-site fireworks shine first)
+    // Live local midnight flip listener from Hero crest timer (close any open modal & delay 2027 card so full-site fireworks shine first)
     window.addEventListener('agy-ny-local-midnight', () => {
       if (explicitGreet === '0' || explicitGreet === 'off') return;
+      if (modal.open) {
+        stopCountdown();
+        modal.close();
+      }
       let seen2027 = false;
       try { seen2027 = localStorage.getItem(SEEN_2027_KEY) === '1'; } catch {}
       showPhase('2027');
-      if (!seen2027 && !modal.open) {
+      if (!seen2027) {
         window.setTimeout(() => {
           if (!modal.open) openModal('2027');
         }, 4600);
@@ -412,9 +416,10 @@ const ny = translations[locale].newYearUi;
     if (isExplicitPreview && initialPhase) {
       window.setTimeout(() => openModal(initialPhase), 300);
     } else if (initialPhase === 'nye') {
+      const msToMidnight = localMidnightMs - (Date.now() + simOffsetMs);
       let seen = false;
       try { seen = localStorage.getItem(SEEN_NYE_KEY) === '1'; } catch {}
-      if (!seen) window.setTimeout(() => openModal('nye'), 900);
+      if (!seen && msToMidnight > 60_000) window.setTimeout(() => openModal('nye'), 900);
     } else if (initialPhase === '2027') {
       let seen = false;
       try { seen = localStorage.getItem(SEEN_2027_KEY) === '1'; } catch {}

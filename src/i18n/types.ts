@@ -458,6 +458,30 @@ export interface Translations {
     allResetsBtn: string;
     bankedGuideCta: string;
     subscribeCta: string;
+    analysisHeading: string;
+    cadenceBaselineBody: string; // {date}, {author}, {total}
+    cadenceFasterBody: string; // {date}, {num}, {total}, {gap}, {median}, {prevDate}
+    cadenceTypicalBody: string; // {date}, {num}, {total}, {gap}, {median}, {prevDate}
+    cadenceSlowerBody: string; // {date}, {num}, {total}, {gap}, {median}, {prevDate}
+    scopeHeading: string;
+    scopeDetailAll: string;
+    scopeDetailPro: string;
+    scopeDetailGlobal: string;
+    provenanceHeading: string;
+    provenanceBody: string; // {snowflake}, {utc}
+    nearbyHeading: string;
+    nearbySub: string;
+    nearbyColDate: string;
+    nearbyColScope: string;
+    nearbyColGap: string;
+    nearbyColSummary: string;
+    nearbyCurrentTag: string;
+    checklistHeading: string;
+    checklistItems: Array<{ lead: string; text: string }>;
+    postDec2026Note: string;
+    preDec2026Note: string;
+    guideLinkLabel: string;
+    faqLinkLabel: string;
   };
 
   bankedResetPage: {

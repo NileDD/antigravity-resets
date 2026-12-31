@@ -4,7 +4,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import worker from '../src/api/index.ts';
-import { buildResetArchives, extractTweetStatusId, RESET_ARCHIVES } from '../src/lib/reset-archives.ts';
+import {
+  buildResetArchives,
+  decodeSnowflakeUtc,
+  extractTweetStatusId,
+  getNearbyArchives,
+  RESET_ARCHIVES,
+} from '../src/lib/reset-archives.ts';
+import { pickEventSummary } from '../src/lib/telemetry-client.ts';
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
@@ -56,6 +63,52 @@ test('SEO Archives - buildResetArchives generates unique chronological slugs, in
   assert.deepEqual(sameDay.map((e) => e.slug), ['2026-12-25', '2026-12-25-2']);
   assert.equal(sameDay[1].gapFromPrevDays, '0.5');
   assert.equal(extractTweetStatusId('https://x.com/_mohansolo/status/2136233307503525904'), '2136233307503525904');
+  assert.equal(decodeSnowflakeUtc('2137657618319728735'), '2026-12-28T21:11:06Z');
+  assert.equal(decodeSnowflakeUtc(null), null);
+});
+
+test('SEO Archives - 5-locale native summaries, cadence metadata & nearby window helper', () => {
+  const rawEvents = JSON.parse(
+    fs.readFileSync(path.join(rootDir, 'data', 'historical-resets.json'), 'utf8')
+  );
+  assert.ok(rawEvents.length >= 12);
+
+  for (const evt of rawEvents) {
+    for (const field of ['summary_en', 'summary_zh', 'summary_zh_hant', 'summary_ja', 'summary_ko']) {
+      assert.ok(
+        typeof evt[field] === 'string' && evt[field].trim().length > 0,
+        `${evt.event_uid} missing non-empty ${field}`
+      );
+    }
+    assert.equal(pickEventSummary(evt, 'en'), evt.summary_en);
+    assert.equal(pickEventSummary(evt, 'zh'), evt.summary_zh);
+    assert.equal(pickEventSummary(evt, 'zh-Hant'), evt.summary_zh_hant);
+    assert.equal(pickEventSummary(evt, 'ja'), evt.summary_ja);
+    assert.equal(pickEventSummary(evt, 'ko'), evt.summary_ko);
+    assert.notEqual(evt.summary_ja, evt.summary_en, `${evt.event_uid} ja must not fall back to en`);
+    assert.notEqual(evt.summary_ko, evt.summary_en, `${evt.event_uid} ko must not fall back to en`);
+  }
+
+  // Backward compatibility when live D1 returns only summary_en & summary_zh
+  const minimalEvt = { summary_en: 'English text', summary_zh: '中文摘要' };
+  assert.equal(pickEventSummary(minimalEvt, 'zh-Hant'), '中文摘要');
+  assert.equal(pickEventSummary(minimalEvt, 'ja'), 'English text');
+  assert.equal(pickEventSummary(minimalEvt, 'ko'), 'English text');
+
+  // Cadence & Snowflake fields
+  for (const entry of RESET_ARCHIVES) {
+    assert.equal(entry.totalArchiveCount, RESET_ARCHIVES.length);
+    assert.ok(entry.medianIntervalDays !== null);
+    assert.ok(['baseline', 'faster', 'typical', 'slower'].includes(entry.gapPace));
+    if (entry.snowflakeId) {
+      assert.equal(entry.snowflakeDecodedUtc, entry.event.reset_at);
+    }
+    const nearby = getNearbyArchives(RESET_ARCHIVES, entry.slug, 5);
+    assert.equal(nearby.length, 5);
+    assert.equal(new Set(nearby.map((n) => n.slug)).size, 5);
+    assert.ok(nearby.some((n) => n.slug === entry.slug), `nearby list must include ${entry.slug}`);
+  }
+  assert.equal(RESET_ARCHIVES[0].gapPace, 'baseline');
 });
 
 test('SEO Worker Redirects - /banked-reset and /resets/YYYY-MM-DD canonicalize with single-hop 301', async () => {
@@ -110,4 +163,46 @@ test('SEO Built Output - EN title leads with Antigravity Reset, heatmap has zero
   assert.match(sitemapXml, /<lastmod>2026-12-24T22:51:24\.000Z<\/lastmod>/);
   assert.match(sitemapXml, /https:\/\/reset-antigravity\.com\/resets\/2026-12-28\//);
   assert.match(sitemapXml, /<lastmod>2026-12-28T21:11:06\.000Z<\/lastmod>/);
+
+  // Verify enriched 5-locale archive pages (native summaries, NewsArticle metadata, nearby links, content length)
+  const dec28 = RESET_ARCHIVES.find((e) => e.slug === '2026-12-28').event;
+  const archiveChecks = [
+    { file: 'resets/2026-12-28/index.html', expectedSummary: dec28.summary_en, minChars: 1400, lang: 'en', linkPrefix: '/resets/' },
+    { file: 'zh/resets/2026-12-28/index.html', expectedSummary: dec28.summary_zh, minChars: 750, lang: 'zh-Hans', linkPrefix: '/zh/resets/' },
+    { file: 'zh-hant/resets/2026-12-28/index.html', expectedSummary: dec28.summary_zh_hant, minChars: 750, lang: 'zh-Hant', linkPrefix: '/zh-hant/resets/' },
+    { file: 'ja/resets/2026-12-28/index.html', expectedSummary: dec28.summary_ja, minChars: 750, lang: 'ja', linkPrefix: '/ja/resets/' },
+    { file: 'ko/resets/2026-12-28/index.html', expectedSummary: dec28.summary_ko, minChars: 750, lang: 'ko', linkPrefix: '/ko/resets/' },
+  ];
+
+  for (const check of archiveChecks) {
+    const htmlStr = fs.readFileSync(path.join(distDir, check.file), 'utf8');
+    assert.ok(htmlStr.includes(check.expectedSummary), `${check.file} missing native localized summary`);
+    if (check.lang === 'ja' || check.lang === 'ko') {
+      assert.ok(!htmlStr.includes(dec28.summary_en), `${check.file} must not fall back to English summary`);
+    }
+    if (check.lang === 'zh-Hant') {
+      assert.ok(!htmlStr.includes(dec28.summary_zh), `${check.file} must not fall back to Simplified Chinese summary`);
+    }
+    assert.match(htmlStr, /"@type":"NewsArticle"/);
+    assert.match(htmlStr, /"image":"https:\/\/reset-antigravity\.com\/og-[^"]+\.png\?v=20261225"/);
+    assert.ok(htmlStr.includes(`"inLanguage":"${check.lang}"`), `${check.file} missing NewsArticle inLanguage=${check.lang}`);
+    assert.ok(htmlStr.includes(`href="${check.linkPrefix}2026-12-24/"`), `${check.file} missing nearby archive link`);
+
+    const mainMatch = htmlStr.match(/<main[^>]*>([\s\S]*?)<\/main>/);
+    assert.ok(mainMatch, `${check.file} missing <main>`);
+    const plain = mainMatch[1]
+      .replace(/<script[\s\S]*?<\/script>/g, '')
+      .replace(/<[^>]+>/g, ' ')
+      .replace(/&amp;/g, '&')
+      .replace(/&lt;/g, '<')
+      .replace(/&gt;/g, '>')
+      .replace(/&quot;/g, '"')
+      .replace(/&#39;/g, "'")
+      .replace(/\s+/g, ' ')
+      .trim();
+    assert.ok(
+      plain.length >= check.minChars,
+      `${check.file} <main> text too short: ${plain.length} < ${check.minChars}`
+    );
+  }
 });

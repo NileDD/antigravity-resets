@@ -31,6 +31,9 @@ export interface ResetItem {
   source_author?: string;
   summary_en: string;
   summary_zh: string;
+  summary_zh_hant?: string;
+  summary_ja?: string;
+  summary_ko?: string;
   notified_at?: string | null;
   created_at?: string;
 }
@@ -227,12 +230,22 @@ export function formatSourceBadge(
 }
 
 export function pickEventSummary(
-  evt: Pick<ResetItem, 'summary_en' | 'summary_zh'>,
+  evt: Pick<ResetItem, 'summary_en' | 'summary_zh'> &
+    Partial<Pick<ResetItem, 'summary_zh_hant' | 'summary_ja' | 'summary_ko'>>,
   localeOrIsZh: ClientLocale | boolean
 ): string {
   const loc = normalizeClientLocale(localeOrIsZh);
-  if (loc === 'zh' || loc === 'zh-Hant') {
+  if (loc === 'zh-Hant') {
+    return evt.summary_zh_hant || evt.summary_zh || evt.summary_en || '';
+  }
+  if (loc === 'zh') {
     return evt.summary_zh || evt.summary_en || '';
+  }
+  if (loc === 'ja') {
+    return evt.summary_ja || evt.summary_en || evt.summary_zh || '';
+  }
+  if (loc === 'ko') {
+    return evt.summary_ko || evt.summary_en || evt.summary_zh || '';
   }
   return evt.summary_en || evt.summary_zh || '';
 }

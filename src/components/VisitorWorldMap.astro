@@ -1332,9 +1332,19 @@ const nyUi = translations[locale].newYearUi;
       colorPrefix: string;
     }
 
+    interface MapShockwave {
+      x: number;
+      y: number;
+      r: number;
+      maxR: number;
+      life: number;
+      colorPrefix: string;
+    }
+
     const rockets: MapRocket[] = [];
     const bursts: MapSpark[][] = [];
     const flashes: MapFlash[] = [];
+    const shockwaves: MapShockwave[] = [];
 
     const resize = () => {
       const rect = canvas.getBoundingClientRect();
@@ -1412,20 +1422,20 @@ const nyUi = translations[locale].newYearUi;
         tz = NEW_YEAR_TIMEZONES[Math.floor(Math.random() * NEW_YEAR_TIMEZONES.length)];
       }
       launchIdx++;
-      const big = wave.justCrossed?.id === tz.id || (isJan1AllDay() && Math.random() < 0.45);
+      const big = wave.justCrossed?.id === tz.id || (isJan1AllDay() ? Math.random() < 0.6 : Math.random() < 0.4);
       launchAtNormalized(tz.x, tz.y, undefined, big, 0.032);
     };
 
     const explode = (cx: number, cy: number, pairIdx: number, big: boolean) => {
       const isLight = document.documentElement.classList.contains('light');
       const pair = (isLight ? LIGHT_PAIRS : DARK_PAIRS)[pairIdx % DARK_PAIRS.length];
-      const count = big ? 34 + Math.floor(Math.random() * 14) : 22 + Math.floor(Math.random() * 13);
+      const count = big ? 52 + Math.floor(Math.random() * 21) : 34 + Math.floor(Math.random() * 15);
       const ring: MapSpark[] = [];
       for (let i = 0; i < count; i++) {
         const isInner = i % 3 === 0;
         const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.18;
-        const scale = big ? 1.32 : 1;
-        const speed = ((isInner ? 0.9 : 1.7) + Math.random() * (isInner ? 0.65 : 1.15)) * scale;
+        const scale = big ? 1.48 : 1.12;
+        const speed = ((isInner ? 1.0 : 1.95) + Math.random() * (isInner ? 0.85 : 1.45)) * scale;
         ring.push({
           x: cx,
           y: cy,
@@ -1433,17 +1443,27 @@ const nyUi = translations[locale].newYearUi;
           py: cy,
           vx: Math.cos(angle) * speed,
           vy: Math.sin(angle) * speed,
-          r: (isInner ? 1.15 + Math.random() * 0.6 : 1.45 + Math.random() * 0.9) * (big ? 1.18 : 1),
+          r: (isInner ? 1.3 + Math.random() * 0.7 : 1.65 + Math.random() * 1.05) * (big ? 1.24 : 1.05),
           life: 1,
-          decay: (big ? 0.01 : 0.012) + Math.random() * 0.008,
+          decay: (big ? 0.009 : 0.011) + Math.random() * 0.007,
           colorPrefix: i % 2 === 0 ? pair[0] : pair[1],
+        });
+      }
+      if (big) {
+        shockwaves.push({
+          x: cx,
+          y: cy,
+          r: 6,
+          maxR: 46 + Math.random() * 26,
+          life: 1,
+          colorPrefix: pair[0],
         });
       }
       bursts.push(ring);
       flashes.push({
         x: cx,
         y: cy,
-        r: (big ? 38 : 24) + Math.random() * 16,
+        r: (big ? 44 : 28) + Math.random() * (big ? 28 : 16),
         life: 1,
         colorPrefix: pair[0],
       });
@@ -1563,15 +1583,21 @@ const nyUi = translations[locale].newYearUi;
       ctx.clearRect(0, 0, width, height);
 
       const jan1AllDay = isJan1AllDay();
-      const maxMapConcurrent = jan1AllDay ? 8 : 6;
+      const maxMapConcurrent = jan1AllDay ? 14 : 10;
       if (now >= nextLaunchAt && bursts.length + rockets.length < maxMapConcurrent) {
-        spawnAmbientRocket();
+        const salvo = jan1AllDay && Math.random() < 0.45 ? 2 : 1;
+        for (let k = 0; k < salvo; k++) {
+          spawnAmbientRocket();
+        }
         nextLaunchAt = launchIdx <= 2
-          ? now + 260
+          ? now + 220
           : jan1AllDay
-          ? now + 360 + Math.random() * 360
-          : now + 560 + Math.random() * 620;
+          ? now + 220 + Math.random() * 220
+          : now + 340 + Math.random() * 280;
       }
+
+      // Additive glow in Dark Mode
+      ctx.globalCompositeOperation = isLight ? 'source-over' : 'lighter';
 
       // Ascending golden comet rockets
       for (let ri = rockets.length - 1; ri >= 0; ri--) {
@@ -1583,16 +1609,16 @@ const nyUi = translations[locale].newYearUi;
         rk.vy *= 0.985;
 
         ctx.beginPath();
-        ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.7)' : 'rgba(253, 230, 138, 0.9)';
-        ctx.lineWidth = rk.big ? 2.4 : 1.8;
+        ctx.strokeStyle = isLight ? 'rgba(180, 83, 9, 0.72)' : 'rgba(253, 230, 138, 0.96)';
+        ctx.lineWidth = rk.big ? 2.8 : 2.0;
         ctx.lineCap = 'round';
-        ctx.moveTo(rk.px, rk.py);
+        ctx.moveTo(rk.x - rk.vx * 3.0, rk.y - rk.vy * 3.0);
         ctx.lineTo(rk.x, rk.y);
         ctx.stroke();
 
         ctx.beginPath();
-        ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.85)' : 'rgba(255, 255, 255, 0.95)';
-        ctx.arc(rk.x, rk.y, rk.big ? 2.4 : 1.8, 0, Math.PI * 2);
+        ctx.fillStyle = isLight ? 'rgba(217, 119, 6, 0.9)' : 'rgba(255, 255, 255, 1)';
+        ctx.arc(rk.x, rk.y, rk.big ? 2.8 : 2.0, 0, Math.PI * 2);
         ctx.fill();
 
         if (rk.y <= rk.targetY || rk.vy > -0.9) {
@@ -1604,14 +1630,14 @@ const nyUi = translations[locale].newYearUi;
       // Radial bloom flashes
       for (let fi = flashes.length - 1; fi >= 0; fi--) {
         const fl = flashes[fi];
-        fl.life -= 0.05;
+        fl.life -= 0.046;
         if (fl.life <= 0) {
           flashes.splice(fi, 1);
           continue;
         }
-        const radius = fl.r * (1.25 - fl.life * 0.45);
+        const radius = fl.r * (1.28 - fl.life * 0.4);
         const grad = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, radius);
-        grad.addColorStop(0, `${fl.colorPrefix}${(fl.life * (isLight ? 0.28 : 0.42)).toFixed(2)})`);
+        grad.addColorStop(0, `${fl.colorPrefix}${(fl.life * (isLight ? 0.3 : 0.48)).toFixed(2)})`);
         grad.addColorStop(1, `${fl.colorPrefix}0)`);
         ctx.fillStyle = grad;
         ctx.beginPath();
@@ -1619,8 +1645,24 @@ const nyUi = translations[locale].newYearUi;
         ctx.fill();
       }
 
-      // Glowing burst trails + glitter finale
-      const maxAlpha = isLight ? 0.8 : 0.94;
+      // Expanding detonation shockwave rings
+      for (let si = shockwaves.length - 1; si >= 0; si--) {
+        const sw = shockwaves[si];
+        sw.life -= 0.038;
+        if (sw.life <= 0) {
+          shockwaves.splice(si, 1);
+          continue;
+        }
+        sw.r = sw.maxR * (1 - sw.life * sw.life);
+        ctx.beginPath();
+        ctx.strokeStyle = `${sw.colorPrefix}${(sw.life * (isLight ? 0.42 : 0.62)).toFixed(2)})`;
+        ctx.lineWidth = Math.max(0.9, 2.2 * sw.life);
+        ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      // Glowing burst trails + crackle glints
+      const maxAlpha = isLight ? 0.85 : 0.98;
       for (let bi = bursts.length - 1; bi >= 0; bi--) {
         const ring = bursts[bi];
         let alive = 0;
@@ -1636,25 +1678,27 @@ const nyUi = translations[locale].newYearUi;
           if (p.life <= 0) continue;
           alive++;
 
-          const glitter = p.life < 0.45 && Math.random() > 0.62 ? 0.4 : 1;
+          const isCrackle = p.life < 0.38 && Math.random() > 0.72;
+          const glitter = p.life < 0.45 && Math.random() > 0.68 ? 0.4 : 1;
           const a = Math.max(0, Math.min(1, p.life * maxAlpha * glitter)).toFixed(2);
 
           ctx.beginPath();
           ctx.strokeStyle = `${p.colorPrefix}${a})`;
-          ctx.lineWidth = Math.max(0.9, p.r * 0.95 * p.life);
+          ctx.lineWidth = Math.max(1, p.r * 1.05 * p.life);
           ctx.lineCap = 'round';
-          ctx.moveTo(p.px, p.py);
+          ctx.moveTo(p.x - p.vx * 3.4, p.y - p.vy * 3.4);
           ctx.lineTo(p.x, p.y);
           ctx.stroke();
 
           ctx.beginPath();
-          ctx.fillStyle = `${p.colorPrefix}${a})`;
-          ctx.arc(p.x, p.y, p.r * (0.48 + p.life * 0.52), 0, Math.PI * 2);
+          ctx.fillStyle = isCrackle ? `rgba(255, 255, 255, ${a})` : `${p.colorPrefix}${a})`;
+          ctx.arc(p.x, p.y, (isCrackle ? p.r * 1.25 : p.r) * (0.5 + p.life * 0.56), 0, Math.PI * 2);
           ctx.fill();
         }
         if (alive === 0) bursts.splice(bi, 1);
       }
 
+      ctx.globalCompositeOperation = 'source-over';
       rafId = window.requestAnimationFrame(draw);
     };
 
@@ -1681,7 +1725,7 @@ const nyUi = translations[locale].newYearUi;
       });
     });
 
-    // Launch Salvo button
+    // Launch Salvo button — 12 mega rockets sweeping continents + 10 full-screen sky bursts
     salvoBtn?.addEventListener('click', () => {
       const wave = getTimezoneWaveState(getNow());
       const target =
@@ -1689,14 +1733,14 @@ const nyUi = translations[locale].newYearUi;
         wave.justCrossed ||
         wave.nextZone;
       if (target && selectedTzId) {
-        launchSalvoAt(target.x, target.y, 6, 0.06, true);
+        launchSalvoAt(target.x, target.y, 12, 0.075, true);
       } else {
-        launchSalvoAt(0.804, 0.42, 2, 0.04, true);
-        window.setTimeout(() => launchSalvoAt(0.504, 0.24, 2, 0.04, true), 160);
-        window.setTimeout(() => launchSalvoAt(0.24, 0.31, 2, 0.04, true), 320);
+        launchSalvoAt(0.84, 0.46, 4, 0.055, true);
+        window.setTimeout(() => launchSalvoAt(0.504, 0.28, 4, 0.055, true), 150);
+        window.setTimeout(() => launchSalvoAt(0.24, 0.32, 4, 0.055, true), 300);
       }
       window.dispatchEvent(
-        new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 4, palette: 2 } }),
+        new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 10, palette: 0, fullScreen: true } }),
       );
     });
 

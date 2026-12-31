@@ -100,6 +100,8 @@ test('Holiday Theme - built HTML includes both seasonal layers and New Year 2027
     const html = fs.readFileSync(file, 'utf8');
     assert.match(html, /id="ny-crest-title"/);
     assert.match(html, /id="ny-crest-countdown"/);
+    assert.match(html, /id="ny-midnight-plaque"/);
+    assert.match(html, /id="ny-plaque-digit"/);
     assert.match(html, /id="world-ny-fireworks-canvas"/);
     assert.match(html, /id="world-ny-tz-console"/);
     assert.match(html, /id="world-ny-tz-ribbon"/);

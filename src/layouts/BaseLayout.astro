@@ -87,6 +87,28 @@ const structuredData = [
 ];
 
 const shouldTrackSubpage = trackSubpage && !noindex;
+
+const plaqueSubPre =
+  locale === 'zh'
+    ? '2027 即将到来 · 准备放烟花'
+    : locale === 'zh-Hant'
+    ? '2027 即將到來 · 準備放煙火'
+    : locale === 'ja'
+    ? '2027 年までまもなく · 花火打ち上げ準備'
+    : locale === 'ko'
+    ? '2027년이 곧 시작됩니다 · 불꽃 발사 준비'
+    : '2027 is moments away · fireworks ready';
+
+const plaqueSubPost =
+  locale === 'zh'
+    ? '2027 万事顺意 · 全站烟花绽放 ✨'
+    : locale === 'zh-Hant'
+    ? '2027 萬事順意 · 全站煙火綻放 ✨'
+    : locale === 'ja'
+    ? '2027 年、素晴らしい一年になりますように ✨'
+    : locale === 'ko'
+    ? '2027년 새해 복 많이 받으세요 ✨'
+    : 'Happy 2027 · full-site fireworks live ✨';
 ---
 
 <!doctype html>
@@ -195,6 +217,39 @@ const shouldTrackSubpage = trackSubpage && !noindex;
       aria-hidden="true"
       class="holiday-only-block fixed inset-0 pointer-events-none z-[2] w-full h-full"
     ></canvas>
+
+    <!-- Non-blocking Final-10s Pop-Out Countdown Flip Plaque (New Year 2027 rollover) -->
+    <div
+      id="ny-midnight-plaque"
+      aria-live="polite"
+      data-sub-pre={plaqueSubPre}
+      data-sub-post={plaqueSubPost}
+      class="hidden fixed top-20 left-1/2 -translate-x-1/2 z-[46] pointer-events-none transition-opacity duration-500 w-[min(92vw,340px)]"
+    >
+      <div class="rounded-2xl border border-violet-500/40 dark:border-violet-400/45 bg-gradient-to-br from-[#faf5ff]/95 via-[#fbf8f1]/95 to-[#f2f9fb]/95 dark:from-[#19132b]/95 dark:via-[#141322]/95 dark:to-[#0f1a24]/95 shadow-[0_20px_56px_-14px_rgba(124,58,237,0.42)] dark:shadow-[0_24px_64px_-14px_rgba(0,0,0,0.85),0_0_40px_-8px_rgba(251,191,36,0.4)] backdrop-blur-md overflow-hidden">
+        <div aria-hidden="true" class="h-[2px] w-full bg-gradient-to-r from-violet-500 via-rose-400 to-amber-400"></div>
+        <div class="px-5 py-4 text-center space-y-1.5">
+          <div
+            id="ny-plaque-kicker"
+            class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[10px] font-mono-telemetry font-bold uppercase tracking-wider bg-violet-500/12 dark:bg-violet-400/18 text-violet-800 dark:text-amber-200 border border-violet-500/30 dark:border-amber-300/35"
+          >
+            ✦ COUNTDOWN TO 2027
+          </div>
+          <div
+            id="ny-plaque-digit"
+            class="ny-title-gradient font-mono-telemetry text-5xl sm:text-6xl font-extrabold leading-none tracking-tight py-1"
+          >
+            10
+          </div>
+          <p
+            id="ny-plaque-sub"
+            class="text-xs font-medium text-[var(--text-secondary)]"
+          >
+            {plaqueSubPre}
+          </p>
+        </div>
+      </div>
+    </div>
 
     <!-- Wide-Screen Margin Snowmen Guardians (2xl+ only so they float in the red/green side halos without ever touching cards) -->
     <div aria-hidden="true" class="hidden 2xl:block fixed bottom-5 left-5 z-[3] pointer-events-none">
@@ -560,7 +615,14 @@ const shouldTrackSubpage = trackSubpage && !noindex;
         const getNowMs = () => Date.now() + simOffsetMs;
         const targetMs = new Date(2027, 0, 1, 0, 0, 0).getTime();
         const pad = (n: number) => String(Math.floor(n)).padStart(2, '0');
+        const plaqueEl = document.getElementById('ny-midnight-plaque');
+        const plaqueKicker = document.getElementById('ny-plaque-kicker');
+        const plaqueDigit = document.getElementById('ny-plaque-digit');
+        const plaqueSub = document.getElementById('ny-plaque-sub');
+        const crestCard = titleEl.closest('.holiday-ny-block') as HTMLElement | null;
         let timerId: number | null = null;
+        let plaqueHideTimer: number | null = null;
+        let lastPlaqueSec = -1;
         let wasBeforeMidnight = targetMs - getNowMs() > 0;
 
         const stopTimer = () => {
@@ -579,6 +641,25 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             countdownWrap.classList.remove('inline-flex');
             if (wasBeforeMidnight) {
               wasBeforeMidnight = false;
+              if (crestCard) {
+                crestCard.classList.remove('ny-plaque-flip');
+                void crestCard.offsetWidth;
+                crestCard.classList.add('ny-plaque-flip');
+              }
+              if (plaqueEl && plaqueKicker && plaqueDigit && plaqueSub) {
+                plaqueEl.classList.remove('hidden', 'opacity-0');
+                plaqueKicker.textContent = '✨ HAPPY NEW YEAR 2027';
+                plaqueDigit.textContent = '2027';
+                plaqueDigit.classList.remove('ny-plaque-tick', 'ny-plaque-flip');
+                void plaqueDigit.offsetWidth;
+                plaqueDigit.classList.add('ny-plaque-flip');
+                plaqueSub.textContent = plaqueEl.getAttribute('data-sub-post') || 'Happy 2027 ✨';
+                if (plaqueHideTimer !== null) window.clearTimeout(plaqueHideTimer);
+                plaqueHideTimer = window.setTimeout(() => {
+                  plaqueEl.classList.add('opacity-0');
+                  window.setTimeout(() => plaqueEl.classList.add('hidden'), 520);
+                }, 3800);
+              }
               window.dispatchEvent(new CustomEvent('agy-ny-local-midnight'));
               window.dispatchEvent(
                 new CustomEvent('agy-ny-fireworks-salvo', { detail: { grandFinale: true } }),
@@ -601,6 +682,23 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             : `${pad(hours)}:${pad(mins)}:${pad(secs)}`;
           countdownWrap.classList.remove('hidden');
           countdownWrap.classList.add('inline-flex');
+
+          if (plaqueEl && plaqueKicker && plaqueDigit && plaqueSub) {
+            if (totalSec <= 10) {
+              plaqueEl.classList.remove('hidden', 'opacity-0');
+              plaqueKicker.textContent = '✦ COUNTDOWN TO 2027';
+              plaqueSub.textContent = plaqueEl.getAttribute('data-sub-pre') || '2027 is moments away';
+              if (lastPlaqueSec !== totalSec) {
+                lastPlaqueSec = totalSec;
+                plaqueDigit.textContent = pad(totalSec);
+                plaqueDigit.classList.remove('ny-plaque-tick', 'ny-plaque-flip');
+                void plaqueDigit.offsetWidth;
+                plaqueDigit.classList.add('ny-plaque-tick');
+              }
+            } else {
+              plaqueEl.classList.add('hidden');
+            }
+          }
         };
 
         const startTimer = () => {
@@ -788,6 +886,12 @@ const shouldTrackSubpage = trackSubpage && !noindex;
           };
 
           let finaleResetTimer: number | null = null;
+          const snowSimOffsetMs = parseSimTimeOffset(window.location.search);
+          const getSnowNowMs = () => Date.now() + snowSimOffsetMs;
+          const isJan1AllDay = () => {
+            const d = new Date(getSnowNowMs());
+            return d.getFullYear() === 2027 && d.getMonth() === 0 && d.getDate() === 1;
+          };
 
           const spawnRocket = (opts?: {
             forcedColorIdx?: number;
@@ -848,7 +952,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             canvas.style.zIndex = '45';
             if (finaleResetTimer !== null) window.clearTimeout(finaleResetTimer);
             finaleResetTimer = window.setTimeout(() => {
-              canvas.style.zIndex = '2';
+              canvas.style.zIndex = isJan1AllDay() ? '20' : '2';
               finaleResetTimer = null;
             }, 9500);
 
@@ -1013,6 +1117,24 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             ctx.restore();
           };
 
+          // Opening 8-rocket full-screen welcome fan for visitors arriving anytime on Jan 1, 2027
+          if (isJan1AllDay() && effectsEnabled && !reducedMotion) {
+            canvas.style.zIndex = '20';
+            for (let i = 0; i < 8; i++) {
+              window.setTimeout(() => {
+                if (!effectsEnabled || document.hidden) return;
+                spawnRocket({
+                  targetX: 0.1 + (0.8 * i) / 7,
+                  targetY: 0.16 + (i % 2) * 0.14,
+                  forcedColorIdx: i % 4,
+                  fullScreen: true,
+                  big: true,
+                });
+                if (rafId === null) rafId = window.requestAnimationFrame(drawFrame);
+              }, i * 110);
+            }
+          }
+
           drawFrame = () => {
             if (!effectsEnabled || document.hidden) {
               rafId = null;
@@ -1020,13 +1142,23 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             }
             const isLight = document.documentElement.classList.contains('light');
             const now = performance.now();
+            const jan1AllDay = isJan1AllDay();
+            if (finaleResetTimer === null) {
+              canvas.style.zIndex = jan1AllDay ? '20' : '2';
+            }
             ctx.clearRect(0, 0, width, height);
 
-            if (now >= nextRocketAt && bursts.length + rockets.length < 4) {
-              spawnRocket();
-              nextRocketAt = launchCount <= 2
-                ? now + 350
-                : now + 950 + Math.random() * 900;
+            const maxConcurrent = jan1AllDay ? 8 : 4;
+            if (now >= nextRocketAt && bursts.length + rockets.length < maxConcurrent) {
+              if (jan1AllDay) {
+                spawnRocket({ fullScreen: true, big: Math.random() < 0.55 });
+                nextRocketAt = now + 420 + Math.random() * 400;
+              } else {
+                spawnRocket();
+                nextRocketAt = launchCount <= 2
+                  ? now + 350
+                  : now + 950 + Math.random() * 900;
+              }
             }
 
             // Rising champagne stardust

@@ -1393,9 +1393,15 @@ const nyUi = translations[locale].newYearUi;
       }
     };
 
+    const isJan1AllDay = () => {
+      const d = new Date(getNow());
+      return d.getFullYear() === 2027 && d.getMonth() === 0 && d.getDate() === 1;
+    };
+
     const spawnAmbientRocket = () => {
       if (width <= 0 || height <= 0) return;
-      const wave = getTimezoneWaveState(getNow());
+      const nowMs = getNow();
+      const wave = getTimezoneWaveState(nowMs);
       let tz: NewYearTimezone;
       if (launchIdx < WELCOME_ORDER.length) {
         tz = NEW_YEAR_TIMEZONES.find((t) => t.id === WELCOME_ORDER[launchIdx]) || NEW_YEAR_TIMEZONES[0];
@@ -1406,7 +1412,8 @@ const nyUi = translations[locale].newYearUi;
         tz = NEW_YEAR_TIMEZONES[Math.floor(Math.random() * NEW_YEAR_TIMEZONES.length)];
       }
       launchIdx++;
-      launchAtNormalized(tz.x, tz.y, undefined, wave.justCrossed?.id === tz.id, 0.032);
+      const big = wave.justCrossed?.id === tz.id || (isJan1AllDay() && Math.random() < 0.45);
+      launchAtNormalized(tz.x, tz.y, undefined, big, 0.032);
     };
 
     const explode = (cx: number, cy: number, pairIdx: number, big: boolean) => {
@@ -1555,10 +1562,14 @@ const nyUi = translations[locale].newYearUi;
       const now = performance.now();
       ctx.clearRect(0, 0, width, height);
 
-      if (now >= nextLaunchAt && bursts.length + rockets.length < 6) {
+      const jan1AllDay = isJan1AllDay();
+      const maxMapConcurrent = jan1AllDay ? 8 : 6;
+      if (now >= nextLaunchAt && bursts.length + rockets.length < maxMapConcurrent) {
         spawnAmbientRocket();
         nextLaunchAt = launchIdx <= 2
           ? now + 260
+          : jan1AllDay
+          ? now + 360 + Math.random() * 360
           : now + 560 + Math.random() * 620;
       }
 

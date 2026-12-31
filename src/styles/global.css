@@ -432,6 +432,46 @@ html.light .ny-title-gradient {
   animation: ny-burst-bloom 2.6s ease-in-out infinite;
 }
 
+@keyframes ny-plaque-tick {
+  0% {
+    opacity: 0.35;
+    transform: scale(0.72) rotateX(-28deg);
+  }
+  55% {
+    opacity: 1;
+    transform: scale(1.08) rotateX(0deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotateX(0deg);
+  }
+}
+
+@keyframes ny-plaque-flip {
+  0% {
+    opacity: 0.6;
+    transform: perspective(600px) rotateX(-85deg) scale(0.86);
+  }
+  60% {
+    opacity: 1;
+    transform: perspective(600px) rotateX(10deg) scale(1.07);
+  }
+  100% {
+    opacity: 1;
+    transform: perspective(600px) rotateX(0deg) scale(1);
+  }
+}
+
+.ny-plaque-tick {
+  transform-origin: center;
+  animation: ny-plaque-tick 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ny-plaque-flip {
+  transform-origin: center;
+  animation: ny-plaque-flip 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   #holiday-snow-canvas,
   #world-ny-fireworks-canvas {
@@ -441,7 +481,9 @@ html.light .ny-title-gradient {
   .holiday-bulb,
   .holiday-snowman-sway,
   .ny-float,
-  .ny-burst-bloom {
+  .ny-burst-bloom,
+  .ny-plaque-tick,
+  .ny-plaque-flip {
     animation: none;
   }
 }

@@ -526,4 +526,53 @@ export interface Translations {
     githubStarLabel: string;
     closeLabel: string;
   };
+
+  newYearUi: {
+    tzNames: {
+      akl: string;
+      syd: string;
+      tyo: string;
+      bjs: string;
+      bkk: string;
+      del: string;
+      dxb: string;
+      par: string;
+      lon: string;
+      rio: string;
+      nyc: string;
+      sfo: string;
+    };
+    mapHint: string;
+    nextUpPrefix: string;
+    justEnteredTemplate: string; // {city}
+    allEnteredLabel: string;
+    progressTemplate: string; // {done}, {total}
+    enteredBadge: string;
+    salvoBtn: string;
+    reopenAria: string;
+    nyeBadge: string;
+    nyeTitle: string;
+    nyeBody: string;
+    nyeCountdownPrefix: string;
+    moodPrompt: string;
+    moodGoodLabel: string;
+    moodGoodReply: string;
+    moodSteadyLabel: string;
+    moodSteadyReply: string;
+    moodTiredLabel: string;
+    moodTiredReply: string;
+    nyeDismissBtn: string;
+    ny2027Badge: string;
+    ny2027Title: string;
+    ny2027Body: string;
+    continuityGood: string;
+    continuitySteady: string;
+    continuityTired: string;
+    fortuneBtn: string;
+    fortuneAgainBtn: string;
+    fortuneTag: string;
+    fortunes: string[];
+    ny2027DismissBtn: string;
+    closeAria: string;
+  };
 }

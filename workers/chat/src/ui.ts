@@ -1065,7 +1065,7 @@ export function renderChatHtml(
       function renderAvatarNode(node, avatarVal) {
         while (node.firstChild) node.removeChild(node.firstChild);
         node.style.background = '';
-        if (typeof avatarVal === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(avatarVal)) {
+        if (typeof avatarVal === 'string' && /^data:image\\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/.test(avatarVal)) {
           var img = document.createElement('img');
           img.src = avatarVal;
           img.alt = '';
@@ -1073,7 +1073,7 @@ export function renderChatHtml(
           return;
         }
         var idx = 0;
-        var m = typeof avatarVal === 'string' ? /^preset:(\d{1,2})$/.exec(avatarVal) : null;
+        var m = typeof avatarVal === 'string' ? /^preset:(\\d{1,2})$/.exec(avatarVal) : null;
         if (m) idx = parseInt(m[1], 10);
         var p = presets[idx] || presets[0] || { emoji: '✨', bgFrom: '#7c3aed', bgTo: '#f59e0b' };
         node.style.background = 'linear-gradient(135deg, ' + p.bgFrom + ', ' + p.bgTo + ')';
@@ -1519,7 +1519,7 @@ export function renderChatHtml(
       document.getElementById('avatar-file').addEventListener('change', function (e) {
         var file = e.target.files && e.target.files[0];
         if (!file) return;
-        if (!/^image\/(png|jpeg|webp|gif)$/.test(file.type)) {
+        if (!/^image\\/(png|jpeg|webp|gif)$/.test(file.type)) {
           showToast(I18N[lang].invalidImg);
           return;
         }

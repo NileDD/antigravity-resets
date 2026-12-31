@@ -81,3 +81,28 @@ test('renderChatHtml produces Starlight Violet UI with required interactive cont
   assert.ok(html.includes('fx-canvas'));
   assert.ok(html.includes('agy_ny_chat_profile_v1'));
 });
+
+test('renderChatHtml inline scripts parse cleanly with properly escaped regexes', () => {
+  const html = renderChatHtml(getCountryInfo('CN'), 'zh', 'https://reset-antigravity.com');
+  const scripts = [...html.matchAll(/<script(?:\s+[^>]*)?>([\s\S]*?)<\/script>/g)];
+  assert.equal(scripts.length, 2, 'expected boot JSON script + inline app script');
+
+  const bootScript = scripts[0][1];
+  const appScript = scripts[1][1];
+
+  assert.doesNotThrow(() => JSON.parse(bootScript), 'chat-boot JSON must parse cleanly');
+  assert.doesNotThrow(() => new Function(appScript), 'inline chat JS must have zero syntax errors');
+
+  assert.ok(
+    appScript.includes('/^data:image\\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+/=]+$/'),
+    'data image regex must preserve escaped slash'
+  );
+  assert.ok(
+    appScript.includes('/^preset:(\\d{1,2})$/'),
+    'preset regex must preserve escaped \\d'
+  );
+  assert.ok(
+    appScript.includes('/^image\\/(png|jpeg|webp|gif)$/'),
+    'upload image MIME regex must preserve escaped slash'
+  );
+});

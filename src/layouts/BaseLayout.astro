@@ -273,24 +273,24 @@ const plaqueSubPost =
           <span class="font-bold text-[13px] sm:text-sm tracking-tight text-[var(--text-primary)] truncate">
             Antigravity Resets
           </span>
-          <span class="hidden sm:inline-block text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
+          <span class="hidden sm:inline-block whitespace-nowrap shrink-0 text-[10px] font-mono px-1.5 py-0.5 rounded bg-[var(--bg-subtle)] text-[var(--text-muted)] border border-[var(--border-subtle)]">
             {t.layout.unofficialBadge}
           </span>
         </a>
 
         <!-- Right Navigation & Tools -->
-        <div class="flex items-center gap-1.5 sm:gap-4 text-xs font-mono">
-          <nav class="hidden md:flex items-center gap-5 text-sm font-medium text-[var(--text-secondary)]" aria-label="Quick Nav">
-            <a href={`${homeHref}#heatmap`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+        <div class="flex items-center gap-1.5 sm:gap-3 lg:gap-4 text-xs font-mono shrink-0">
+          <nav class="hidden lg:flex items-center gap-4 lg:gap-5 text-sm font-medium text-[var(--text-secondary)]" aria-label="Quick Nav">
+            <a href={`${homeHref}#heatmap`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center whitespace-nowrap shrink-0">
               {t.layout.navPulse}
             </a>
-            <a href={`${homeHref}#history`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+            <a href={`${homeHref}#history`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center whitespace-nowrap shrink-0">
               {t.layout.navTimeline}
             </a>
-            <a href={localePath(locale, '/guide')} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center">
+            <a href={localePath(locale, '/guide')} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center whitespace-nowrap shrink-0">
               {t.layout.navGuide}
             </a>
-            <a href={`${homeHref}#subscribe`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center text-emerald-500 font-medium">
+            <a href={`${homeHref}#subscribe`} class="hover:text-[var(--text-primary)] transition-colors py-2 min-h-[44px] flex items-center text-emerald-500 font-medium whitespace-nowrap shrink-0">
               {t.layout.navAlerts}
             </a>
           </nav>
@@ -298,7 +298,7 @@ const plaqueSubPost =
           <!-- Mobile Quick Subscribe CTA -->
           <a
             href={`${homeHref}#subscribe`}
-            class="md:hidden inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs whitespace-nowrap shrink-0 hover:bg-emerald-500/20 transition-colors"
+            class="lg:hidden inline-flex items-center gap-1.5 px-2.5 py-2 min-h-[40px] rounded-lg bg-emerald-500/12 border border-emerald-500/30 text-emerald-700 dark:text-emerald-300 font-semibold text-xs whitespace-nowrap shrink-0 hover:bg-emerald-500/20 transition-colors"
           >
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
             <span>{t.layout.navAlerts}</span>

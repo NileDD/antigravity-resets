@@ -581,7 +581,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
               wasBeforeMidnight = false;
               window.dispatchEvent(new CustomEvent('agy-ny-local-midnight'));
               window.dispatchEvent(
-                new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 8, palette: 0 } }),
+                new CustomEvent('agy-ny-fireworks-salvo', { detail: { grandFinale: true } }),
               );
             }
             stopTimer();
@@ -724,6 +724,7 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             vy: number;
             targetY: number;
             colorIdx: number;
+            big: boolean;
           }
 
           interface BurstParticle {
@@ -786,60 +787,171 @@ const shouldTrackSubpage = trackSubpage && !noindex;
             return `rgba(255, 255, 255, ${a})`;                      // crisp star white
           };
 
-          const spawnRocket = (forcedColorIdx?: number) => {
-            // Favor left/right side corridors & top skyline so center telemetry remains crystal clear
-            const laneRoll = launchCount % 3;
-            launchCount++;
+          let finaleResetTimer: number | null = null;
+
+          const spawnRocket = (opts?: {
+            forcedColorIdx?: number;
+            fullScreen?: boolean;
+            big?: boolean;
+            targetX?: number;
+            targetY?: number;
+          }) => {
+            const fullScreen = opts?.fullScreen ?? false;
+            const big = opts?.big ?? false;
             let tx: number;
             let ty: number;
-            if (width >= 1024 && laneRoll === 0) {
-              tx = width * (0.04 + Math.random() * 0.17);
-              ty = height * (0.12 + Math.random() * 0.34);
-            } else if (width >= 1024 && laneRoll === 1) {
-              tx = width * (0.79 + Math.random() * 0.17);
-              ty = height * (0.12 + Math.random() * 0.34);
+            if (typeof opts?.targetX === 'number' && typeof opts?.targetY === 'number') {
+              tx = width * Math.max(0.06, Math.min(0.94, opts.targetX));
+              ty = height * Math.max(0.08, Math.min(0.7, opts.targetY));
+            } else if (fullScreen) {
+              tx = width * (0.08 + Math.random() * 0.84);
+              ty = height * (0.08 + Math.random() * 0.54);
             } else {
-              tx = width * (0.1 + Math.random() * 0.8);
-              ty = height * (0.06 + Math.random() * 0.17);
+              // Favor left/right side corridors & top skyline so center telemetry remains crystal clear
+              const laneRoll = launchCount % 3;
+              launchCount++;
+              if (width >= 1024 && laneRoll === 0) {
+                tx = width * (0.04 + Math.random() * 0.17);
+                ty = height * (0.12 + Math.random() * 0.34);
+              } else if (width >= 1024 && laneRoll === 1) {
+                tx = width * (0.79 + Math.random() * 0.17);
+                ty = height * (0.12 + Math.random() * 0.34);
+              } else {
+                tx = width * (0.1 + Math.random() * 0.8);
+                ty = height * (0.06 + Math.random() * 0.17);
+              }
             }
-            const startY = Math.min(height + 16, ty + 140 + Math.random() * 140);
-            const speedY = -(4.4 + Math.random() * 1.4);
+            const startY = fullScreen
+              ? height + 14
+              : Math.min(height + 16, ty + 140 + Math.random() * 140);
+            const speedY = fullScreen
+              ? -(6.2 + Math.random() * 2.2)
+              : -(4.4 + Math.random() * 1.4);
             rockets.push({
-              x: tx + (Math.random() - 0.5) * 32,
+              x: tx + (Math.random() - 0.5) * (fullScreen ? 22 : 32),
               y: startY,
               px: tx,
               py: startY,
-              vx: (Math.random() - 0.5) * 0.45,
+              vx: (Math.random() - 0.5) * (fullScreen ? 0.65 : 0.45),
               vy: speedY,
               targetY: ty,
-              colorIdx: typeof forcedColorIdx === 'number'
-                ? Math.max(0, Math.min(3, Math.floor(forcedColorIdx)))
+              colorIdx: typeof opts?.forcedColorIdx === 'number'
+                ? Math.max(0, Math.min(3, Math.floor(opts.forcedColorIdx)))
                 : Math.floor(Math.random() * 4),
+              big,
+            });
+          };
+
+          const launchGrandFinale = () => {
+            if (!effectsEnabled || reducedMotion) return;
+            // Temporarily float fireworks above cards (still pointer-events-none) for the midnight celebration
+            canvas.style.zIndex = '45';
+            if (finaleResetTimer !== null) window.clearTimeout(finaleResetTimer);
+            finaleResetTimer = window.setTimeout(() => {
+              canvas.style.zIndex = '2';
+              finaleResetTimer = null;
+            }, 9500);
+
+            const scheduleRocket = (delayMs: number, opts: {
+              forcedColorIdx?: number;
+              fullScreen?: boolean;
+              big?: boolean;
+              targetX?: number;
+              targetY?: number;
+            }) => {
+              window.setTimeout(() => {
+                if (!effectsEnabled || document.hidden) return;
+                spawnRocket(opts);
+                if (rafId === null) rafId = window.requestAnimationFrame(drawFrame);
+              }, delayMs);
+            };
+
+            // Wave 1 (0–1400ms): immediate 5-rocket symmetrical fan + 6 rapid full-screen bursts
+            const fanXs = [0.15, 0.32, 0.5, 0.68, 0.85];
+            const fanYs = [0.34, 0.26, 0.22, 0.26, 0.34];
+            fanXs.forEach((tx, idx) => {
+              scheduleRocket(idx * 90, {
+                targetX: tx,
+                targetY: fanYs[idx],
+                forcedColorIdx: idx % 4,
+                fullScreen: true,
+                big: true,
+              });
+            });
+            for (let i = 0; i < 6; i++) {
+              scheduleRocket(450 + i * 160, {
+                forcedColorIdx: (i + 1) % 4,
+                fullScreen: true,
+                big: i % 2 === 0,
+              });
+            }
+
+            // Wave 2 (1600–3600ms): 12 multi-palette full-screen big bursts across the viewport
+            for (let i = 0; i < 12; i++) {
+              scheduleRocket(1600 + i * 180, {
+                forcedColorIdx: i % 4,
+                fullScreen: true,
+                big: true,
+              });
+            }
+
+            // Wave 3 (3800–5800ms): 10 grand finale volleys ending with a bright champagne-gold center burst
+            for (let i = 0; i < 9; i++) {
+              scheduleRocket(3800 + i * 195, {
+                forcedColorIdx: (i * 3) % 4,
+                fullScreen: true,
+                big: true,
+              });
+            }
+            scheduleRocket(5800, {
+              targetX: 0.5,
+              targetY: 0.26,
+              forcedColorIdx: 0,
+              fullScreen: true,
+              big: true,
             });
           };
 
           window.addEventListener('agy-ny-fireworks-salvo', (e: Event) => {
             if (!effectsEnabled || reducedMotion) return;
-            const detail = (e as CustomEvent<{ count?: number; palette?: number }>).detail;
-            const count = Math.max(1, Math.min(10, Math.floor(detail?.count ?? 4)));
+            const detail = (e as CustomEvent<{
+              grandFinale?: boolean;
+              count?: number;
+              palette?: number;
+              fullScreen?: boolean;
+            }>).detail;
+            if (detail?.grandFinale) {
+              launchGrandFinale();
+              return;
+            }
+            const count = Math.max(1, Math.min(16, Math.floor(detail?.count ?? 4)));
             const palette = typeof detail?.palette === 'number' ? detail.palette : undefined;
+            const fullScreen = Boolean(detail?.fullScreen);
             for (let i = 0; i < count; i++) {
               window.setTimeout(() => {
                 if (!effectsEnabled || document.hidden) return;
-                spawnRocket(palette !== undefined ? (palette + (i % 2)) % 4 : undefined);
+                spawnRocket({
+                  forcedColorIdx: palette !== undefined ? (palette + (i % 2)) % 4 : undefined,
+                  fullScreen,
+                  big: fullScreen,
+                });
                 if (rafId === null) rafId = window.requestAnimationFrame(drawFrame);
               }, i * 160);
             }
           });
 
-          const explodeAt = (cx: number, cy: number, basePalette: number) => {
-            const count = 24 + Math.floor(Math.random() * 11);
+          const explodeAt = (cx: number, cy: number, basePalette: number, big = false) => {
+            const count = big
+              ? 44 + Math.floor(Math.random() * 19)
+              : 24 + Math.floor(Math.random() * 11);
             const secondaryPalette = (basePalette + 1 + Math.floor(Math.random() * 2)) % 4;
             const ring: BurstParticle[] = [];
             for (let i = 0; i < count; i++) {
               const isInner = i % 3 === 0;
               const angle = (Math.PI * 2 * i) / count + (Math.random() - 0.5) * 0.16;
-              const speed = isInner ? 1.1 + Math.random() * 0.8 : 2.1 + Math.random() * 1.5;
+              const speed = big
+                ? (isInner ? 1.7 + Math.random() * 1.1 : 3.2 + Math.random() * 2.1)
+                : (isInner ? 1.1 + Math.random() * 0.8 : 2.1 + Math.random() * 1.5);
               ring.push({
                 x: cx,
                 y: cy,
@@ -847,14 +959,40 @@ const shouldTrackSubpage = trackSubpage && !noindex;
                 py: cy,
                 vx: Math.cos(angle) * speed,
                 vy: Math.sin(angle) * speed,
-                r: isInner ? 1.3 + Math.random() * 0.8 : 1.7 + Math.random() * 1.1,
+                r: big
+                  ? (isInner ? 1.7 + Math.random() * 0.9 : 2.2 + Math.random() * 1.3)
+                  : (isInner ? 1.3 + Math.random() * 0.8 : 1.7 + Math.random() * 1.1),
                 life: 1,
-                decay: 0.011 + Math.random() * 0.007,
+                decay: (big ? 0.009 : 0.011) + Math.random() * 0.006,
                 palette: isInner ? 4 : (i % 2 === 0 ? basePalette : secondaryPalette),
               });
             }
+            if (big) {
+              // Crisp white star core burst
+              for (let c = 0; c < 8; c++) {
+                const a = (Math.PI * 2 * c) / 8;
+                ring.push({
+                  x: cx,
+                  y: cy,
+                  px: cx,
+                  py: cy,
+                  vx: Math.cos(a) * 0.95,
+                  vy: Math.sin(a) * 0.95,
+                  r: 2.3,
+                  life: 1,
+                  decay: 0.018,
+                  palette: 4,
+                });
+              }
+            }
             bursts.push(ring);
-            flashes.push({ x: cx, y: cy, r: 26 + Math.random() * 18, life: 1, palette: basePalette });
+            flashes.push({
+              x: cx,
+              y: cy,
+              r: big ? 46 + Math.random() * 26 : 26 + Math.random() * 18,
+              life: 1,
+              palette: basePalette,
+            });
           };
 
           const drawFourPointStar = (x: number, y: number, r: number, color: string) => {
@@ -925,20 +1063,20 @@ const shouldTrackSubpage = trackSubpage && !noindex;
               rk.vy *= 0.985;
 
               ctx.beginPath();
-              ctx.strokeStyle = pickColor(0, isLight, isLight ? 0.58 : 0.8);
-              ctx.lineWidth = 2;
+              ctx.strokeStyle = pickColor(0, isLight, isLight ? 0.58 : 0.84);
+              ctx.lineWidth = rk.big ? 2.6 : 2;
               ctx.lineCap = 'round';
               ctx.moveTo(rk.px, rk.py);
               ctx.lineTo(rk.x, rk.y);
               ctx.stroke();
 
               ctx.beginPath();
-              ctx.fillStyle = pickColor(4, isLight, isLight ? 0.7 : 0.92);
-              ctx.arc(rk.x, rk.y, 2, 0, Math.PI * 2);
+              ctx.fillStyle = pickColor(4, isLight, isLight ? 0.72 : 0.95);
+              ctx.arc(rk.x, rk.y, rk.big ? 2.6 : 2, 0, Math.PI * 2);
               ctx.fill();
 
               if (rk.y <= rk.targetY || rk.vy > -1.3) {
-                explodeAt(rk.x, rk.y, rk.colorIdx);
+                explodeAt(rk.x, rk.y, rk.colorIdx, rk.big);
                 rockets.splice(ri, 1);
               }
             }

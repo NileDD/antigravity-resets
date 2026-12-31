@@ -384,7 +384,7 @@ const ny = translations[locale].newYearUi;
         }
       }
       window.dispatchEvent(
-        new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 6, palette: 0 } }),
+        new CustomEvent('agy-ny-fireworks-salvo', { detail: { count: 8, palette: 0, fullScreen: true } }),
       );
     });
 
@@ -394,14 +394,16 @@ const ny = translations[locale].newYearUi;
       openModal(resolved || 'nye');
     });
 
-    // Live local midnight flip listener from Hero crest timer
+    // Live local midnight flip listener from Hero crest timer (delay modal so full-site fireworks shine first)
     window.addEventListener('agy-ny-local-midnight', () => {
       if (explicitGreet === '0' || explicitGreet === 'off') return;
       let seen2027 = false;
       try { seen2027 = localStorage.getItem(SEEN_2027_KEY) === '1'; } catch {}
       showPhase('2027');
       if (!seen2027 && !modal.open) {
-        openModal('2027');
+        window.setTimeout(() => {
+          if (!modal.open) openModal('2027');
+        }, 4600);
       }
     });
 

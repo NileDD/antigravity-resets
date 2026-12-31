@@ -1705,6 +1705,29 @@ const nyUi = translations[locale].newYearUi;
         syncVisibility();
       }
     });
+    window.addEventListener('agy-ny-local-midnight', () => {
+      if (!enabled || reducedMotion) return;
+      // Synchronized 12-rocket multi-continent finale across the World Map
+      const spots = [
+        { x: 0.877, y: 0.74 },
+        { x: 0.867, y: 0.34 },
+        { x: 0.804, y: 0.42 },
+        { x: 0.768, y: 0.495 },
+        { x: 0.645, y: 0.4 },
+        { x: 0.514, y: 0.255 },
+        { x: 0.494, y: 0.228 },
+        { x: 0.38, y: 0.7 },
+        { x: 0.298, y: 0.3 },
+        { x: 0.179, y: 0.32 },
+        { x: 0.942, y: 0.785 },
+        { x: 0.706, y: 0.405 },
+      ];
+      spots.forEach((spot, i) => {
+        window.setTimeout(() => {
+          launchAtNormalized(spot.x, spot.y, i % DARK_PAIRS.length, true, 0.025);
+        }, i * 180);
+      });
+    });
 
     syncVisibility();
   }

@@ -850,4 +850,18 @@ export const zh: Translations = {
     ny2027DismissBtn: '开启 2027 →',
     closeAria: '关闭',
   },
+
+  chatRoomUi: {
+    kicker: '2027 跨年星辉聊天群',
+    livePill: 'LIVE',
+    onlineTemplate: '{count} 人在线',
+    title: '限时跨年聊天室已开房，点开即聊',
+    subtitle: '无需注册或登录，自定网名与头像（留空自动分配星辉身份），按 IP 自动归属国家/地区频道，也可一键切换全球总大厅一起倒数放烟花。',
+    perk1: '网名头像随心定或自动分配',
+    perk2: '按 IP 自动分入国家/地区频道',
+    perk3: '零点倒计时与全屏烟花干杯',
+    ctaPrimary: '一键加入跨年聊天群 →',
+    ctaGlobal: '直达全球总大厅',
+    domainHint: 'chat.whersmyfeature.com',
+  },
 };

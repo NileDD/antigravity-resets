@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import {
   normalizeCountryCode,
   countryCodeToFlag,
@@ -105,4 +108,22 @@ test('renderChatHtml inline scripts parse cleanly with properly escaped regexes'
     appScript.includes('/^image\\/(png|jpeg|webp|gif)$/'),
     'upload image MIME regex must preserve escaped slash'
   );
+});
+
+test('built homepage HTML includes Starlight Chat entry section with locale-matched links', () => {
+  const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+  const enPath = path.join(rootDir, 'dist', 'index.html');
+  const zhPath = path.join(rootDir, 'dist', 'zh', 'index.html');
+  if (!fs.existsSync(enPath) || !fs.existsSync(zhPath)) return;
+
+  const enHtml = fs.readFileSync(enPath, 'utf8');
+  const zhHtml = fs.readFileSync(zhPath, 'utf8');
+
+  assert.ok(enHtml.includes('id="starlight-chat"'), 'EN homepage has starlight-chat section');
+  assert.ok(enHtml.includes('https://chat.whersmyfeature.com/?lang=en'), 'EN links to ?lang=en');
+  assert.ok(enHtml.includes('https://chat.whersmyfeature.com/?room=global&amp;lang=en') || enHtml.includes('https://chat.whersmyfeature.com/?room=global&lang=en'), 'EN links to global room');
+
+  assert.ok(zhHtml.includes('id="starlight-chat"'), 'ZH homepage has starlight-chat section');
+  assert.ok(zhHtml.includes('https://chat.whersmyfeature.com/?lang=zh'), 'ZH links to ?lang=zh');
+  assert.ok(zhHtml.includes('https://chat.whersmyfeature.com/?room=global&amp;lang=zh') || zhHtml.includes('https://chat.whersmyfeature.com/?room=global&lang=zh'), 'ZH links to global room');
 });

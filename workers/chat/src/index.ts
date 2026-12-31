@@ -30,7 +30,7 @@ export default {
     if (pathname === '/api/health' && request.method === 'GET') {
       return Response.json(
         { ok: true, service: 'agy-newyear-chat', country, serverTime: new Date().toISOString() },
-        { headers: { 'Cache-Control': 'no-store' } }
+        { headers: { 'Cache-Control': 'no-store', 'Access-Control-Allow-Origin': '*' } }
       );
     }
 
@@ -50,7 +50,8 @@ export default {
         status: res.status,
         headers: {
           'Content-Type': 'application/json',
-          'Cache-Control': 'no-store'
+          'Cache-Control': 'no-store',
+          'Access-Control-Allow-Origin': '*'
         }
       });
     }

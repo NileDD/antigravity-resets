@@ -575,4 +575,18 @@ export interface Translations {
     ny2027DismissBtn: string;
     closeAria: string;
   };
+
+  chatRoomUi: {
+    kicker: string;
+    livePill: string;
+    onlineTemplate: string; // {count}
+    title: string;
+    subtitle: string;
+    perk1: string;
+    perk2: string;
+    perk3: string;
+    ctaPrimary: string;
+    ctaGlobal: string;
+    domainHint: string;
+  };
 }

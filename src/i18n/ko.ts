@@ -850,4 +850,18 @@ export const ko: Translations = {
     ny2027DismissBtn: '2027년 시작하기 →',
     closeAria: '닫기',
   },
+
+  chatRoomUi: {
+    kicker: '2027 스타라이트 새해 채팅방',
+    livePill: 'LIVE',
+    onlineTemplate: '{count}명 접속 중',
+    title: '가입 없이 바로 입장하는 새해 라이브 채팅',
+    subtitle: '클릭 한 번으로 입장하세요. 닉네임과 아바타는 자유 설정(비워두면 자동 배정), IP 기준으로 국가/지역 채널에 자동 배정되며 글로벌 로비에서 카운트다운과 불꽃놀이를 즐길 수 있습니다.',
+    perk1: '닉네임·아바타 자유 설정 또는 자동 배정',
+    perk2: 'IP 기반 국가/지역 채널 자동 배정',
+    perk3: '자정 카운트다운 & 실시간 불꽃놀이',
+    ctaPrimary: '새해 채팅방 입장하기 →',
+    ctaGlobal: '글로벌 로비 열기',
+    domainHint: 'chat.whersmyfeature.com',
+  },
 };

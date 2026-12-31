@@ -7,6 +7,7 @@ import PersonalTimerBar from '../PersonalTimerBar.astro';
 import Heatmap26Weeks from '../Heatmap26Weeks.astro';
 import VisitorWorldMap from '../VisitorWorldMap.astro';
 import TapButton from '../TapButton.astro';
+import StarlightChatSection from '../StarlightChatSection.astro';
 import SubscribeBox from '../SubscribeBox.astro';
 import EventHistoryTable from '../EventHistoryTable.astro';
 import HeliumQuotaGuide from '../HeliumQuotaGuide.astro';
@@ -61,6 +62,8 @@ const medianInterval = intervals.length === 0
       <TapButton locale={locale} />
     </div>
   </section>
+
+  <StarlightChatSection locale={locale} />
 
   <section>
     <Heatmap26Weeks locale={locale} events={events} />

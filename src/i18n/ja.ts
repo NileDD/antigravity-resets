@@ -850,4 +850,18 @@ export const ja: Translations = {
     ny2027DismissBtn: '2027 年をはじめる →',
     closeAria: '閉じる',
   },
+
+  chatRoomUi: {
+    kicker: '2027 スターライト年越しチャット',
+    livePill: 'LIVE',
+    onlineTemplate: '{count} 人参加中',
+    title: '登録不要の年越しライブチャット開催中',
+    subtitle: 'クリックひとつで参加OK。ニックネームやアイコンは自由設定（未入力なら自動割り当て）、IPから国・地域チャンネルへ自動振り分けされ、グローバルロビーで花火やカウントダウンを楽しめます。',
+    perk1: 'ニックネーム＆アイコン自動/自由設定',
+    perk2: 'IPで国・地域チャンネルへ自動参加',
+    perk3: '年越しカウントダウン＆共有花火',
+    ctaPrimary: '年越しチャットに参加する →',
+    ctaGlobal: 'グローバルロビーを開く',
+    domainHint: 'chat.whersmyfeature.com',
+  },
 };

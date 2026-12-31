@@ -850,4 +850,18 @@ export const en: Translations = {
     ny2027DismissBtn: 'Step into 2027 →',
     closeAria: 'Close',
   },
+
+  chatRoomUi: {
+    kicker: '2027 Starlight New Year Chat',
+    livePill: 'LIVE',
+    onlineTemplate: '{count} online',
+    title: 'Join the live New Year chat room',
+    subtitle: 'No sign-up needed — pick a nickname & avatar (or get one auto-assigned), land in your IP-matched country channel, or hop into the Global Lobby for fireworks and countdowns.',
+    perk1: 'Custom or auto nickname & avatar',
+    perk2: 'Auto country/region channel by IP',
+    perk3: 'Midnight countdown & fireworks',
+    ctaPrimary: 'Enter My Region Chat →',
+    ctaGlobal: 'Open Global Lobby',
+    domainHint: 'chat.whersmyfeature.com',
+  },
 };

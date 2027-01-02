@@ -11,7 +11,7 @@ import { isDuplicateEvent, isStaleForAutoPublish, classifyCandidate, findPending
 import { generateResetSummary } from './summarizer.ts';
 import { evaluateAndTriggerAlerts } from './alerts.ts';
 import { getIngestHealthStatus } from './health.ts';
-import { dispatchPublishedReset, dispatchPendingAlert } from './dispatchers/index.ts';
+import { dispatchPublishedReset, dispatchPendingAlert, checkPendingCloudTakeover } from './dispatchers/index.ts';
 import { maybeDispatchScheduledNewYearEmail } from '../../../src/api/newyear-email.ts';
 
 export interface IngestCycleResult {
@@ -210,7 +210,11 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
             .first<{ id: number; created_at: string }>();
           if (promoted) {
             result.published++;
-            await dispatchPublishedReset(env, { id: promoted.id, ...classified, created_at: promoted.created_at });
+            await dispatchPublishedReset(
+              env,
+              { id: promoted.id, ...classified, created_at: promoted.created_at },
+              candidate.raw_text
+            );
           } else {
             result.skipped++;
           }
@@ -253,7 +257,7 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
 
         if (classified.status === 'published') {
           result.published++;
-          await dispatchPublishedReset(env, record);
+          await dispatchPublishedReset(env, record, candidate.raw_text);
         } else if (classified.status === 'pending') {
           result.pending++;
           await dispatchPendingAlert(env, record);
@@ -263,7 +267,14 @@ export async function runIngestCycle(env: IngestEnv): Promise<IngestCycleResult>
       }
     }
 
-    // 2. Log ingest cycle summary into D1 (throttle silent `no_change` rows to 1/hour to prevent table bloat & excess rows_read)
+    // 2. Safety-net: take over any awaiting_mac / mac_claimed dispatch that timed out
+    try {
+      await checkPendingCloudTakeover(env);
+    } catch (takeoverErr: any) {
+      result.errors.push(`takeover error: ${takeoverErr?.message || String(takeoverErr)}`);
+    }
+
+    // 3. Log ingest cycle summary into D1 (throttle silent `no_change` rows to 1/hour to prevent table bloat & excess rows_read)
     const logStatus = result.errors.length > 0 ? 'error' : result.published > 0 || result.pending > 0 ? 'ok' : 'no_change';
     const isHourlyHeartbeat = new Date().getUTCMinutes() < 2;
 

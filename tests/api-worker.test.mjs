@@ -1534,3 +1534,158 @@ test('D1 Cost Guard - /api/resets serves geo from system_kv cache without scanni
   assert.equal(b1.geo.totalCountries, 0);
   assert.equal(scannedDailyVisitUniques, 0);
 });
+
+test('Admin Synergy Endpoints - purge-cache, x-oauth-token, cloud-dispatch, mac-heartbeat, and action race guards', async () => {
+  const ctx = { waitUntil() {} };
+  const kv = new Map();
+  const db = {
+    prepare(sql) {
+      return {
+        _args: [],
+        bind(...args) {
+          this._args = args;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM system_kv WHERE key = ?')) {
+            const val = kv.get(this._args[0]);
+            return val !== undefined ? { value: val } : null;
+          }
+          return null;
+        },
+        async all() { return { results: [] }; },
+        async run() {
+          if (sql.includes('INSERT INTO system_kv')) {
+            kv.set(this._args[0], this._args[1]);
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+  const env = { DB: db, ADMIN_TOKEN: 'secret-admin', IP_HASH_SALT: 'salt' };
+  const authHeaders = {
+    Authorization: 'Bearer secret-admin',
+    'Content-Type': 'application/json'
+  };
+
+  // Unauthorized guards (401)
+  for (const [method, path] of [
+    ['POST', '/api/admin/purge-cache'],
+    ['GET', '/api/admin/x-oauth-token'],
+    ['PUT', '/api/admin/x-oauth-token'],
+    ['GET', '/api/admin/cloud-dispatch'],
+    ['POST', '/api/admin/mac-heartbeat'],
+    ['POST', '/api/admin/cloud-dispatch/action']
+  ]) {
+    const r = await worker.fetch(new Request(`https://reset-antigravity.com${path}`, { method }), env, ctx);
+    assert.equal(r.status, 401, `${method} ${path} must require ADMIN_TOKEN`);
+  }
+
+  // POST /api/admin/purge-cache
+  const purgeRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/purge-cache', { method: 'POST', headers: authHeaders }),
+    env,
+    ctx
+  );
+  assert.equal(purgeRes.status, 200);
+  assert.equal(purgeRes.headers.get('Cache-Control'), 'no-store');
+  assert.equal((await purgeRes.json()).purged, true);
+
+  // PUT & GET /api/admin/x-oauth-token
+  const putTokRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/x-oauth-token', {
+      method: 'PUT',
+      headers: authHeaders,
+      body: JSON.stringify({
+        accessToken: 'acc_123',
+        refreshToken: 'ref_456',
+        expiresAt: '2027-01-02T12:00:00Z',
+        username: '@Antigravity_res'
+      })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(putTokRes.status, 200);
+  const getTokRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/x-oauth-token', { method: 'GET', headers: authHeaders }),
+    env,
+    ctx
+  );
+  assert.equal(getTokRes.status, 200);
+  assert.equal(getTokRes.headers.get('Cache-Control'), 'no-store');
+  const tokBody = await getTokRes.json();
+  assert.equal(tokBody.configured, true);
+  assert.equal(tokBody.accessToken, 'acc_123');
+  assert.equal(tokBody.refreshToken, 'ref_456');
+  assert.equal(tokBody.username, 'Antigravity_res');
+
+  // Seed awaiting_mac receipt and test heartbeat + claim + race 409 + complete
+  const uid = 'x-status-2140000000000000099';
+  const receipt = JSON.stringify({
+    eventUid: uid,
+    status: 'awaiting_mac',
+    handledBy: 'pending',
+    macCatchupDone: false
+  });
+  kv.set(`cloud_dispatch:${uid}`, receipt);
+  kv.set('cloud_dispatch_latest', receipt);
+
+  const hbRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/mac-heartbeat', { method: 'POST', headers: authHeaders }),
+    env,
+    ctx
+  );
+  assert.equal(hbRes.status, 200);
+  const hbBody = await hbRes.json();
+  assert.equal(hbBody.ok, true);
+  assert.equal(hbBody.pendingTask?.eventUid, uid);
+  assert.ok(kv.get('mac_heartbeat_at'));
+
+  const claim1 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/cloud-dispatch/action', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ action: 'claim', eventUid: uid })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(claim1.status, 200);
+  assert.equal((await claim1.json()).dispatch.status, 'mac_claimed');
+
+  // Second claim must fail with 409 Conflict
+  const claim2 = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/cloud-dispatch/action', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ action: 'claim', eventUid: uid })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(claim2.status, 409);
+
+  // Complete succeeds and GET /api/admin/cloud-dispatch reflects it
+  const completeRes = await worker.fetch(
+    new Request('https://reset-antigravity.com/api/admin/cloud-dispatch/action', {
+      method: 'POST',
+      headers: authHeaders,
+      body: JSON.stringify({ action: 'complete', eventUid: uid, xUrl: 'https://x.com/Antigravity_res/status/999', douyinPath: 'ops/social-queue/test/' })
+    }),
+    env,
+    ctx
+  );
+  assert.equal(completeRes.status, 200);
+  const getDispatch = await worker.fetch(
+    new Request(`https://reset-antigravity.com/api/admin/cloud-dispatch?event_uid=${uid}`, { method: 'GET', headers: authHeaders }),
+    env,
+    ctx
+  );
+  const gdBody = await getDispatch.json();
+  assert.equal(gdBody.found, true);
+  assert.equal(gdBody.dispatch.status, 'mac_completed');
+  assert.equal(gdBody.dispatch.xUrl, 'https://x.com/Antigravity_res/status/999');
+  assert.equal(gdBody.dispatch.macCatchupDone, true);
+});

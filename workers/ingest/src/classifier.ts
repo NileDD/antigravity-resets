@@ -115,6 +115,31 @@ export function detectEventKind(candidate: Pick<RawCandidate, 'raw_text' | 'hint
   return 'confirmed';
 }
 
+const GLOBAL_SCOPE_PATTERNS = [
+  /\b(all\s+(?:users?|gemini|antigravity)|everyone(?:'s)?|global(?:ly)?|all\s+tiers?|free\s+and\s+pro)\b/i,
+  /全员|全部用户|全球|所有用户/
+];
+
+const PRO_ONLY_SCOPE_PATTERNS = [
+  /\b(pro\s+(?:tier|users?|subscribers?|plan|only)|only\s+(?:for\s+)?pro|ai\s+pro\b|banked\s+reset)\b/i
+];
+
+/**
+ * Determine reset scope conservatively without substring false positives (e.g. "product").
+ * Defaults to "global"; only returns "pro_tier" for explicit Pro-only / banked resets
+ * when no global/all-user wording is present.
+ */
+export function detectResetScope(text: string): 'global' | 'pro_tier' {
+  const input = String(text || '');
+  if (GLOBAL_SCOPE_PATTERNS.some((re) => re.test(input))) {
+    return 'global';
+  }
+  if (PRO_ONLY_SCOPE_PATTERNS.some((re) => re.test(input))) {
+    return 'pro_tier';
+  }
+  return 'global';
+}
+
 /**
  * Classify raw text and metadata into high confidence (published) or low confidence (pending)
  */
@@ -145,7 +170,7 @@ export function classifyCandidate(candidate: RawCandidate): ClassifiedReset | nu
       status: 'published',
       event_kind: eventKind,
       confidence: 'high',
-      scope: /pro|banked/i.test(text) ? 'pro_tier' : 'global',
+      scope: detectResetScope(text),
       source_type: candidate.source_type,
       source_url: candidate.source_url,
       source_author: candidate.source_author,

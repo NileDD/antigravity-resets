@@ -13,6 +13,7 @@
  * Usage:
  *   node scripts/ops-x-api-post.mjs auth [--port 8789] [--timeout 300]
  *   node scripts/ops-x-api-post.mjs status
+ *   node scripts/ops-x-api-post.mjs sync
  *   node scripts/ops-x-api-post.mjs post --text-file <txt> [--image <png|jpg|webp>] [--dry-run]
  */
 
@@ -28,7 +29,10 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const DEV_VARS_PATH = path.join(ROOT_DIR, '.dev.vars');
 
 const X_API_BASE = 'https://api.x.com';
+const AGY_BASE_URL = (process.env.AGY_BASE_URL || 'https://reset-antigravity.com').replace(/\/+$/, '');
 const OAUTH_SCOPES = ['tweet.read', 'tweet.write', 'users.read', 'media.write', 'offline.access'];
+const BARE_DOMAIN_RE =
+  /(^|[^@\w])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|dev|ai|google|app|co|online|xyz|me)\b/i;
 
 export function computeXWeightedLength(text) {
   const withoutUrls = String(text || '').replace(/https?:\/\/\S+/g, () => 'X'.repeat(23));
@@ -59,9 +63,9 @@ export function validateZeroUrlTweetText(rawText) {
   if (!text) {
     throw new Error('Tweet text is empty.');
   }
-  if (/https?:\/\/|www\./i.test(text)) {
+  if (/https?:\/\/|www\./i.test(text) || BARE_DOMAIN_RE.test(text)) {
     throw new Error(
-      'URL_COST_GUARD: Main tweet contains a URL. X API charges $0.20/post for URLs vs $0.015 without URLs. Put URLs in a free self-reply via x-poster.mjs instead.'
+      'URL_COST_GUARD: Main tweet contains a URL or bare domain. X API charges $0.20/post for URLs/t.co links vs $0.015 without URLs. Put URLs in a free self-reply via x-poster.mjs instead.'
     );
   }
   const weighted = computeXWeightedLength(text);
@@ -129,6 +133,7 @@ function loadConfig() {
     ? parseEnvFile(fs.readFileSync(DEV_VARS_PATH, 'utf8'))
     : {};
   return {
+    adminToken: process.env.ADMIN_TOKEN || fileVars.ADMIN_TOKEN || '',
     clientId: process.env.X_CLIENT_ID || fileVars.X_CLIENT_ID || '',
     clientSecret: process.env.X_CLIENT_SECRET || fileVars.X_CLIENT_SECRET || '',
     accessToken: process.env.X_OAUTH2_ACCESS_TOKEN || fileVars.X_OAUTH2_ACCESS_TOKEN || '',
@@ -136,6 +141,169 @@ function loadConfig() {
     expiresAt: process.env.X_OAUTH2_EXPIRES_AT || fileVars.X_OAUTH2_EXPIRES_AT || '',
     username: process.env.X_OAUTH2_USERNAME || fileVars.X_OAUTH2_USERNAME || 'Antigravity_res'
   };
+}
+
+export async function fetchCloudXOAuthToken({
+  baseUrl = AGY_BASE_URL,
+  adminToken = '',
+  fetchImpl = fetch
+} = {}) {
+  if (!adminToken) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const resp = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/api/admin/x-oauth-token`, {
+      method: 'GET',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        Accept: 'application/json'
+      }
+    });
+    if (!resp.ok) return null;
+    const data = await resp.json();
+    return {
+      configured: Boolean(data?.configured),
+      accessToken: typeof data?.accessToken === 'string' ? data.accessToken : '',
+      refreshToken: typeof data?.refreshToken === 'string' ? data.refreshToken : '',
+      expiresAt: typeof data?.expiresAt === 'string' ? data.expiresAt : '',
+      username: typeof data?.username === 'string' ? data.username : ''
+    };
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export async function pushCloudXOAuthToken({
+  baseUrl = AGY_BASE_URL,
+  adminToken = '',
+  payload = {},
+  fetchImpl = fetch
+} = {}) {
+  if (!adminToken) return { ok: false, skipped: true, reason: 'missing_admin_token' };
+  const body = {};
+  if (payload.accessToken) body.accessToken = payload.accessToken;
+  if (payload.refreshToken) body.refreshToken = payload.refreshToken;
+  if (payload.expiresAt) body.expiresAt = payload.expiresAt;
+  if (payload.username) body.username = String(payload.username).replace(/^@+/, '');
+  if (!body.accessToken && !body.refreshToken) {
+    return { ok: false, skipped: true, reason: 'no_tokens_to_push' };
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const resp = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/api/admin/x-oauth-token`, {
+      method: 'PUT',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify(body)
+    });
+    return { ok: resp.ok, status: resp.status };
+  } catch (err) {
+    return { ok: false, error: err?.message || String(err) };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Keep local .dev.vars and Cloud D1 system_kv strictly synchronized so rotating
+ * X OAuth 2.0 refresh tokens never invalidate either side.
+ */
+export async function syncLocalAndCloudXOAuthTokens(
+  cfg,
+  {
+    baseUrl = AGY_BASE_URL,
+    adminToken = cfg?.adminToken || '',
+    fetchImpl = fetch,
+    saveLocal = saveConfigUpdates
+  } = {}
+) {
+  if (!adminToken) {
+    return { ok: false, cloudSynced: false, direction: 'none', reason: 'missing_admin_token' };
+  }
+
+  const cloud = await fetchCloudXOAuthToken({ baseUrl, adminToken, fetchImpl });
+  if (!cloud) {
+    return { ok: false, cloudSynced: false, direction: 'none', reason: 'cloud_unreachable' };
+  }
+
+  const localHasToken = Boolean(cfg.accessToken || cfg.refreshToken);
+  const cloudHasToken = Boolean(cloud.accessToken || cloud.refreshToken);
+  const localExp = cfg.expiresAt ? Date.parse(cfg.expiresAt) : NaN;
+  const cloudExp = cloud.expiresAt ? Date.parse(cloud.expiresAt) : NaN;
+
+  if (!cloudHasToken && !localHasToken) {
+    return { ok: false, cloudSynced: false, direction: 'none', reason: 'no_tokens_anywhere' };
+  }
+
+  // Bootstrap or push newer local tokens to cloud
+  const localIsNewer =
+    localHasToken &&
+    (!cloudHasToken ||
+      (Number.isFinite(localExp) && (!Number.isFinite(cloudExp) || localExp > cloudExp)));
+
+  if (localIsNewer) {
+    const pushRes = await pushCloudXOAuthToken({
+      baseUrl,
+      adminToken,
+      payload: {
+        accessToken: cfg.accessToken,
+        refreshToken: cfg.refreshToken,
+        expiresAt: cfg.expiresAt,
+        username: cfg.username
+      },
+      fetchImpl
+    });
+    return {
+      ok: pushRes.ok,
+      cloudSynced: pushRes.ok,
+      direction: cloudHasToken ? 'pushed_to_cloud' : 'bootstrapped_cloud',
+      reason: pushRes.ok ? undefined : pushRes.reason || pushRes.error || `HTTP ${pushRes.status}`
+    };
+  }
+
+  const tokensMatch =
+    (cloud.accessToken || '') === (cfg.accessToken || '') &&
+    (cloud.refreshToken || '') === (cfg.refreshToken || '');
+
+  if (cloudHasToken && !tokensMatch) {
+    const updates = {};
+    if (cloud.accessToken) {
+      cfg.accessToken = cloud.accessToken;
+      updates.X_OAUTH2_ACCESS_TOKEN = cloud.accessToken;
+    }
+    if (cloud.refreshToken) {
+      cfg.refreshToken = cloud.refreshToken;
+      updates.X_OAUTH2_REFRESH_TOKEN = cloud.refreshToken;
+    }
+    if (cloud.expiresAt) {
+      cfg.expiresAt = cloud.expiresAt;
+      updates.X_OAUTH2_EXPIRES_AT = cloud.expiresAt;
+    }
+    if (cloud.username) {
+      cfg.username = cloud.username;
+      updates.X_OAUTH2_USERNAME = cloud.username;
+    }
+    if (Object.keys(updates).length > 0) {
+      saveLocal(updates);
+    }
+    return { ok: true, cloudSynced: true, direction: 'pulled_from_cloud' };
+  }
+
+  // Mirror missing metadata if tokens match
+  if (cloud.expiresAt && !cfg.expiresAt) {
+    cfg.expiresAt = cloud.expiresAt;
+    saveLocal({ X_OAUTH2_EXPIRES_AT: cloud.expiresAt });
+  }
+  return { ok: true, cloudSynced: true, direction: 'in_sync' };
 }
 
 function saveConfigUpdates(updates) {
@@ -207,6 +375,11 @@ async function ensureFreshAccessToken(cfg, forceRefresh = false) {
     throw new Error('Missing X_CLIENT_ID / X_CLIENT_SECRET in .dev.vars');
   }
 
+  // Always align with canonical cloud D1 system_kv before using or refreshing tokens
+  if (cfg.adminToken) {
+    await syncLocalAndCloudXOAuthTokens(cfg);
+  }
+
   const expiresMs = cfg.expiresAt ? Date.parse(cfg.expiresAt) : 0;
   const needsRefresh =
     forceRefresh || !cfg.accessToken || (Number.isFinite(expiresMs) && expiresMs > 0 && Date.now() >= expiresMs - 120_000);
@@ -240,6 +413,18 @@ async function ensureFreshAccessToken(cfg, forceRefresh = false) {
   cfg.accessToken = tokenData.access_token;
   cfg.expiresAt = nextExpiresAt;
   if (tokenData.refresh_token) cfg.refreshToken = tokenData.refresh_token;
+
+  if (cfg.adminToken) {
+    await pushCloudXOAuthToken({
+      adminToken: cfg.adminToken,
+      payload: {
+        accessToken: cfg.accessToken,
+        refreshToken: cfg.refreshToken,
+        expiresAt: cfg.expiresAt,
+        username: cfg.username
+      }
+    });
+  }
   return cfg.accessToken;
 }
 
@@ -425,10 +610,23 @@ async function runAuth(port = 8789, timeoutSec = 300) {
           updates.X_OAUTH2_REFRESH_TOKEN = tokenData.refresh_token;
         }
         saveConfigUpdates(updates);
+        let cloudSynced = false;
+        if (cfg.adminToken) {
+          const syncRes = await pushCloudXOAuthToken({
+            adminToken: cfg.adminToken,
+            payload: {
+              accessToken: tokenData.access_token,
+              refreshToken: tokenData.refresh_token || '',
+              expiresAt,
+              username
+            }
+          });
+          cloudSynced = Boolean(syncRes.ok);
+        }
 
         res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
         res.end(
-          `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:40px;background:#0b1020;color:#e2e8f0"><h2>✅ 授权成功！已绑定 @${username}</h2><p>Token 已安全保存至本地 .dev.vars（权限 600），现在可以关闭此页面回到 Antigravity。</p></body>`
+          `<!doctype html><meta charset="utf-8"><body style="font-family:system-ui;padding:40px;background:#0b1020;color:#e2e8f0"><h2>✅ 授权成功！已绑定 @${username}</h2><p>Token 已安全保存至本地 .dev.vars（权限 600）${cloudSynced ? '并已同步至云端 D1 凭证库' : ''}，现在可以关闭此页面回到 Antigravity。</p></body>`
         );
         cleanup();
         console.log(
@@ -439,7 +637,8 @@ async function runAuth(port = 8789, timeoutSec = 300) {
               username: `@${username}`,
               scopes: String(tokenData.scope || '').split(/\s+/).filter(Boolean),
               hasRefreshToken: Boolean(tokenData.refresh_token),
-              expiresAt
+              expiresAt,
+              cloudSynced
             },
             null,
             2
@@ -487,8 +686,33 @@ async function runAuth(port = 8789, timeoutSec = 300) {
   });
 }
 
+async function runSync() {
+  const cfg = loadConfig();
+  const res = await syncLocalAndCloudXOAuthTokens(cfg);
+  console.log(
+    JSON.stringify(
+      {
+        ok: res.ok,
+        direction: res.direction,
+        cloudSynced: res.cloudSynced,
+        username: cfg.username ? `@${cfg.username.replace(/^@+/, '')}` : null,
+        expiresAt: cfg.expiresAt || null,
+        reason: res.reason
+      },
+      null,
+      2
+    )
+  );
+  if (!res.ok) {
+    process.exitCode = 1;
+  }
+}
+
 async function runStatus() {
   const cfg = loadConfig();
+  if (cfg.adminToken) {
+    await syncLocalAndCloudXOAuthTokens(cfg);
+  }
   if (!cfg.clientId || !cfg.clientSecret) {
     console.log(JSON.stringify({ ok: false, configured: false, reason: 'missing_client_credentials' }, null, 2));
     return;
@@ -611,10 +835,12 @@ async function main() {
     await runAuth(opts.port, opts.timeout);
   } else if (opts.cmd === 'status') {
     await runStatus();
+  } else if (opts.cmd === 'sync') {
+    await runSync();
   } else if (opts.cmd === 'post') {
     await runPost(opts);
   } else {
-    throw new Error('Usage: node scripts/ops-x-api-post.mjs <auth|status|post> [options]');
+    throw new Error('Usage: node scripts/ops-x-api-post.mjs <auth|status|sync|post> [options]');
   }
 }
 

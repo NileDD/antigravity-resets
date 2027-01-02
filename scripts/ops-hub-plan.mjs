@@ -24,6 +24,8 @@ const WATCHLIST_PATH = path.join(ROOT_DIR, 'ops', 'watchlist.json');
 const RELEASES_URL = 'https://antigravity.google/api/releases.json';
 const RESETS_URL = 'https://reset-antigravity.com/api/resets?limit=1';
 const INGEST_HEALTH_URL = 'https://antigravity-resets-ingest.zixiagdai.workers.dev/health';
+const DEV_VARS_PATH = path.join(ROOT_DIR, '.dev.vars');
+const AGY_BASE_URL = (process.env.AGY_BASE_URL || 'https://reset-antigravity.com').replace(/\/+$/, '');
 
 const HKT_OFFSET_MS = 8 * 60 * 60 * 1000;
 
@@ -77,11 +79,13 @@ export const SLOT_DEFINITIONS = {
   20: {
     slotId: 'pillar_4',
     kind: 'daily_x',
-    label: 'Pillar 4: Flagship Deep Breakdown (Auto Text-Only X + Visual/Douyin Assets + Daily Email)',
-    textOnly: true,
+    label: 'Pillar 4: Flagship Deep Breakdown (X API v2 With Image + Free Self-Reply + Douyin Assets + Daily Email)',
+    textOnly: false,
+    mediaChannel: 'x_api_v2',
     includeSelfReply: true,
     replyText: 'Track live resets & updates: https://reset-antigravity.com',
-    extraDeliverables: ['douyin_bundle', 'daily_email']
+    preDeliverables: ['douyin_bundle'],
+    extraDeliverables: ['daily_email']
   }
 };
 
@@ -237,6 +241,26 @@ export function buildExecutionPlan({
   const skipped = [];
 
   if (slotDef) {
+    // Pre-deliverables (e.g. douyin_bundle at 20:00) MUST run BEFORE pillar_4 so x-shot.png exists for X API v2 upload,
+    // and still run even when pillar_4 is skipped under X post cooldown.
+    if (Array.isArray(slotDef.preDeliverables)) {
+      for (const preId of slotDef.preDeliverables) {
+        if (isSlotDone(ledger, hkt.dateKey, preId)) {
+          skipped.push({ id: preId, reason: 'already_done_today' });
+        } else {
+          actions.push({
+            id: preId,
+            priority: 2,
+            kind: 'deliverable',
+            label:
+              preId === 'douyin_bundle'
+                ? 'Render x-shot.png + 2x editorial Douyin cards + copy.md to ops/social-queue/YYYY-MM-DD-daily/ (feeds 20:00 X API v2 image upload)'
+                : preId
+          });
+        }
+      }
+    }
+
     const alreadyDone = isSlotDone(ledger, hkt.dateKey, slotDef.slotId);
     if (alreadyDone) {
       skipped.push({ id: slotDef.slotId, reason: 'already_done_today' });
@@ -251,16 +275,17 @@ export function buildExecutionPlan({
     } else {
       actions.push({
         id: slotDef.slotId,
-        priority: 2,
+        priority: Array.isArray(slotDef.preDeliverables) && slotDef.preDeliverables.length > 0 ? 3 : 2,
         kind: slotDef.kind,
         label: slotDef.label,
         textOnly: Boolean(slotDef.textOnly),
+        mediaChannel: slotDef.mediaChannel || 'x_chrome_text_only',
         includeSelfReply: Boolean(slotDef.includeSelfReply),
         replyText: slotDef.replyText || null
       });
     }
 
-    // 20:00 flagship deliverables (Douyin bundle + daily summary email) MUST still run even under X post cooldown
+    // Post-deliverables (e.g. daily_email at 20:00) MUST still run even under X post cooldown
     if (Array.isArray(slotDef.extraDeliverables)) {
       for (const extraId of slotDef.extraDeliverables) {
         if (isSlotDone(ledger, hkt.dateKey, extraId)) {
@@ -268,12 +293,12 @@ export function buildExecutionPlan({
         } else {
           actions.push({
             id: extraId,
-            priority: 3,
+            priority: 4,
             kind: 'deliverable',
             label:
               extraId === 'douyin_bundle'
-                ? 'Render x-shot.png + 2x Douyin cards + copy.md to ops/social-queue/YYYY-MM-DD-daily/ for manual image upload'
-                : 'Send 1 structured Chinese daily summary email via send-ops-notify.mjs (including published 20:00 X URL + local image paths)'
+                ? 'Render x-shot.png + 2x editorial Douyin cards + copy.md to ops/social-queue/YYYY-MM-DD-daily/'
+                : 'Send 1 structured Chinese daily summary email via send-ops-notify.mjs (including published 20:00 X URL + Douyin bundle path)'
           });
         }
       }
@@ -433,6 +458,45 @@ function extractCandidates(releasesData, resetsData) {
   return candidates;
 }
 
+function loadAdminToken() {
+  if (process.env.ADMIN_TOKEN && process.env.ADMIN_TOKEN.trim()) {
+    return process.env.ADMIN_TOKEN.trim();
+  }
+  try {
+    if (!fs.existsSync(DEV_VARS_PATH)) return '';
+    const match = fs.readFileSync(DEV_VARS_PATH, 'utf8').match(/^ADMIN_TOKEN=(.+)$/m);
+    return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+  } catch {
+    return '';
+  }
+}
+
+async function fetchCloudDispatchReceipt(eventUid) {
+  const adminToken = loadAdminToken();
+  if (!adminToken || !eventUid) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const res = await fetch(
+      `${AGY_BASE_URL}/api/admin/cloud-dispatch?event_uid=${encodeURIComponent(eventUid)}`,
+      {
+        signal: controller.signal,
+        headers: {
+          Authorization: `Bearer ${adminToken}`,
+          Accept: 'application/json'
+        }
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.found && data?.dispatch ? data.dispatch : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 async function runLiveNewsCheck(ledger) {
   const [releasesRes, resetsRes, ingestRes] = await Promise.all([
     fetchJson(RELEASES_URL),
@@ -443,6 +507,31 @@ async function runLiveNewsCheck(ledger) {
   const candidates = extractCandidates(releasesRes.data, resetsRes.data);
   const seenSet = new Set(ledger.seenFingerprints);
   const newEvents = candidates.filter((c) => !seenSet.has(c.fingerprint));
+
+  for (const ev of newEvents) {
+    if (ev.kind === 'reset' && ev.eventUid) {
+      const dispatch = await fetchCloudDispatchReceipt(ev.eventUid);
+      ev.cloudStatus = dispatch?.status || null;
+      ev.cloudClosedLoop = dispatch?.status === 'cloud_taken_over' || dispatch?.status === 'mac_completed';
+      ev.cloudXUrl = dispatch?.xUrl || null;
+      ev.cloudBannerUpdated = Boolean(dispatch?.bannerUpdated);
+      if (!dispatch) {
+        ev.recommendedMacAction = 'full_breaking_flow';
+      } else if (dispatch.status === 'mac_completed') {
+        ev.recommendedMacAction = 'already_completed_skip';
+      } else if (dispatch.status === 'mac_claimed') {
+        ev.recommendedMacAction = 'mac_in_progress_skip';
+      } else if (dispatch.status === 'awaiting_mac') {
+        ev.recommendedMacAction = 'claim_and_run_flagship_local';
+      } else if (dispatch.status === 'cloud_taken_over') {
+        ev.recommendedMacAction = dispatch.macCatchupDone
+          ? 'already_completed_skip'
+          : 'catchup_douyin_and_free_x_reply_only';
+      } else {
+        ev.recommendedMacAction = 'catchup_douyin_and_free_x_reply_only';
+      }
+    }
+  }
 
   return {
     hasNew: newEvents.length > 0,

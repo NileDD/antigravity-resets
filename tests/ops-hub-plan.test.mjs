@@ -121,7 +121,7 @@ test('20:00 HKT under cooldown still schedules douyin_bundle and daily_email whi
   assert.equal(plan.skipped[0].reason, 'within_cooldown');
 });
 
-test('20:00 HKT without cooldown schedules pillar_4 (auto text-only X) + douyin_bundle + daily_email', () => {
+test('20:00 HKT without cooldown schedules douyin_bundle -> pillar_4 (X API v2 with image) -> daily_email', () => {
   const plan = buildExecutionPlan({
     nowDate: new Date('2026-12-25T20:00:00+08:00'),
     cooldownHours: 2,
@@ -131,10 +131,11 @@ test('20:00 HKT without cooldown schedules pillar_4 (auto text-only X) + douyin_
   });
   assert.deepEqual(
     plan.actions.map((a) => a.id),
-    ['check_breaking', 'pillar_4', 'douyin_bundle', 'daily_email']
+    ['check_breaking', 'douyin_bundle', 'pillar_4', 'daily_email']
   );
   const p4 = plan.actions.find((a) => a.id === 'pillar_4');
-  assert.equal(p4.textOnly, true);
+  assert.equal(p4.textOnly, false);
+  assert.equal(p4.mediaChannel, 'x_api_v2');
   assert.equal(p4.includeSelfReply, true);
 });
 

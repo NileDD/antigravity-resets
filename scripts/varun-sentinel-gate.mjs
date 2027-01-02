@@ -23,7 +23,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -39,8 +39,11 @@ const OPS_NOTIFY_BIN = '/Users/dztb/.gemini/config/tools/x-chrome-poster/send-op
 const LIVE_UPDATE_BIN = path.join(ROOT_DIR, 'scripts', 'ops-live-update.mjs');
 
 const RESETS_API_URL = process.env.AGY_RESETS_URL || 'https://reset-antigravity.com/api/resets?limit=3';
+const AGY_BASE_URL = (process.env.AGY_BASE_URL || 'https://reset-antigravity.com').replace(/\/+$/, '');
+const DEV_VARS_PATH = path.join(ROOT_DIR, '.dev.vars');
 const HKT_OFFSET_MS = 8 * 60 * 60 * 1000;
 const TWITTER_EPOCH = 1288834974657n;
+const TRIGGERED_RETENTION_MS = 72 * 3600000;
 
 export const HIGH_ALERT_THRESHOLD_HOURS = 84; // 3.5 days
 export const MAX_TWEET_AGE_HOURS = 48;
@@ -73,6 +76,233 @@ const STRONG_RESET_PATTERNS = [
 const PLANNED_PATTERNS = [
   /\b(will\s+reset|will\s+be\s+reset(?:ting)?|scheduled\s+(?:for|to)|planned\s+(?:reset|maintenance)|upcoming\s+(?:reset|maintenance)|starting\s+(?:soon|tomorrow|at)|next\s+week)\b/i
 ];
+
+const GLOBAL_SCOPE_PATTERNS = [
+  /\b(all\s+(?:users?|gemini|antigravity)|everyone(?:'s)?|global(?:ly)?|all\s+tiers?|free\s+and\s+pro)\b/i,
+  /全员|全部用户|全球|所有用户/
+];
+
+const PRO_ONLY_SCOPE_PATTERNS = [
+  /\b(pro\s+(?:tier|users?|subscribers?|plan|only)|only\s+(?:for\s+)?pro|ai\s+pro\b|banked\s+reset)\b/i
+];
+
+export function detectResetScope(text) {
+  const input = String(text || '');
+  if (GLOBAL_SCOPE_PATTERNS.some((re) => re.test(input))) return 'global';
+  if (PRO_ONLY_SCOPE_PATTERNS.some((re) => re.test(input))) return 'pro_tier';
+  return 'global';
+}
+
+/**
+ * Build macOS caffeinate wrapper plan so Mac stays awake for the full async agentapi window.
+ */
+export function buildCaffeinatedAgentApiPlan(args, platform = process.platform) {
+  if (platform === 'darwin') {
+    return {
+      keepAliveCmd: 'caffeinate',
+      keepAliveArgs: ['-i', '-t', '600'],
+      execCmd: 'caffeinate',
+      execArgs: ['-i', '-t', '600', 'agentapi', ...args]
+    };
+  }
+  return {
+    keepAliveCmd: null,
+    keepAliveArgs: [],
+    execCmd: 'agentapi',
+    execArgs: [...args]
+  };
+}
+
+function spawnAgentApiWithCaffeinate(args, opts = {}) {
+  const plan = buildCaffeinatedAgentApiPlan(args);
+  if (plan.keepAliveCmd) {
+    try {
+      const keepAlive = spawn(plan.keepAliveCmd, plan.keepAliveArgs, {
+        detached: true,
+        stdio: 'ignore'
+      });
+      keepAlive.unref();
+    } catch {
+      // Non-fatal: still run wrapped execCmd
+    }
+  }
+  return spawnSync(plan.execCmd, plan.execArgs, {
+    encoding: 'utf8',
+    timeout: 30000,
+    ...opts
+  });
+}
+
+function pruneTriggeredTweets(rawMap, nowMs = Date.now()) {
+  const out = {};
+  if (!rawMap || typeof rawMap !== 'object' || Array.isArray(rawMap)) return out;
+  for (const [id, entry] of Object.entries(rawMap)) {
+    const atMs = entry?.at ? Date.parse(entry.at) : NaN;
+    if (/^\d{15,22}$/.test(id) && Number.isFinite(atMs) && nowMs - atMs <= TRIGGERED_RETENTION_MS) {
+      out[id] = entry;
+    }
+  }
+  return out;
+}
+
+function loadAdminToken() {
+  if (process.env.ADMIN_TOKEN && process.env.ADMIN_TOKEN.trim()) {
+    return process.env.ADMIN_TOKEN.trim();
+  }
+  try {
+    if (!fs.existsSync(DEV_VARS_PATH)) return '';
+    const match = fs.readFileSync(DEV_VARS_PATH, 'utf8').match(/^ADMIN_TOKEN=(.+)$/m);
+    return match ? match[1].trim().replace(/^["']|["']$/g, '') : '';
+  } catch {
+    return '';
+  }
+}
+
+export async function fetchCloudDispatch(
+  eventUid,
+  { baseUrl = AGY_BASE_URL, adminToken = loadAdminToken(), fetchImpl = fetch } = {}
+) {
+  if (!adminToken || !eventUid) return null;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const url = `${baseUrl.replace(/\/+$/, '')}/api/admin/cloud-dispatch?event_uid=${encodeURIComponent(eventUid)}`;
+    const res = await fetchImpl(url, {
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        Accept: 'application/json'
+      }
+    });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.found && data?.dispatch ? data.dispatch : null;
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function postCloudDispatchAction(
+  eventUid,
+  action,
+  extra = {},
+  { baseUrl = AGY_BASE_URL, adminToken = loadAdminToken(), fetchImpl = fetch } = {}
+) {
+  if (!adminToken || !eventUid || !action) return { ok: false, status: 0, data: null };
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 8000);
+  try {
+    const res = await fetchImpl(`${baseUrl.replace(/\/+$/, '')}/api/admin/cloud-dispatch/action`, {
+      method: 'POST',
+      signal: controller.signal,
+      headers: {
+        Authorization: `Bearer ${adminToken}`,
+        'Content-Type': 'application/json',
+        Accept: 'application/json'
+      },
+      body: JSON.stringify({ action, eventUid, ...extra })
+    });
+    const data = await res.json().catch(() => ({}));
+    return { ok: res.ok, status: res.status, data };
+  } catch {
+    return { ok: false, status: 0, data: null };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export function buildSentinelAgentPrompt({ detected, hktIso, cloudDispatch = null, liveUpdateOut = '' }) {
+  // 1. Mac online handoff claimed from Cloud (`awaiting_mac` -> `mac_claimed`)
+  if (cloudDispatch && (cloudDispatch.status === 'awaiting_mac' || cloudDispatch.status === 'mac_claimed')) {
+    return [
+      `URGENT FLAGSHIP LOCAL BREAKING RESET (CLAIMED FROM ONLINE CLOUD HANDOFF: ${hktIso})!`,
+      `Working directory: /Users/dztb/Desktop/AGY-reset.`,
+      ``,
+      `Cloud ALREADY inserted the D1 record (ID #${cloudDispatch.resetId ?? '?'}, scope=${cloudDispatch.scope || detected.scope}), broadcasted subscriber emails (${cloudDispatch.emailCount ?? 0}), and purged edge cache.`,
+      `CRITICAL: NEVER pass --notify to ops-live-update.mjs (subscriber emails were ALREADY sent by Cloud).`,
+      ``,
+      `Verified Official Reset Tweet:`,
+      `- Author: ${detected.authorHandle}`,
+      `- URL: ${detected.url}`,
+      `- Exact Snowflake UTC: ${detected.resetAt}`,
+      `- Event Kind: ${detected.eventKind} | Scope: ${detected.scope}`,
+      `- Verbatim Text: ${detected.text}`,
+      ``,
+      `Complete the flagship local 5-step combo immediately (NO PR / NO git edits / NO built-in browser):`,
+      `1. Hot-update the 5-locale (en, zh, zh-Hant, ja, ko) top watch banner via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs banner --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_live-banner.json. ALSO refine summary_en and summary_zh in /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json and backfill D1 via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs reset --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json --update (NEVER pass --notify).`,
+      `2. Render 2x Retina social & Douyin bundle (x-shot.png, douyin-01-cover.png, douyin-02-guide.png, copy.md; 0 URLs in Douyin caption; fan-group <= 200 chars; no TikTok) into /Users/dztb/Desktop/AGY-reset/ops/social-queue/YYYY-MM-DD-reset-${detected.tweetId.slice(-6)}/ via node /Users/dztb/Desktop/AGY-reset/scripts/ops-render-social.mjs.`,
+      `3. Write <=280 char, 0-URL main tweet to <dir>/x-post.txt and publish WITH x-shot.png via official X API v2: node /Users/dztb/Desktop/AGY-reset/scripts/ops-x-api-post.mjs post --text-file <dir>/x-post.txt --image <dir>/x-shot.png (if X API fails, fall back cleanly to free text-only x-poster.mjs post). Immediately post the 1st FREE self-reply containing https://reset-antigravity.com and ${detected.url} via node /Users/dztb/.gemini/config/tools/x-chrome-poster/x-poster.mjs reply --url <xUrl> --text "...".`,
+      `4. Record fingerprint reset:x-status-${detected.tweetId} via node /Users/dztb/Desktop/AGY-reset/scripts/ops-news-check.mjs --record-post --channel breaking --slug reset-${detected.tweetId.slice(-6)} --title "..." --x-url <xUrl> --source-url ${detected.url} --douyin-path "ops/social-queue/..." --fingerprint "reset:x-status-${detected.tweetId}", then send the Chinese breaking war-room report email to zixiagdai@gmail.com via node /Users/dztb/.gemini/config/tools/x-chrome-poster/send-ops-notify.mjs.`,
+      `5. Mark flagship completion in Cloud D1: node /Users/dztb/Desktop/AGY-reset/scripts/mac-ops-heartbeat.mjs --complete ${detected.eventUid} --x-url <xUrl> --douyin-path "ops/social-queue/..."`
+    ].join('\n');
+  }
+
+  // 2. Cloud already took over while Mac was offline -> non-urgent catch-up only
+  if (cloudDispatch) {
+    const replyLine = cloudDispatch.xUrl
+      ? `2. Post the 1st FREE URL self-reply to the cloud main tweet (${cloudDispatch.xUrl}) containing https://reset-antigravity.com and ${detected.url} via: node /Users/dztb/.gemini/config/tools/x-chrome-poster/x-poster.mjs reply --url ${cloudDispatch.xUrl} --text "...".`
+      : `2. Cloud did not record an xUrl (xError: ${cloudDispatch.xError || 'none'}). Skip self-reply (do NOT post a duplicate paid main tweet unless explicitly requested).`;
+
+    return [
+      `NON-URGENT CATCH-UP FOR CLOUD-CLOSED RESET (${hktIso})!`,
+      `Working directory: /Users/dztb/Desktop/AGY-reset.`,
+      ``,
+      `Cloud workers/ingest ALREADY completed DB insert, scope=${cloudDispatch.scope || detected.scope}, subscriber emails (${cloudDispatch.emailCount ?? 0}), 5-locale watch banner (${cloudDispatch.bannerUpdated ? 'updated' : 'skipped'}), cache purge, X 0-URL main tweet (${cloudDispatch.xUrl || 'none'}), and Chinese breaking email.`,
+      `DO NOT re-post an X main tweet, DO NOT re-blast subscriber emails, DO NOT overwrite the 5-locale banner, and DO NOT send a duplicate breaking war-room email.`,
+      ``,
+      `Verified Official Reset Tweet:`,
+      `- Author: ${detected.authorHandle}`,
+      `- URL: ${detected.url}`,
+      `- Exact Snowflake UTC: ${detected.resetAt}`,
+      `- Event Kind: ${detected.eventKind} | Scope: ${detected.scope}`,
+      `- Verbatim Text: ${detected.text}`,
+      ``,
+      `Complete ONLY the local non-urgent catch-up steps (NO PR / NO git edits / NO built-in browser):`,
+      `1. Render 2x Retina social & Douyin bundle (x-shot.png, douyin-01-cover.png, douyin-02-guide.png, copy.md; 0 URLs in Douyin caption; fan-group <= 200 chars; no TikTok) into /Users/dztb/Desktop/AGY-reset/ops/social-queue/YYYY-MM-DD-reset-${detected.tweetId.slice(-6)}/ via node /Users/dztb/Desktop/AGY-reset/scripts/ops-render-social.mjs.`,
+      replyLine,
+      `3. Record fingerprint reset:x-status-${detected.tweetId} via node /Users/dztb/Desktop/AGY-reset/scripts/ops-news-check.mjs --record-post --channel breaking --slug reset-${detected.tweetId.slice(-6)} --title "..." --x-url ${cloudDispatch.xUrl || detected.url} --source-url ${detected.url} --douyin-path "ops/social-queue/..." --fingerprint "reset:x-status-${detected.tweetId}".`,
+      `4. Mark catch-up complete in Cloud D1: node /Users/dztb/Desktop/AGY-reset/scripts/mac-ops-heartbeat.mjs --catchup-done ${detected.eventUid} --douyin-path "ops/social-queue/..."`
+    ].join('\n');
+  }
+
+  return [
+    `URGENT BREAKING RESET TRIGGERED BY VARUN SENTINEL (${hktIso})!`,
+    `Working directory: /Users/dztb/Desktop/AGY-reset.`,
+    ``,
+    `Verified Official Reset Tweet:`,
+    `- Author: ${detected.authorHandle}`,
+    `- URL: ${detected.url}`,
+    `- Exact Snowflake UTC: ${detected.resetAt}`,
+    `- Event Kind: ${detected.eventKind} | Scope: ${detected.scope}`,
+    `- Verbatim Text: ${detected.text}`,
+    ``,
+    `Step A (Live Website Reset + Subscriber Email Blast) Result:`,
+    liveUpdateOut,
+    ``,
+    `Complete the remaining breaking-news 4-step workflow immediately (NO PR / NO git edits / NO built-in browser):`,
+    `1. Hot-update the 5-locale (en, zh, zh-Hant, ja, ko) top watch banner celebrating this live reset via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs banner --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_live-banner.json. ALSO refine summary_en and summary_zh (capturing key details like unchanged weekly timers / featured models, with zero relative words like "just now"/"刚刚") in /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json and backfill the live D1 record via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs reset --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json --update (NEVER pass --notify).`,
+    `2. Render 2x Retina social & Douyin bundle (x-shot.png, douyin-01-cover.png, douyin-02-guide.png, copy.md; 0 URLs in Douyin caption; fan-group <= 200 chars; no TikTok) into /Users/dztb/Desktop/AGY-reset/ops/social-queue/YYYY-MM-DD-reset-${detected.tweetId.slice(-6)}/ via node /Users/dztb/Desktop/AGY-reset/scripts/ops-render-social.mjs.`,
+    `3. Write <=280 char, 0-URL main tweet to <dir>/x-post.txt and publish WITH x-shot.png via official X API v2: node /Users/dztb/Desktop/AGY-reset/scripts/ops-x-api-post.mjs post --text-file <dir>/x-post.txt --image <dir>/x-shot.png (if X API fails, fall back cleanly to free text-only x-poster.mjs post). Immediately post the 1st self-reply containing https://reset-antigravity.com and ${detected.url} via FREE node /Users/dztb/.gemini/config/tools/x-chrome-poster/x-poster.mjs reply --url <xUrl> --text "...".`,
+    `4. Record fingerprint reset:x-status-${detected.tweetId} via node /Users/dztb/Desktop/AGY-reset/scripts/ops-news-check.mjs --record-post --channel breaking --slug reset-${detected.tweetId.slice(-6)} --title "..." --x-url <xUrl> --source-url ${detected.url} --douyin-path "ops/social-queue/..." --fingerprint "reset:x-status-${detected.tweetId}", then send the Chinese breaking war-room report email to zixiagdai@gmail.com via node /Users/dztb/.gemini/config/tools/x-chrome-poster/send-ops-notify.mjs.`
+  ].join('\n');
+}
+
+export function resolveEffectiveLiveSnapshot(live, state) {
+  if (live && !live.error && live.latestResetAt) {
+    return {
+      latestResetAt: live.latestResetAt,
+      knownResetUrls: Array.isArray(live.knownResetUrls) ? live.knownResetUrls : [],
+      usedCachedFallback: false
+    };
+  }
+  return {
+    latestResetAt: state?.lastKnownResetAt || null,
+    knownResetUrls: Array.isArray(state?.lastKnownUrls) ? state.lastKnownUrls : [],
+    usedCachedFallback: Boolean(state?.lastKnownResetAt)
+  };
+}
 
 export function getHktClock(nowDate = new Date()) {
   const shifted = new Date(nowDate.getTime() + HKT_OFFSET_MS);
@@ -237,7 +467,7 @@ export function detectOfficialResetTweet(items, {
     if (!isStrong && !isLeadCombo) continue;
 
     const eventKind = PLANNED_PATTERNS.some((re) => re.test(text)) ? 'planned' : 'confirmed';
-    const scope = /\bpro\b|banked/i.test(text) ? 'pro_tier' : 'global';
+    const scope = detectResetScope(text);
 
     matches.push({
       tweetId,
@@ -367,11 +597,22 @@ async function main() {
   const opts = parseCliArgs(process.argv.slice(2));
   const nowDate = opts.nowIso ? new Date(opts.nowIso) : new Date();
   const ledger = loadJsonFile(LEDGER_PATH, { seenFingerprints: [] });
+  const state = loadJsonFile(STATE_PATH, { lastAlertAt: null, lastKnownResetAt: null, lastKnownUrls: [], triggeredTweets: {} });
+  state.triggeredTweets = pruneTriggeredTweets(state.triggeredTweets, nowDate.getTime());
+
   const live = await fetchLatestResets();
+  const effectiveLive = resolveEffectiveLiveSnapshot(live, state);
+
+  // Persist fresh live snapshot so transient offline fetches never reset cadence or dedup state
+  if (!live.error && live.latestResetAt && !opts.dryRun) {
+    state.lastKnownResetAt = live.latestResetAt;
+    state.lastKnownUrls = Array.from(new Set(live.knownResetUrls)).slice(0, 20);
+    saveJsonFile(STATE_PATH, state);
+  }
 
   const cadence = evaluateSentinelCadence({
     nowDate,
-    latestResetAt: live.latestResetAt,
+    latestResetAt: effectiveLive.latestResetAt,
     force: opts.force
   });
 
@@ -381,7 +622,8 @@ async function main() {
       action: 'skip',
       mode: cadence.mode,
       reason: cadence.reason,
-      hoursSinceReset: cadence.hoursSinceReset
+      hoursSinceReset: cadence.hoursSinceReset,
+      usedCachedFallback: effectiveLive.usedCachedFallback
     };
     appendHeartbeat(record);
     if (opts.dryRun) console.log(JSON.stringify(record, null, 2));
@@ -409,10 +651,14 @@ async function main() {
   }
 
   const items = Array.isArray(searchRes?.items) ? searchRes.items : [];
+  const mergedSeenFingerprints = [
+    ...(Array.isArray(ledger.seenFingerprints) ? ledger.seenFingerprints : []),
+    ...Object.keys(state.triggeredTweets).map((id) => `x-status-${id}`)
+  ];
   const detected = detectOfficialResetTweet(items, {
-    latestResetAt: live.latestResetAt,
-    seenFingerprints: ledger.seenFingerprints || [],
-    knownResetUrls: live.knownResetUrls,
+    latestResetAt: effectiveLive.latestResetAt,
+    seenFingerprints: mergedSeenFingerprints,
+    knownResetUrls: effectiveLive.knownResetUrls,
     nowMs: nowDate.getTime()
   });
 
@@ -423,7 +669,8 @@ async function main() {
       mode: cadence.mode,
       hoursSinceReset: cadence.hoursSinceReset,
       scannedTweets: items.length,
-      latestLiveResetAt: live.latestResetAt
+      latestLiveResetAt: effectiveLive.latestResetAt,
+      usedCachedFallback: effectiveLive.usedCachedFallback
     };
     appendHeartbeat(record);
     if (opts.dryRun) console.log(JSON.stringify(record, null, 2));
@@ -451,65 +698,134 @@ async function main() {
   };
 
   if (opts.dryRun) {
+    const cloudDispatch = await fetchCloudDispatch(detected.eventUid);
     console.log(JSON.stringify({
       at: cadence.hkt.hktIso,
       action: 'dry_run_triggered',
       mode: cadence.mode,
+      cloudClosedLoop: Boolean(cloudDispatch),
       detected,
       resetPayload
     }, null, 2));
     return;
   }
 
-  // Step A: Immediately update live website D1 + broadcast emails to all active subscribers (0-second delay)
-  saveJsonFile(RESET_PAYLOAD_PATH, resetPayload);
+  // Check Cloud dispatch state machine (Mac-online-first handoff + offline/timeout takeover)
+  let cloudDispatch = await fetchCloudDispatch(detected.eventUid);
   let liveUpdateOut = '';
-  try {
-    liveUpdateOut = execFileSync(
-      process.execPath,
-      [LIVE_UPDATE_BIN, 'reset', '--file', RESET_PAYLOAD_PATH, '--notify'],
-      { encoding: 'utf8', timeout: 45000 }
-    ).trim();
-  } catch (err) {
-    liveUpdateOut = `ERR: ${err?.message || String(err)}`;
+  let triggerActionLabel = 'triggered';
+
+  if (
+    cloudDispatch &&
+    (cloudDispatch.status === 'mac_completed' ||
+      cloudDispatch.status === 'mac_claimed' ||
+      (cloudDispatch.status === 'cloud_taken_over' && cloudDispatch.macCatchupDone))
+  ) {
+    state.triggeredTweets[detected.tweetId] = {
+      at: nowDate.toISOString(),
+      mode: `skipped_${cloudDispatch.status}`
+    };
+    saveJsonFile(STATE_PATH, state);
+    appendHeartbeat({
+      at: cadence.hkt.hktIso,
+      action: 'skip_already_handled',
+      mode: cadence.mode,
+      tweetId: detected.tweetId,
+      cloudStatus: cloudDispatch.status
+    });
+    return;
   }
+
+  if (cloudDispatch && cloudDispatch.status === 'awaiting_mac') {
+    const claimRes = await postCloudDispatchAction(detected.eventUid, 'claim');
+    if (!claimRes.ok) {
+      // Another runner (e.g. mac-ops-heartbeat) already claimed or cloud timed out
+      appendHeartbeat({
+        at: cadence.hkt.hktIso,
+        action: 'skip_claim_race',
+        tweetId: detected.tweetId,
+        claimStatus: claimRes.status
+      });
+      return;
+    }
+    cloudDispatch = claimRes.data?.dispatch || { ...cloudDispatch, status: 'mac_claimed' };
+    triggerActionLabel = 'triggered_flagship_handoff';
+    liveUpdateOut = JSON.stringify({ ok: true, claimed: true, emailAlreadySentByCloud: true });
+  } else if (cloudDispatch && cloudDispatch.status === 'cloud_taken_over') {
+    const startRes = await postCloudDispatchAction(detected.eventUid, 'start_catchup');
+    if (!startRes.ok) {
+      appendHeartbeat({
+        at: cadence.hkt.hktIso,
+        action: 'skip_catchup_active',
+        tweetId: detected.tweetId,
+        startStatus: startRes.status
+      });
+      return;
+    }
+    cloudDispatch = startRes.data?.dispatch || cloudDispatch;
+    triggerActionLabel = 'triggered_catchup';
+    liveUpdateOut = JSON.stringify({ ok: true, skipped: true, reason: 'cloud_taken_over', cloudXUrl: cloudDispatch.xUrl || null });
+  } else {
+    // Cloud has not processed this tweet yet: run immediate website update + subscriber blast
+    saveJsonFile(RESET_PAYLOAD_PATH, resetPayload);
+    try {
+      liveUpdateOut = execFileSync(
+        process.execPath,
+        [LIVE_UPDATE_BIN, 'reset', '--file', RESET_PAYLOAD_PATH, '--notify'],
+        { encoding: 'utf8', timeout: 45000 }
+      ).trim();
+    } catch (err) {
+      liveUpdateOut = `ERR: ${err?.message || String(err)}`;
+    }
+    if (/"deduplicated"\s*:\s*true/.test(liveUpdateOut)) {
+      cloudDispatch = await fetchCloudDispatch(detected.eventUid);
+      if (cloudDispatch?.status === 'mac_completed' || cloudDispatch?.status === 'mac_claimed') {
+        state.triggeredTweets[detected.tweetId] = { at: nowDate.toISOString(), mode: `skipped_${cloudDispatch.status}` };
+        saveJsonFile(STATE_PATH, state);
+        return;
+      }
+      if (cloudDispatch?.status === 'awaiting_mac') {
+        const claimRes = await postCloudDispatchAction(detected.eventUid, 'claim');
+        if (claimRes.ok) {
+          cloudDispatch = claimRes.data?.dispatch || cloudDispatch;
+          triggerActionLabel = 'triggered_flagship_handoff';
+        }
+      } else if (cloudDispatch?.status === 'cloud_taken_over' && !cloudDispatch.macCatchupDone) {
+        triggerActionLabel = 'triggered_catchup';
+      }
+    }
+  }
+
+  // Mark tweet triggered BEFORE waking agentapi so transient hiccups can never triple-trigger
+  state.triggeredTweets[detected.tweetId] = {
+    at: nowDate.toISOString(),
+    mode: triggerActionLabel
+  };
+  saveJsonFile(STATE_PATH, state);
 
   appendHeartbeat({
     at: cadence.hkt.hktIso,
-    action: 'triggered',
+    action: triggerActionLabel,
     mode: cadence.mode,
     tweetId: detected.tweetId,
     author: detected.authorHandle,
     resetAt: detected.resetAt,
+    cloudStatus: cloudDispatch?.status || null,
+    cloudXUrl: cloudDispatch?.xUrl || null,
     liveUpdateOut: liveUpdateOut.slice(0, 260)
   });
 
-  // Step B: Immediately wake agentapi (flash) to finish 5-locale banner + Douyin 2x cards + X API v2 image post + URL self-reply + Chinese breaking email
-  const prompt = [
-    `URGENT BREAKING RESET TRIGGERED BY VARUN SENTINEL (${cadence.hkt.hktIso})!`,
-    `Working directory: /Users/dztb/Desktop/AGY-reset.`,
-    ``,
-    `Verified Official Reset Tweet:`,
-    `- Author: ${detected.authorHandle}`,
-    `- URL: ${detected.url}`,
-    `- Exact Snowflake UTC: ${detected.resetAt}`,
-    `- Event Kind: ${detected.eventKind} | Scope: ${detected.scope}`,
-    `- Verbatim Text: ${detected.text}`,
-    ``,
-    `Step A (Live Website Reset + Subscriber Email Blast) Result:`,
-    liveUpdateOut,
-    ``,
-    `Complete the remaining breaking-news 4-step workflow immediately (NO PR / NO git edits / NO built-in browser):`,
-    `1. Hot-update the 5-locale (en, zh, zh-Hant, ja, ko) top watch banner celebrating this live reset via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs banner --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_live-banner.json. ALSO refine summary_en and summary_zh (capturing key details like unchanged weekly timers / featured models, with zero relative words like "just now"/"刚刚") in /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json and backfill the live D1 record via: node /Users/dztb/Desktop/AGY-reset/scripts/ops-live-update.mjs reset --file /Users/dztb/Desktop/AGY-reset/ops/social-queue/_varun-sentinel-reset.json --update (NEVER pass --notify).`,
-    `2. Render 2x Retina social & Douyin bundle (x-shot.png, douyin-01-cover.png, douyin-02-guide.png, copy.md; 0 URLs in Douyin caption; fan-group <= 200 chars; no TikTok) into /Users/dztb/Desktop/AGY-reset/ops/social-queue/YYYY-MM-DD-reset-${detected.tweetId.slice(-6)}/ via node /Users/dztb/Desktop/AGY-reset/scripts/ops-render-social.mjs.`,
-    `3. Write <=280 char, 0-URL main tweet to <dir>/x-post.txt and publish WITH x-shot.png via official X API v2: node /Users/dztb/Desktop/AGY-reset/scripts/ops-x-api-post.mjs post --text-file <dir>/x-post.txt --image <dir>/x-shot.png (if X API fails, fall back cleanly to free text-only x-poster.mjs post). Immediately post the 1st self-reply containing https://reset-antigravity.com and ${detected.url} via FREE node /Users/dztb/.gemini/config/tools/x-chrome-poster/x-poster.mjs reply --url <xUrl> --text "...".`,
-    `4. Record fingerprint reset:x-status-${detected.tweetId} via node /Users/dztb/Desktop/AGY-reset/scripts/ops-news-check.mjs --record-post --channel breaking --slug reset-${detected.tweetId.slice(-6)} --title "..." --x-url <xUrl> --source-url ${detected.url} --douyin-path "ops/social-queue/..." --fingerprint "reset:x-status-${detected.tweetId}", then send the Chinese breaking war-room report email to zixiagdai@gmail.com via node /Users/dztb/.gemini/config/tools/x-chrome-poster/send-ops-notify.mjs.`
-  ].join('\n');
+  // Wake agentapi (flash) under detached macOS caffeinate -i -t 600 sleep guard
+  const prompt = buildSentinelAgentPrompt({
+    detected,
+    hktIso: cadence.hkt.hktIso,
+    cloudDispatch,
+    liveUpdateOut
+  });
 
-  const agentRun = spawnSync(
-    'agentapi',
+  const agentRun = spawnAgentApiWithCaffeinate(
     ['new-conversation', '--model=flash', '--', prompt],
-    { encoding: 'utf8', timeout: 30000 }
+    { timeout: 30000 }
   );
 
   if (agentRun.status !== 0) {

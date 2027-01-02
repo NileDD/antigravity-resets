@@ -5,8 +5,17 @@ import {
   detectOfficialResetTweet,
   snowflakeToIso,
   cleanCapturedTweetText,
-  formatResetQuoteSnippet
+  formatResetQuoteSnippet,
+  detectResetScope,
+  buildCaffeinatedAgentApiPlan,
+  resolveEffectiveLiveSnapshot,
+  buildSentinelAgentPrompt
 } from '../scripts/varun-sentinel-gate.mjs';
+import {
+  selectPendingAction,
+  buildHeartbeatAgentPrompt,
+  buildLaunchdPlistXml
+} from '../scripts/mac-ops-heartbeat.mjs';
 
 test('Varun Sentinel - <3.5d cooldown scans every 2 hours (even HKT hours at :00 only)', () => {
   const latestResetAt = '2026-12-24T22:51:24Z'; // 06:51 HKT Dec 25
@@ -203,4 +212,95 @@ test('Varun Sentinel - detectOfficialResetTweet returns sanitized text without X
     hit.text,
     'Resetting Gemini quota again for all Antigravity users without changing weekly refresh time!'
   );
+});
+
+test('Varun Sentinel - detectResetScope, offline cache fallback, caffeinate wrapper, and status-aware prompts', () => {
+  assert.equal(detectResetScope('Expect more product updates while resetting Gemini quota!'), 'global');
+  assert.equal(detectResetScope('Resetting quota for Pro tier users only.'), 'pro_tier');
+
+  const offlineFallback = resolveEffectiveLiveSnapshot(
+    { latestResetAt: null, knownResetUrls: [], error: 'timeout' },
+    { lastKnownResetAt: '2027-01-01T22:48:43.917Z', lastKnownUrls: ['https://x.com/_mohansolo/status/2139131737057951781'] }
+  );
+  assert.equal(offlineFallback.usedCachedFallback, true);
+  assert.equal(offlineFallback.latestResetAt, '2027-01-01T22:48:43.917Z');
+
+  const macPlan = buildCaffeinatedAgentApiPlan(['new-conversation', '--model=flash'], 'darwin');
+  assert.equal(macPlan.keepAliveCmd, 'caffeinate');
+  assert.deepEqual(macPlan.keepAliveArgs, ['-i', '-t', '600']);
+  assert.equal(macPlan.execCmd, 'caffeinate');
+
+  const linuxPlan = buildCaffeinatedAgentApiPlan(['new-conversation', '--model=flash'], 'linux');
+  assert.equal(linuxPlan.keepAliveCmd, null);
+  assert.equal(linuxPlan.execCmd, 'agentapi');
+
+  const detected = {
+    tweetId: '2139131737057951781',
+    eventUid: 'x-status-2139131737057951781',
+    authorHandle: '@_mohansolo',
+    url: 'https://x.com/_mohansolo/status/2139131737057951781',
+    resetAt: '2027-01-01T22:48:43.917Z',
+    eventKind: 'confirmed',
+    scope: 'global',
+    text: 'New year reset!'
+  };
+
+  const handoffPrompt = buildSentinelAgentPrompt({
+    detected,
+    hktIso: '2027-01-02T06:50:00+08:00',
+    cloudDispatch: { status: 'mac_claimed', resetId: 71, emailCount: 50, scope: 'global' }
+  });
+  assert.match(handoffPrompt, /NEVER pass --notify/);
+  assert.match(handoffPrompt, /mac-ops-heartbeat\.mjs --complete/);
+
+  const catchupPrompt = buildSentinelAgentPrompt({
+    detected,
+    hktIso: '2027-01-02T08:00:00+08:00',
+    cloudDispatch: { status: 'cloud_taken_over', emailCount: 50, bannerUpdated: true, xUrl: 'https://x.com/Antigravity_res/status/999' }
+  });
+  assert.match(catchupPrompt, /DO NOT re-post an X main tweet/);
+  assert.match(catchupPrompt, /x-poster\.mjs reply --url https:\/\/x\.com\/Antigravity_res\/status\/999/);
+  assert.match(catchupPrompt, /--catchup-done/);
+});
+
+test('Mac Ops Heartbeat - task selection, prompt modes, and LaunchAgent plist generation', () => {
+  assert.deepEqual(
+    selectPendingAction({ eventUid: 'x-status-1', status: 'awaiting_mac', macCatchupDone: false }),
+    { mode: 'flagship', action: 'claim' }
+  );
+  assert.deepEqual(
+    selectPendingAction({ eventUid: 'x-status-1', status: 'cloud_taken_over', macCatchupDone: false }),
+    { mode: 'catchup', action: 'start_catchup' }
+  );
+  assert.equal(
+    selectPendingAction({ eventUid: 'x-status-1', status: 'cloud_taken_over', macCatchupDone: true }),
+    null
+  );
+  assert.equal(
+    selectPendingAction({ eventUid: 'x-status-1', status: 'mac_completed', macCatchupDone: true }),
+    null
+  );
+
+  const flagship = buildHeartbeatAgentPrompt(
+    { eventUid: 'x-status-2139131737057951781', resetId: 71, sourceUrl: 'https://x.com/_mohansolo/status/2139131737057951781', emailCount: 60 },
+    'flagship'
+  );
+  assert.match(flagship, /NEVER pass --notify/);
+  assert.match(flagship, /--complete x-status-2139131737057951781/);
+
+  const catchup = buildHeartbeatAgentPrompt(
+    { eventUid: 'x-status-2139131737057951781', xUrl: 'https://x.com/Antigravity_res/status/777', sourceUrl: 'https://x.com/_mohansolo/status/2139131737057951781' },
+    'catchup'
+  );
+  assert.match(catchup, /DO NOT re-post an X main tweet/);
+  assert.match(catchup, /--catchup-done x-status-2139131737057951781/);
+
+  const plist = buildLaunchdPlistXml({
+    nodeBin: '/opt/homebrew/bin/node',
+    scriptPath: '/Users/dztb/Desktop/AGY-reset/scripts/mac-ops-heartbeat.mjs',
+    workDir: '/Users/dztb/Desktop/AGY-reset',
+    logPath: '/Users/dztb/Desktop/AGY-reset/ops/reports/mac-heartbeat.log'
+  });
+  assert.match(plist, /<string>com\.agy-reset\.mac-heartbeat<\/string>/);
+  assert.match(plist, /<key>StartInterval<\/key>\s*<integer>60<\/integer>/);
 });

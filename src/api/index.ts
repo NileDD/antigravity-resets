@@ -27,7 +27,13 @@ import {
   handleAdminPatchVisitorBlocks,
   handleAdminDeleteVisitorBlocks,
   handleAdminGetNewYearEmailStatus,
-  handleAdminPostNewYearEmail
+  handleAdminPostNewYearEmail,
+  handleAdminPurgeCache,
+  handleAdminGetXOAuthToken,
+  handleAdminPutXOAuthToken,
+  handleAdminGetCloudDispatch,
+  handleAdminPostMacHeartbeat,
+  handleAdminPostCloudDispatchAction
 } from './admin.ts';
 import { attachClearVisitorBlockCookie, checkVisitorBlock } from './visitor-blocks.ts';
 
@@ -247,6 +253,31 @@ export default {
 
           if (pathname === '/api/admin/ops-notify' && request.method === 'POST') {
             return await handleAdminOpsNotify(request, env);
+          }
+
+          if (pathname === '/api/admin/purge-cache' && request.method === 'POST') {
+            return await handleAdminPurgeCache(request, env);
+          }
+
+          if (pathname === '/api/admin/x-oauth-token') {
+            if (request.method === 'GET') {
+              return await handleAdminGetXOAuthToken(request, env);
+            }
+            if (request.method === 'PUT') {
+              return await handleAdminPutXOAuthToken(request, env);
+            }
+          }
+
+          if (pathname === '/api/admin/cloud-dispatch' && request.method === 'GET') {
+            return await handleAdminGetCloudDispatch(request, env);
+          }
+
+          if (pathname === '/api/admin/mac-heartbeat' && request.method === 'POST') {
+            return await handleAdminPostMacHeartbeat(request, env);
+          }
+
+          if (pathname === '/api/admin/cloud-dispatch/action' && request.method === 'POST') {
+            return await handleAdminPostCloudDispatchAction(request, env);
           }
 
           if (pathname === '/api/admin/newyear-email') {

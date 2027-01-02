@@ -7,6 +7,11 @@ export type CloudTakeoverReason = 'mac_offline' | 'mac_claim_timeout' | 'mac_com
 
 export interface CloudDispatchSummary {
   emailCount: number;
+  emailFailed?: number;
+  emailBrevoSent?: number;
+  emailResendSent?: number;
+  emailProviders?: Array<'brevo' | 'resend'>;
+  emailError?: string | null;
   telegram: boolean;
   banner: BannerUpdateResult | null;
   cachePurged: boolean;
@@ -69,9 +74,19 @@ function buildOpsReportPayload(
       ? `已跳过（${summary.xResult.error || 'unconfigured'}）`
       : `发帖失败：${summary.xResult.error || 'unknown'}`;
 
+  const hasEmailMeta =
+    summary.emailBrevoSent !== undefined ||
+    summary.emailResendSent !== undefined ||
+    (summary.emailProviders && summary.emailProviders.length > 0);
+  const failedPart = summary.emailFailed && summary.emailFailed > 0 ? `，失败 ${summary.emailFailed}` : '';
+  const errorPart = summary.emailError ? `（错误：${summary.emailError.slice(0, 120)}）` : '';
+  const emailHighlight = hasEmailMeta
+    ? `订阅者群发：已触达 ${summary.emailCount} 位活跃订阅者（通道：${summary.emailProviders?.join('+') || 'none'}｜Brevo ${summary.emailBrevoSent ?? 0} / Resend ${summary.emailResendSent ?? 0}${failedPart}）${errorPart}`
+    : `订阅者群发：已触达 ${summary.emailCount} 位活跃订阅者（Brevo 主通道 → Resend 自动容灾）`;
+
   const highlights = [
     `D1 入库完成：ID #${reset.id}，scope=${reset.scope}，缓存清理=${summary.cachePurged ? '已秒清' : '未确认'}`,
-    `订阅者群发：已触达 ${summary.emailCount} 位活跃订阅者（Resend → Brevo 自动兜底）`,
+    emailHighlight,
     `官网横幅：${bannerStatus}`,
     `X API v2：${xStatus}`,
     `Telegram 频道：${summary.telegram ? '已广播' : '未配置或跳过'}`,

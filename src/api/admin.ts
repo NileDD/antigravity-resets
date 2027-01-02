@@ -1205,6 +1205,30 @@ export async function handleAdminNotifyReset(
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
   const batchRes = await sendBatchResetEmails(env, reset, subscribers, appUrl);
 
+  const logStatus = batchRes.failed === 0 ? 'ok' : batchRes.sent > 0 ? 'partial' : 'error';
+  try {
+    await env.DB.prepare('INSERT INTO ingest_logs (source, status, detail) VALUES (?, ?, ?)')
+      .bind(
+        'reset_email',
+        logStatus,
+        JSON.stringify({
+          trigger: 'admin_manual',
+          resetId: id,
+          eventUid: reset.event_uid,
+          totalActive: subscribers.length,
+          sent: batchRes.sent,
+          failed: batchRes.failed,
+          brevoSent: batchRes.brevoSent,
+          resendSent: batchRes.resendSent,
+          providersUsed: batchRes.providersUsed,
+          lastErrorDetail: batchRes.lastErrorDetail || undefined
+        })
+      )
+      .run();
+  } catch {
+    // Non-fatal in minimal mock DBs without ingest_logs
+  }
+
   if (batchRes.sent === 0 && batchRes.failed > 0) {
     return jsonResponse(
       {
@@ -1213,6 +1237,8 @@ export async function handleAdminNotifyReset(
         totalActive: subscribers.length,
         sent: batchRes.sent,
         failed: batchRes.failed,
+        brevoSent: batchRes.brevoSent,
+        resendSent: batchRes.resendSent,
         providersUsed: batchRes.providersUsed,
         detail: batchRes.lastErrorDetail
       },
@@ -1232,7 +1258,10 @@ export async function handleAdminNotifyReset(
     totalActive: subscribers.length,
     sent: batchRes.sent,
     failed: batchRes.failed,
+    brevoSent: batchRes.brevoSent,
+    resendSent: batchRes.resendSent,
     providersUsed: batchRes.providersUsed,
+    ...(batchRes.lastErrorDetail ? { lastErrorDetail: batchRes.lastErrorDetail } : {}),
     notifiedAt
   });
 }

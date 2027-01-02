@@ -6,6 +6,7 @@ import { fetchSocialDataTweets, fetchConfiguredRssFeeds } from '../workers/inges
 import { updateLiveWatchBanner } from '../workers/ingest/src/dispatchers/banner.ts';
 import { assertZeroUrlCloudTweet, buildCloudBreakingTweetText, postTweetToX } from '../workers/ingest/src/dispatchers/x.ts';
 import { sendCloudBreakingOpsReport } from '../workers/ingest/src/dispatchers/ops-report.ts';
+import { dispatchEmailNotifications } from '../workers/ingest/src/dispatchers/resend.ts';
 import {
   isMacOnline,
   dispatchPublishedReset,
@@ -489,6 +490,159 @@ test('Mac-Online-First - defers banner/X/ops-email when Mac heartbeat is fresh, 
     );
     assert.equal(claimTimedOut.takenOver, true);
     assert.equal(claimTimedOut.reason, 'mac_complete_timeout');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+function createEmailMockDb(subscribers) {
+  const logs = [];
+  return {
+    logs,
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async all() {
+          if (sql.includes('FROM subscribers WHERE status = "active"')) {
+            return { results: subscribers };
+          }
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('INSERT INTO ingest_logs')) {
+            logs.push({ source: args[0], status: args[1], detail: args[2] });
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+}
+
+test('dispatchEmailNotifications - 115 subscribers route through Brevo primary and log ok receipt', async () => {
+  const subs = Array.from({ length: 115 }, (_, i) => ({
+    email: `sub${i}@example.com`,
+    locale: i < 95 ? 'zh' : 'en',
+    unsub_token_hash: `tok_${String(i).padStart(4, '0')}_abcdef`
+  }));
+  const db = createEmailMockDb(subs);
+  const origFetch = globalThis.fetch;
+  let brevoCalls = 0;
+  let resendCalls = 0;
+
+  globalThis.fetch = async (url) => {
+    const u = String(url);
+    if (u === 'https://api.brevo.com/v3/smtp/email') {
+      brevoCalls++;
+      return new Response(JSON.stringify({ messageId: 'ok' }), { status: 201 });
+    }
+    if (u.startsWith('https://api.resend.com/')) {
+      resendCalls++;
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    throw new Error(`Unexpected fetch: ${u}`);
+  };
+
+  try {
+    const res = await dispatchEmailNotifications(
+      { DB: db, BREVO_API_KEY: 'xkeysib_ok', RESEND_API_KEY: 're_ok' },
+      SAMPLE_RESET
+    );
+    assert.equal(res.success, true);
+    assert.equal(res.totalActive, 115);
+    assert.equal(res.count, 115);
+    assert.equal(res.brevoSent, 115);
+    assert.equal(res.resendSent, 0);
+    assert.equal(res.failed, 0);
+    assert.deepEqual(res.providersUsed, ['brevo']);
+    assert.equal(brevoCalls, 3); // 50 + 45 (zh) + 20 (en)
+    assert.equal(resendCalls, 0);
+    assert.equal(db.logs.length, 1);
+    assert.equal(db.logs[0].source, 'reset_email');
+    assert.equal(db.logs[0].status, 'ok');
+    const detail = JSON.parse(db.logs[0].detail);
+    assert.equal(detail.brevoSent, 115);
+    assert.equal(detail.resendSent, 0);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('dispatchEmailNotifications - Brevo 429 on 3rd batch fails over remaining recipients to Resend', async () => {
+  const subs = Array.from({ length: 115 }, (_, i) => ({
+    email: `sub${i}@example.com`,
+    locale: 'zh',
+    unsub_token_hash: `tok_${String(i).padStart(4, '0')}_abcdef`
+  }));
+  const db = createEmailMockDb(subs);
+  const origFetch = globalThis.fetch;
+  let brevoCalls = 0;
+  let resendRecipients = 0;
+
+  globalThis.fetch = async (url, init) => {
+    const u = String(url);
+    if (u === 'https://api.brevo.com/v3/smtp/email') {
+      brevoCalls++;
+      if (brevoCalls <= 2) {
+        return new Response(JSON.stringify({ messageId: 'ok' }), { status: 201 });
+      }
+      return new Response('quota exceeded', { status: 429 });
+    }
+    if (u === 'https://api.resend.com/emails/batch') {
+      const payload = JSON.parse(String(init?.body || '[]'));
+      resendRecipients += Array.isArray(payload) ? payload.length : 0;
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    }
+    throw new Error(`Unexpected fetch: ${u}`);
+  };
+
+  try {
+    const res = await dispatchEmailNotifications(
+      { DB: db, BREVO_API_KEY: 'xkeysib_ok', RESEND_API_KEY: 're_ok' },
+      SAMPLE_RESET
+    );
+    assert.equal(res.success, true);
+    assert.equal(res.count, 115);
+    assert.equal(res.brevoSent, 100);
+    assert.equal(res.resendSent, 15);
+    assert.equal(resendRecipients, 15);
+    assert.equal(res.failed, 0);
+    assert.deepEqual(res.providersUsed.sort(), ['brevo', 'resend']);
+    assert.match(res.error || '', /Brevo \(429\)/);
+    assert.equal(db.logs.length, 1);
+    assert.equal(db.logs[0].status, 'ok');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('dispatchEmailNotifications - surfaces Brevo 400 error without silently swallowing when Resend absent', async () => {
+  const subs = [{ email: 'only@example.com', locale: 'en', unsub_token_hash: 'tok_only_abcdef' }];
+  const db = createEmailMockDb(subs);
+  const origFetch = globalThis.fetch;
+
+  globalThis.fetch = async (url) => {
+    assert.equal(String(url), 'https://api.brevo.com/v3/smtp/email');
+    return new Response('invalid sender payload', { status: 400 });
+  };
+
+  try {
+    const res = await dispatchEmailNotifications(
+      { DB: db, BREVO_API_KEY: 'xkeysib_bad' },
+      SAMPLE_RESET
+    );
+    assert.equal(res.success, false);
+    assert.equal(res.count, 0);
+    assert.equal(res.failed, 1);
+    assert.match(res.error || '', /Brevo \(400\)/);
+    assert.match(res.error || '', /invalid sender payload/);
+    assert.equal(db.logs.length, 1);
+    assert.equal(db.logs[0].source, 'reset_email');
+    assert.equal(db.logs[0].status, 'error');
   } finally {
     globalThis.fetch = origFetch;
   }

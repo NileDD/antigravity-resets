@@ -33,7 +33,9 @@ export interface SubscriberRecipient {
 export interface BatchResetEmailResult {
   sent: number;
   failed: number;
-  providersUsed: Array<'resend' | 'brevo'>;
+  brevoSent: number;
+  resendSent: number;
+  providersUsed: Array<'brevo' | 'resend'>;
   lastErrorDetail: string;
 }
 
@@ -232,20 +234,31 @@ function buildResetTemplate(
   return { subject, templateHtml };
 }
 
-async function sendBrevoResetGroup(
+async function sendBrevoResetGroup<
+  T extends { email: string; dashUrl: string; supportUrl: string; unsubUrl: string }
+>(
   env: EmailProviderEnv,
   sender: { name: string; email: string },
   subject: string,
   templateHtml: string,
-  recipients: Array<{ email: string; dashUrl: string; supportUrl: string; unsubUrl: string }>
-): Promise<{ sent: number; failed: number; error?: string }> {
+  recipients: T[]
+): Promise<{
+  sent: number;
+  failedChunks: T[];
+  error?: string;
+}> {
   let sent = 0;
-  let failed = 0;
   let lastError: string | undefined;
+  let brevoExhausted = false;
+  const failedChunks: T[] = [];
   const BATCH_SIZE = 50;
 
   for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
     const chunk = recipients.slice(i, i + BATCH_SIZE);
+    if (brevoExhausted) {
+      failedChunks.push(...chunk);
+      continue;
+    }
     try {
       const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
@@ -272,22 +285,26 @@ async function sendBrevoResetGroup(
       if (resp.ok) {
         sent += chunk.length;
       } else {
-        failed += chunk.length;
-        lastError = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+        const bodyText = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+        lastError = `Brevo (${resp.status}): ${bodyText}`;
+        if (resp.status === 429 || resp.status === 402) {
+          brevoExhausted = true;
+        }
+        failedChunks.push(...chunk);
       }
     } catch (err: any) {
-      failed += chunk.length;
-      lastError = err?.message || String(err);
+      lastError = `Brevo: ${err?.message || String(err)}`;
+      failedChunks.push(...chunk);
     }
   }
 
-  return { sent, failed, error: lastError };
+  return { sent, failedChunks, error: lastError };
 }
 
 /**
- * Broadcast reset alerts to subscribers in chunks of 50 via Resend Batch API,
- * automatically failing over failed chunks (e.g. Resend 429 daily quota limit)
- * to Brevo `messageVersions` batch delivery when BREVO_API_KEY is configured.
+ * Broadcast reset alerts to subscribers in chunks of 50 via Brevo `messageVersions` (primary,
+ * 300 free emails/day), automatically failing over failed or quota-limited chunks to Resend
+ * Batch API (100 free emails/day) when RESEND_API_KEY is configured.
  */
 export async function sendBatchResetEmails(
   env: EmailProviderEnv,
@@ -325,20 +342,62 @@ export async function sendBatchResetEmails(
 
   let sent = 0;
   let failed = 0;
+  let brevoSent = 0;
+  let resendSent = 0;
   let lastErrorDetail = '';
-  const providersSet = new Set<'resend' | 'brevo'>();
-  const brevoQueue: typeof enriched = [];
+  const providersSet = new Set<'brevo' | 'resend'>();
+  const resendQueue: typeof enriched = [];
 
-  if (env.RESEND_API_KEY) {
-    const BATCH_SIZE = 50;
-    let resendExhausted = false;
+  if (env.BREVO_API_KEY) {
+    const sender = parseSender(from, env);
+    const zhGroup = enriched.filter((r) => r.isZh);
+    const enGroup = enriched.filter((r) => !r.isZh);
+    const groups: Array<{ tpl: { subject: string; templateHtml: string }; items: typeof enriched }> = [
+      { tpl: zhTpl, items: zhGroup },
+      { tpl: enTpl, items: enGroup }
+    ];
 
-    for (let i = 0; i < enriched.length; i += BATCH_SIZE) {
-      const chunk = enriched.slice(i, i + BATCH_SIZE);
-      if (resendExhausted) {
-        brevoQueue.push(...chunk);
+    let brevoExhaustedGlobal = false;
+    for (const grp of groups) {
+      if (grp.items.length === 0) continue;
+      if (brevoExhaustedGlobal) {
+        if (env.RESEND_API_KEY) {
+          resendQueue.push(...grp.items);
+        } else {
+          failed += grp.items.length;
+        }
         continue;
       }
+
+      const res = await sendBrevoResetGroup(env, sender, grp.tpl.subject, grp.tpl.templateHtml, grp.items);
+      sent += res.sent;
+      brevoSent += res.sent;
+      if (res.sent > 0) providersSet.add('brevo');
+      if (res.error) {
+        lastErrorDetail = res.error;
+        if (/Brevo \((429|402)\)/.test(res.error)) {
+          brevoExhaustedGlobal = true;
+        }
+      }
+      if (res.failedChunks.length > 0) {
+        if (env.RESEND_API_KEY) {
+          resendQueue.push(...res.failedChunks);
+        } else {
+          failed += res.failedChunks.length;
+        }
+      }
+    }
+  } else if (env.RESEND_API_KEY) {
+    resendQueue.push(...enriched);
+  } else {
+    failed = enriched.length;
+    lastErrorDetail = 'Neither BREVO_API_KEY nor RESEND_API_KEY is configured.';
+  }
+
+  if (resendQueue.length > 0 && env.RESEND_API_KEY) {
+    const BATCH_SIZE = 50;
+    for (let i = 0; i < resendQueue.length; i += BATCH_SIZE) {
+      const chunk = resendQueue.slice(i, i + BATCH_SIZE);
       try {
         const resp = await fetch('https://api.resend.com/emails/batch', {
           method: 'POST',
@@ -351,59 +410,27 @@ export async function sendBatchResetEmails(
 
         if (resp.ok) {
           sent += chunk.length;
+          resendSent += chunk.length;
           providersSet.add('resend');
         } else {
-          lastErrorDetail = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
-          if (resp.status === 429 || resp.status === 402) {
-            resendExhausted = true;
-          }
-          if (env.BREVO_API_KEY) {
-            brevoQueue.push(...chunk);
-          } else {
-            failed += chunk.length;
-          }
+          failed += chunk.length;
+          const bodyText = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+          const errStr = `Resend (${resp.status}): ${bodyText}`;
+          lastErrorDetail = lastErrorDetail ? `${lastErrorDetail} | ${errStr}` : errStr;
         }
       } catch (err: any) {
-        lastErrorDetail = err?.message || String(err);
-        if (env.BREVO_API_KEY) {
-          brevoQueue.push(...chunk);
-        } else {
-          failed += chunk.length;
-        }
+        failed += chunk.length;
+        const errStr = `Resend: ${err?.message || String(err)}`;
+        lastErrorDetail = lastErrorDetail ? `${lastErrorDetail} | ${errStr}` : errStr;
       }
-    }
-  } else if (env.BREVO_API_KEY) {
-    brevoQueue.push(...enriched);
-  } else {
-    failed = enriched.length;
-    lastErrorDetail = 'Neither RESEND_API_KEY nor BREVO_API_KEY is configured.';
-  }
-
-  if (brevoQueue.length > 0 && env.BREVO_API_KEY) {
-    const sender = parseSender(from, env);
-    const zhGroup = brevoQueue.filter((r) => r.isZh);
-    const enGroup = brevoQueue.filter((r) => !r.isZh);
-
-    if (zhGroup.length > 0) {
-      const resZh = await sendBrevoResetGroup(env, sender, zhTpl.subject, zhTpl.templateHtml, zhGroup);
-      sent += resZh.sent;
-      failed += resZh.failed;
-      if (resZh.sent > 0) providersSet.add('brevo');
-      if (resZh.error) lastErrorDetail = resZh.error;
-    }
-
-    if (enGroup.length > 0) {
-      const resEn = await sendBrevoResetGroup(env, sender, enTpl.subject, enTpl.templateHtml, enGroup);
-      sent += resEn.sent;
-      failed += resEn.failed;
-      if (resEn.sent > 0) providersSet.add('brevo');
-      if (resEn.error) lastErrorDetail = resEn.error;
     }
   }
 
   return {
     sent,
     failed,
+    brevoSent,
+    resendSent,
     providersUsed: Array.from(providersSet),
     lastErrorDetail
   };

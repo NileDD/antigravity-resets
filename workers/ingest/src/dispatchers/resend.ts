@@ -6,12 +6,72 @@ interface SubscriberRow {
   unsub_token_hash: string;
 }
 
+export interface EmailDispatchResult {
+  success: boolean;
+  count: number;
+  totalActive: number;
+  failed: number;
+  brevoSent: number;
+  resendSent: number;
+  providersUsed: Array<'brevo' | 'resend'>;
+  error?: string;
+}
+
+async function recordResetEmailLog(
+  db: D1Database,
+  reset: ResetRecord,
+  payload: {
+    totalActive: number;
+    sent: number;
+    failed: number;
+    brevoSent: number;
+    resendSent: number;
+    providersUsed: Array<'brevo' | 'resend'>;
+    error?: string;
+  }
+): Promise<void> {
+  const logStatus =
+    payload.failed === 0 ? 'ok' : payload.sent > 0 ? 'partial' : 'error';
+  try {
+    await db
+      .prepare('INSERT INTO ingest_logs (source, status, detail) VALUES (?, ?, ?)')
+      .bind(
+        'reset_email',
+        logStatus,
+        JSON.stringify({
+          trigger: 'ingest_auto',
+          resetId: reset.id,
+          eventUid: reset.event_uid,
+          totalActive: payload.totalActive,
+          sent: payload.sent,
+          failed: payload.failed,
+          brevoSent: payload.brevoSent,
+          resendSent: payload.resendSent,
+          providersUsed: payload.providersUsed,
+          error: payload.error || undefined
+        })
+      )
+      .run();
+  } catch {
+    // Non-fatal in minimal mock DBs without ingest_logs
+  }
+}
+
 export async function dispatchEmailNotifications(
   env: IngestEnv,
   reset: ResetRecord
-): Promise<{ success: boolean; count: number; error?: string }> {
-  if (!env.RESEND_API_KEY && !env.BREVO_API_KEY) {
-    return { success: true, count: 0, error: 'RESEND_API_KEY and BREVO_API_KEY missing - skipping email dispatch' };
+): Promise<EmailDispatchResult> {
+  if (!env.BREVO_API_KEY && !env.RESEND_API_KEY) {
+    return {
+      success: true,
+      count: 0,
+      totalActive: 0,
+      failed: 0,
+      brevoSent: 0,
+      resendSent: 0,
+      providersUsed: [],
+      error: 'BREVO_API_KEY and RESEND_API_KEY missing - skipping email dispatch'
+    };
   }
 
   const appUrl = env.APP_URL || 'https://reset-antigravity.com';
@@ -22,7 +82,15 @@ export async function dispatchEmailNotifications(
   ).all<SubscriberRow>();
 
   if (!results || results.length === 0) {
-    return { success: true, count: 0 };
+    return {
+      success: true,
+      count: 0,
+      totalActive: 0,
+      failed: 0,
+      brevoSent: 0,
+      resendSent: 0,
+      providersUsed: []
+    };
   }
 
   const isPlanned = reset.event_kind === 'planned';
@@ -100,53 +168,34 @@ export async function dispatchEmailNotifications(
   });
 
   let sentCount = 0;
-  const brevoQueue: typeof enriched = [];
+  let failedCount = 0;
+  let brevoSent = 0;
+  let resendSent = 0;
+  let lastError = '';
+  const providersSet = new Set<'brevo' | 'resend'>();
+  const resendQueue: typeof enriched = [];
   const BATCH_SIZE = 50;
 
-  if (env.RESEND_API_KEY) {
-    let resendExhausted = false;
-    for (let i = 0; i < enriched.length; i += BATCH_SIZE) {
-      const chunk = enriched.slice(i, i + BATCH_SIZE);
-      if (resendExhausted) {
-        brevoQueue.push(...chunk);
-        continue;
-      }
-      try {
-        const resp = await fetch('https://api.resend.com/emails/batch', {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${env.RESEND_API_KEY}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify(chunk.map((c) => c.resendPayload))
-        });
-
-        if (resp.ok) {
-          sentCount += chunk.length;
-        } else {
-          if (resp.status === 429 || resp.status === 402) resendExhausted = true;
-          if (env.BREVO_API_KEY) brevoQueue.push(...chunk);
-        }
-      } catch {
-        if (env.BREVO_API_KEY) brevoQueue.push(...chunk);
-      }
-    }
-  } else if (env.BREVO_API_KEY) {
-    brevoQueue.push(...enriched);
-  }
-
-  if (brevoQueue.length > 0 && env.BREVO_API_KEY) {
+  // 1. Primary path: Brevo messageVersions (300 free emails/day)
+  if (env.BREVO_API_KEY) {
     const sender = {
       name: (env.BREVO_SENDER_NAME || 'Antigravity Resets').trim(),
       email: (env.BREVO_SENDER_EMAIL || 'alerts@reset-antigravity.com').trim()
     };
     const groups: Array<{ tpl: { subject: string; htmlTpl: string }; items: typeof enriched }> = [
-      { tpl: zhTpl, items: brevoQueue.filter((r) => r.isZh) },
-      { tpl: enTpl, items: brevoQueue.filter((r) => !r.isZh) }
+      { tpl: zhTpl, items: enriched.filter((r) => r.isZh) },
+      { tpl: enTpl, items: enriched.filter((r) => !r.isZh) }
     ];
+    let brevoExhausted = false;
+
     for (const grp of groups) {
       for (let i = 0; i < grp.items.length; i += BATCH_SIZE) {
         const chunk = grp.items.slice(i, i + BATCH_SIZE);
+        if (brevoExhausted) {
+          if (env.RESEND_API_KEY) resendQueue.push(...chunk);
+          else failedCount += chunk.length;
+          continue;
+        }
         try {
           const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
             method: 'POST',
@@ -165,13 +214,80 @@ export async function dispatchEmailNotifications(
               }))
             })
           });
-          if (resp.ok) sentCount += chunk.length;
-        } catch {
-          // Continue with remaining chunks
+          if (resp.ok) {
+            sentCount += chunk.length;
+            brevoSent += chunk.length;
+            providersSet.add('brevo');
+          } else {
+            const bodyText = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+            lastError = `Brevo (${resp.status}): ${bodyText}`;
+            if (resp.status === 429 || resp.status === 402) brevoExhausted = true;
+            if (env.RESEND_API_KEY) resendQueue.push(...chunk);
+            else failedCount += chunk.length;
+          }
+        } catch (err: any) {
+          lastError = `Brevo: ${err?.message || String(err)}`;
+          if (env.RESEND_API_KEY) resendQueue.push(...chunk);
+          else failedCount += chunk.length;
         }
+      }
+    }
+  } else if (env.RESEND_API_KEY) {
+    resendQueue.push(...enriched);
+  }
+
+  // 2. Failover path: Resend Batch API (100 free emails/day)
+  if (resendQueue.length > 0 && env.RESEND_API_KEY) {
+    for (let i = 0; i < resendQueue.length; i += BATCH_SIZE) {
+      const chunk = resendQueue.slice(i, i + BATCH_SIZE);
+      try {
+        const resp = await fetch('https://api.resend.com/emails/batch', {
+          method: 'POST',
+          headers: {
+            Authorization: `Bearer ${env.RESEND_API_KEY}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify(chunk.map((c) => c.resendPayload))
+        });
+
+        if (resp.ok) {
+          sentCount += chunk.length;
+          resendSent += chunk.length;
+          providersSet.add('resend');
+        } else {
+          failedCount += chunk.length;
+          const bodyText = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+          const errStr = `Resend (${resp.status}): ${bodyText}`;
+          lastError = lastError ? `${lastError} | ${errStr}` : errStr;
+        }
+      } catch (err: any) {
+        failedCount += chunk.length;
+        const errStr = `Resend: ${err?.message || String(err)}`;
+        lastError = lastError ? `${lastError} | ${errStr}` : errStr;
       }
     }
   }
 
-  return { success: true, count: sentCount };
+  const providersUsed = Array.from(providersSet);
+
+  await recordResetEmailLog(env.DB, reset, {
+    totalActive: results.length,
+    sent: sentCount,
+    failed: failedCount,
+    brevoSent,
+    resendSent,
+    providersUsed,
+    error: lastError || undefined
+  });
+
+  return {
+    success: sentCount > 0 || results.length === 0,
+    count: sentCount,
+    totalActive: results.length,
+    failed: failedCount,
+    brevoSent,
+    resendSent,
+    providersUsed,
+    error: lastError || undefined
+  };
 }

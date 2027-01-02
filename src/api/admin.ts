@@ -1760,3 +1760,344 @@ export async function handleAdminPostNewYearEmail(request: Request, env: Env): P
 
   return jsonResponse({ error: 'Invalid mode; expected "test" or "broadcast".' }, 400);
 }
+
+const NO_STORE_HEADERS = { 'Cache-Control': 'no-store' };
+const X_OAUTH_KV_ACCESS_TOKEN = 'x_oauth2_access_token';
+const X_OAUTH_KV_REFRESH_TOKEN = 'x_oauth2_refresh_token';
+const X_OAUTH_KV_EXPIRES_AT = 'x_oauth2_expires_at';
+const X_OAUTH_KV_USERNAME = 'x_oauth2_username';
+const CLOUD_DISPATCH_KEY_PREFIX = 'cloud_dispatch:';
+const CLOUD_DISPATCH_LATEST_KEY = 'cloud_dispatch_latest';
+const MAC_HEARTBEAT_KV_KEY = 'mac_heartbeat_at';
+const DISPATCH_COMPLETE_GRACE_MS = 10 * 60 * 1000;
+const DISPATCH_CATCHUP_STALE_MS = 15 * 60 * 1000;
+const EVENT_UID_SAFE_RE = /^[a-zA-Z0-9._:-]{2,100}$/;
+
+async function upsertSystemKv(db: D1Database, key: string, value: string): Promise<void> {
+  await db
+    .prepare(
+      `INSERT INTO system_kv (key, value, updated_at)
+       VALUES (?, ?, datetime('now'))
+       ON CONFLICT(key) DO UPDATE SET
+         value = excluded.value,
+         updated_at = datetime('now')`
+    )
+    .bind(key, value)
+    .run();
+}
+
+async function readSystemKv(db: D1Database, key: string): Promise<string | null> {
+  const row = await db
+    .prepare('SELECT value FROM system_kv WHERE key = ? LIMIT 1')
+    .bind(key)
+    .first<{ value: string }>();
+  return row?.value ?? null;
+}
+
+/**
+ * POST /api/admin/purge-cache
+ * Immediately purges the 120s edge cache for /api/resets, feed.xml, and badge.svg.
+ */
+export async function handleAdminPurgeCache(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, NO_STORE_HEADERS);
+  }
+  await purgeResetsEdgeCache(new URL(request.url).origin);
+  return jsonResponse({ success: true, purged: true }, 200, NO_STORE_HEADERS);
+}
+
+/**
+ * GET /api/admin/x-oauth-token
+ * Reads the canonical X OAuth 2.0 token bundle stored in D1 system_kv.
+ */
+export async function handleAdminGetXOAuthToken(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, NO_STORE_HEADERS);
+  }
+
+  const [accessToken, refreshToken, expiresAt, username] = await Promise.all([
+    readSystemKv(env.DB, X_OAUTH_KV_ACCESS_TOKEN),
+    readSystemKv(env.DB, X_OAUTH_KV_REFRESH_TOKEN),
+    readSystemKv(env.DB, X_OAUTH_KV_EXPIRES_AT),
+    readSystemKv(env.DB, X_OAUTH_KV_USERNAME)
+  ]);
+
+  return jsonResponse(
+    {
+      configured: Boolean(accessToken || refreshToken),
+      accessToken: accessToken || null,
+      refreshToken: refreshToken || null,
+      expiresAt: expiresAt || null,
+      username: username || null
+    },
+    200,
+    NO_STORE_HEADERS
+  );
+}
+
+/**
+ * PUT /api/admin/x-oauth-token
+ * Updates the canonical X OAuth 2.0 token bundle in D1 system_kv so cloud & Mac stay in sync.
+ */
+export async function handleAdminPutXOAuthToken(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, NO_STORE_HEADERS);
+  }
+
+  let body: {
+    accessToken?: unknown;
+    refreshToken?: unknown;
+    expiresAt?: unknown;
+    username?: unknown;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400, NO_STORE_HEADERS);
+  }
+
+  const accessToken = typeof body?.accessToken === 'string' ? body.accessToken.trim() : '';
+  const refreshToken = typeof body?.refreshToken === 'string' ? body.refreshToken.trim() : '';
+  const expiresAtRaw = typeof body?.expiresAt === 'string' ? body.expiresAt.trim() : '';
+  const usernameRaw = typeof body?.username === 'string' ? body.username.trim().replace(/^@+/, '') : '';
+
+  if (!accessToken && !refreshToken) {
+    return jsonResponse(
+      { error: 'At least one of accessToken or refreshToken must be a non-empty string.' },
+      400,
+      NO_STORE_HEADERS
+    );
+  }
+
+  if (expiresAtRaw && !Number.isFinite(Date.parse(expiresAtRaw))) {
+    return jsonResponse({ error: 'Invalid expiresAt ISO timestamp.' }, 400, NO_STORE_HEADERS);
+  }
+
+  if (usernameRaw && !/^[A-Za-z0-9_]{1,30}$/.test(usernameRaw)) {
+    return jsonResponse({ error: 'Invalid username format.' }, 400, NO_STORE_HEADERS);
+  }
+
+  const updates: Array<[string, string]> = [];
+  if (accessToken) updates.push([X_OAUTH_KV_ACCESS_TOKEN, accessToken.slice(0, 2048)]);
+  if (refreshToken) updates.push([X_OAUTH_KV_REFRESH_TOKEN, refreshToken.slice(0, 2048)]);
+  if (expiresAtRaw) updates.push([X_OAUTH_KV_EXPIRES_AT, new Date(Date.parse(expiresAtRaw)).toISOString()]);
+  if (usernameRaw) updates.push([X_OAUTH_KV_USERNAME, usernameRaw]);
+
+  for (const [k, v] of updates) {
+    await upsertSystemKv(env.DB, k, v);
+  }
+
+  return jsonResponse(
+    {
+      success: true,
+      updatedKeys: updates.map(([k]) => k)
+    },
+    200,
+    NO_STORE_HEADERS
+  );
+}
+
+/**
+ * GET /api/admin/cloud-dispatch?event_uid=<uid>
+ * Returns the cloud closed-loop dispatch receipt stored by workers/ingest in system_kv.
+ */
+export async function handleAdminGetCloudDispatch(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, NO_STORE_HEADERS);
+  }
+
+  const url = new URL(request.url);
+  const eventUid = (url.searchParams.get('event_uid') || '').trim();
+  let kvKey = CLOUD_DISPATCH_LATEST_KEY;
+
+  if (eventUid) {
+    if (!/^[a-zA-Z0-9._:-]{2,100}$/.test(eventUid)) {
+      return jsonResponse({ error: 'Invalid event_uid format.' }, 400, NO_STORE_HEADERS);
+    }
+    kvKey = `${CLOUD_DISPATCH_KEY_PREFIX}${eventUid}`;
+  }
+
+  const raw = await readSystemKv(env.DB, kvKey);
+  if (!raw) {
+    return jsonResponse({ found: false, dispatch: null }, 200, NO_STORE_HEADERS);
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+    return jsonResponse({ found: true, dispatch: parsed }, 200, NO_STORE_HEADERS);
+  } catch {
+    return jsonResponse({ found: false, dispatch: null }, 200, NO_STORE_HEADERS);
+  }
+}
+
+/**
+ * POST /api/admin/mac-heartbeat
+ * Records Mac online liveness in D1 system_kv (3-min TTL checked by workers/ingest)
+ * and returns any pending awaiting_mac / cloud_taken_over catch-up task.
+ */
+export async function handleAdminPostMacHeartbeat(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, NO_STORE_HEADERS);
+  }
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+  await upsertSystemKv(env.DB, MAC_HEARTBEAT_KV_KEY, nowIso);
+
+  let pendingTask: Record<string, any> | null = null;
+  const rawLatest = await readSystemKv(env.DB, CLOUD_DISPATCH_LATEST_KEY);
+  if (rawLatest) {
+    try {
+      const latest = JSON.parse(rawLatest) as Record<string, any>;
+      if (latest && typeof latest === 'object') {
+        if (latest.status === 'awaiting_mac') {
+          pendingTask = latest;
+        } else if (latest.status === 'cloud_taken_over' && !latest.macCatchupDone) {
+          const startedMs = latest.macCatchupStartedAt ? Date.parse(String(latest.macCatchupStartedAt)) : NaN;
+          if (!Number.isFinite(startedMs) || nowMs - startedMs > DISPATCH_CATCHUP_STALE_MS) {
+            pendingTask = latest;
+          }
+        }
+      }
+    } catch {
+      pendingTask = null;
+    }
+  }
+
+  return jsonResponse(
+    {
+      ok: true,
+      serverTime: nowIso,
+      macHeartbeatAt: nowIso,
+      pendingTask
+    },
+    200,
+    NO_STORE_HEADERS
+  );
+}
+
+/**
+ * POST /api/admin/cloud-dispatch/action
+ * Coordinates atomic handoff state transitions between Mac and Cloud workers/ingest
+ * to prevent duplicate X main posts, banners, or war-room emails.
+ */
+export async function handleAdminPostCloudDispatchAction(request: Request, env: Env): Promise<Response> {
+  if (!checkAdminAuth(request, env)) {
+    return jsonResponse({ error: 'Unauthorized' }, 401, NO_STORE_HEADERS);
+  }
+
+  let body: {
+    action?: unknown;
+    eventUid?: unknown;
+    xUrl?: unknown;
+    douyinPath?: unknown;
+  };
+  try {
+    body = (await request.json()) as typeof body;
+  } catch {
+    return jsonResponse({ error: 'Invalid JSON' }, 400, NO_STORE_HEADERS);
+  }
+
+  const action = typeof body?.action === 'string' ? body.action.trim() : '';
+  const eventUid = typeof body?.eventUid === 'string' ? body.eventUid.trim() : '';
+  const xUrl = typeof body?.xUrl === 'string' && /^https:\/\/.+/i.test(body.xUrl.trim())
+    ? body.xUrl.trim().slice(0, 500)
+    : '';
+  const douyinPath = typeof body?.douyinPath === 'string' ? body.douyinPath.trim().slice(0, 300) : '';
+
+  if (!['claim', 'complete', 'start_catchup', 'catchup_done'].includes(action)) {
+    return jsonResponse({ error: 'Invalid action.' }, 400, NO_STORE_HEADERS);
+  }
+  if (!EVENT_UID_SAFE_RE.test(eventUid)) {
+    return jsonResponse({ error: 'Invalid eventUid format.' }, 400, NO_STORE_HEADERS);
+  }
+
+  const kvKey = `${CLOUD_DISPATCH_KEY_PREFIX}${eventUid}`;
+  const raw = await readSystemKv(env.DB, kvKey);
+  if (!raw) {
+    return jsonResponse({ error: 'Cloud dispatch receipt not found.' }, 404, NO_STORE_HEADERS);
+  }
+
+  let receipt: Record<string, any>;
+  try {
+    receipt = JSON.parse(raw) as Record<string, any>;
+  } catch {
+    return jsonResponse({ error: 'Corrupt cloud dispatch receipt.' }, 500, NO_STORE_HEADERS);
+  }
+
+  const nowMs = Date.now();
+  const nowIso = new Date(nowMs).toISOString();
+
+  if (action === 'claim') {
+    if (receipt.status !== 'awaiting_mac') {
+      return jsonResponse(
+        { error: `Cannot claim dispatch in status "${receipt.status}".`, dispatch: receipt },
+        409,
+        NO_STORE_HEADERS
+      );
+    }
+    receipt.status = 'mac_claimed';
+    receipt.claimedAt = nowIso;
+    receipt.completeDeadlineAt = new Date(nowMs + DISPATCH_COMPLETE_GRACE_MS).toISOString();
+  } else if (action === 'complete') {
+    if (receipt.status === 'cloud_taken_over') {
+      return jsonResponse(
+        { error: 'Cloud has already taken over this dispatch.', dispatch: receipt },
+        409,
+        NO_STORE_HEADERS
+      );
+    }
+    receipt.status = 'mac_completed';
+    receipt.completedAt = nowIso;
+    receipt.handledBy = 'mac';
+    if (xUrl) {
+      receipt.xPosted = true;
+      receipt.xUrl = xUrl;
+    } else {
+      receipt.xPosted = Boolean(receipt.xUrl);
+    }
+    receipt.bannerUpdated = true;
+    receipt.opsEmailSent = true;
+    receipt.macCatchupDone = true;
+    if (douyinPath) receipt.douyinPath = douyinPath;
+  } else if (action === 'start_catchup') {
+    if (receipt.status !== 'cloud_taken_over' || receipt.macCatchupDone) {
+      return jsonResponse(
+        { error: `Cannot start catchup in status "${receipt.status}".`, dispatch: receipt },
+        409,
+        NO_STORE_HEADERS
+      );
+    }
+    const prevStartMs = receipt.macCatchupStartedAt ? Date.parse(String(receipt.macCatchupStartedAt)) : NaN;
+    if (Number.isFinite(prevStartMs) && nowMs - prevStartMs <= DISPATCH_CATCHUP_STALE_MS) {
+      return jsonResponse(
+        { error: 'Catch-up already started recently.', dispatch: receipt },
+        409,
+        NO_STORE_HEADERS
+      );
+    }
+    receipt.macCatchupStartedAt = nowIso;
+  } else if (action === 'catchup_done') {
+    receipt.macCatchupDone = true;
+    receipt.macCatchupAt = nowIso;
+    if (douyinPath) receipt.douyinPath = douyinPath;
+  }
+
+  const serialized = JSON.stringify(receipt);
+  await upsertSystemKv(env.DB, kvKey, serialized);
+
+  // Mirror into cloud_dispatch_latest when it tracks the same eventUid
+  const rawLatest = await readSystemKv(env.DB, CLOUD_DISPATCH_LATEST_KEY);
+  if (rawLatest) {
+    try {
+      const latest = JSON.parse(rawLatest) as Record<string, any>;
+      if (latest?.eventUid === eventUid) {
+        await upsertSystemKv(env.DB, CLOUD_DISPATCH_LATEST_KEY, serialized);
+      }
+    } catch {
+      // Ignore corrupt latest slot
+    }
+  }
+
+  return jsonResponse({ ok: true, dispatch: receipt }, 200, NO_STORE_HEADERS);
+}

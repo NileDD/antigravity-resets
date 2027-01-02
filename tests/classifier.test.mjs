@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { detectResetScope } from '../workers/ingest/src/classifier.ts';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -259,4 +260,31 @@ test('Classifier Algorithm - Confirmed vs Planned vs Noise tense classification'
     source_author: '@random_user'
   });
   assert.equal(noiseRes.verdict, 'rejected', 'User question asking when reset happens must be noise/rejected');
+});
+
+test('Classifier - detectResetScope avoids "product" false positive and only flags explicit Pro-only / banked resets', () => {
+  assert.equal(
+    detectResetScope('Happy 2027! Expect far more product updates this year, resetting Gemini quota!'),
+    'global'
+  );
+  assert.equal(
+    detectResetScope('Resetting quota to improve stability for Antigravity.'),
+    'global'
+  );
+  assert.equal(
+    detectResetScope('Resetting Gemini quota for all users — free and pro tiers included.'),
+    'global'
+  );
+  assert.equal(
+    detectResetScope("Resetting everyone's quota globally right now."),
+    'global'
+  );
+  assert.equal(
+    detectResetScope('Rolling out a quota reset for Pro tier subscribers.'),
+    'pro_tier'
+  );
+  assert.equal(
+    detectResetScope('Granting one Banked Reset for AI Pro members.'),
+    'pro_tier'
+  );
 });

@@ -1,8 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { generateResetSummary, getFallbackSummary } from '../workers/ingest/src/summarizer.ts';
+import { generateResetSummary, getFallbackSummary, generateWatchBannerCopy, getFallbackWatchBannerCopy } from '../workers/ingest/src/summarizer.ts';
 import { evaluateAndTriggerAlerts, isAlertInCooldown } from '../workers/ingest/src/alerts.ts';
 import { fetchSocialDataTweets, fetchConfiguredRssFeeds } from '../workers/ingest/src/sources.ts';
+import { updateLiveWatchBanner } from '../workers/ingest/src/dispatchers/banner.ts';
+import { assertZeroUrlCloudTweet, buildCloudBreakingTweetText, postTweetToX } from '../workers/ingest/src/dispatchers/x.ts';
+import { sendCloudBreakingOpsReport } from '../workers/ingest/src/dispatchers/ops-report.ts';
+import {
+  isMacOnline,
+  dispatchPublishedReset,
+  checkPendingCloudTakeover,
+  MAC_HEARTBEAT_KV_KEY,
+  CLOUD_DISPATCH_LATEST_KEY,
+  MAC_ONLINE_TTL_MS,
+  MAC_CLAIM_GRACE_MS,
+  MAC_COMPLETE_GRACE_MS
+} from '../workers/ingest/src/dispatchers/index.ts';
 
 test('Summarizer - Smooth fallback when AI is unavailable or unconfigured', async () => {
   const env = { DB: {} };
@@ -171,4 +184,312 @@ test('Alerts - Normal cycle with healthy sources triggers no alert', async () =>
 
   const evalResult = await evaluateAndTriggerAlerts(env, sourcesStatus, []);
   assert.equal(evalResult.shouldAlert, false);
+});
+
+function createKvMockDb(initial = {}) {
+  const kv = new Map(Object.entries(initial));
+  const resets = new Map();
+  return {
+    kv,
+    resets,
+    prepare(sql) {
+      return {
+        _args: [],
+        bind(...args) {
+          this._args = args;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM system_kv WHERE key = ?')) {
+            const val = kv.get(this._args[0]);
+            return val !== undefined ? { value: val } : null;
+          }
+          if (sql.includes('FROM resets WHERE id = ?')) {
+            return resets.get(this._args[0]) || null;
+          }
+          return null;
+        },
+        async all() {
+          return { results: [] };
+        },
+        async run() {
+          if (sql.includes('INSERT INTO system_kv')) {
+            kv.set(this._args[0], this._args[1]);
+          }
+          return { success: true, meta: { changes: 1 } };
+        }
+      };
+    }
+  };
+}
+
+const SAMPLE_RESET = {
+  id: 71,
+  event_uid: 'x-status-2139131737057951781',
+  reset_at: '2027-01-01T22:48:43.917Z',
+  status: 'published',
+  event_kind: 'confirmed',
+  confidence: 'high',
+  scope: 'global',
+  source_type: 'x_rss',
+  source_url: 'https://x.com/_mohansolo/status/2139131737057951781',
+  source_author: '@_mohansolo',
+  summary_en: 'New Year 2027 Gemini quota reset confirmed with weekly refresh unchanged.',
+  summary_zh: '确认开启 2027 年首轮全员 Gemini 配额重置，原有周刷新不变。',
+  created_at: '2027-01-01 22:50:59'
+};
+
+test('Watch Banner - Workers AI 5-locale copy validates fields and falls back per locale on error/relative words', async () => {
+  const fb = getFallbackWatchBannerCopy(SAMPLE_RESET);
+  for (const loc of ['en', 'zh', 'zh-Hant', 'ja', 'ko']) {
+    assert.ok(fb.tag[loc]?.length > 0);
+    assert.ok(fb.body[loc]?.length > 0);
+  }
+
+  const envWithPartialAi = {
+    DB: {},
+    AI: {
+      run: async () => ({
+        response: JSON.stringify({
+          tag: { en: '⚡ 2027 RESET LIVE', zh: '⚡ 2027 重置生效' },
+          body: {
+            en: 'Global reset just now via @_mohansolo!', // relative word -> must fallback
+            zh: '@_mohansolo 于 01/02 06:48 HKT（22:48 UTC）官宣全量重置。'
+          }
+        })
+      })
+    }
+  };
+  const aiRes = await generateWatchBannerCopy(envWithPartialAi, 'Resetting Gemini quota', SAMPLE_RESET);
+  assert.equal(aiRes.source, 'ai');
+  assert.equal(aiRes.copy.body.en, fb.body.en, 'Relative word "just now" must trigger per-locale fallback');
+  assert.equal(aiRes.copy.body.zh, '@_mohansolo 于 01/02 06:48 HKT（22:48 UTC）官宣全量重置。');
+  assert.equal(aiRes.copy.body.ja, fb.body.ja);
+
+  const envThrowing = { DB: {}, AI: { run: async () => { throw new Error('boom'); } } };
+  const errRes = await generateWatchBannerCopy(envThrowing, 'Resetting quota', SAMPLE_RESET);
+  assert.equal(errRes.source, 'fallback');
+  assert.deepEqual(errRes.copy, fb);
+});
+
+test('Watch Banner - updateLiveWatchBanner calls admin API first and falls back to D1 system_kv', async () => {
+  const origFetch = globalThis.fetch;
+  try {
+    // 1. Primary path: PUT /api/admin/watch-banner
+    let capturedUrl = '';
+    let capturedBody = null;
+    globalThis.fetch = async (url, init) => {
+      capturedUrl = String(url);
+      capturedBody = JSON.parse(init.body);
+      return new Response(JSON.stringify({ success: true }), { status: 200 });
+    };
+    const db1 = createKvMockDb();
+    const r1 = await updateLiveWatchBanner(
+      { DB: db1, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      SAMPLE_RESET,
+      'Resetting Gemini quota'
+    );
+    assert.equal(r1.ok, true);
+    assert.equal(r1.via, 'admin_api');
+    assert.equal(r1.cachePurged, true);
+    assert.equal(capturedUrl, 'https://reset-antigravity.com/api/admin/watch-banner');
+    assert.equal(capturedBody.items.length, 1);
+    assert.equal(capturedBody.ctaHref, SAMPLE_RESET.source_url);
+
+    // 2. Fallback path: HTTP 500 -> direct D1 system_kv write
+    globalThis.fetch = async () => new Response('fail', { status: 500 });
+    const db2 = createKvMockDb();
+    const r2 = await updateLiveWatchBanner(
+      { DB: db2, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      SAMPLE_RESET,
+      'Resetting Gemini quota'
+    );
+    assert.equal(r2.ok, true);
+    assert.equal(r2.via, 'd1_fallback');
+    assert.ok(db2.kv.has('watch_banner_override'));
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('X Dispatcher - strict zero-URL and bare-domain cost guard + D1 OAuth2 refresh rotation', async () => {
+  const built = buildCloudBreakingTweetText({
+    ...SAMPLE_RESET,
+    summary_en: 'Reset live! Visit https://reset-antigravity.com or reset-antigravity.com for details.'
+  });
+  assert.ok(!built.includes('reset-antigravity.com'));
+  assert.ok(!built.includes('https://'));
+  assertZeroUrlCloudTweet(built);
+
+  assert.throws(() => assertZeroUrlCloudTweet('Check reset-antigravity.com now'), /URL_COST_GUARD/);
+  assert.throws(() => assertZeroUrlCloudTweet('Go to https://x.com/_mohansolo'), /URL_COST_GUARD/);
+
+  const origFetch = globalThis.fetch;
+  try {
+    const calls = [];
+    globalThis.fetch = async (url, init) => {
+      calls.push({ url: String(url), auth: init?.headers?.Authorization });
+      if (String(url).includes('/2/oauth2/token')) {
+        return new Response(
+          JSON.stringify({ access_token: 'new_acc', refresh_token: 'new_ref', expires_in: 7200 }),
+          { status: 200 }
+        );
+      }
+      return new Response(JSON.stringify({ data: { id: '2139999999999999999' } }), { status: 201 });
+    };
+    const db = createKvMockDb({
+      x_oauth2_access_token: 'expired_acc',
+      x_oauth2_refresh_token: 'old_ref',
+      x_oauth2_expires_at: new Date(Date.now() - 60_000).toISOString(),
+      x_oauth2_username: 'Antigravity_res'
+    });
+    const res = await postTweetToX(
+      { DB: db, X_CLIENT_ID: 'cid', X_CLIENT_SECRET: 'csec' },
+      SAMPLE_RESET
+    );
+    assert.equal(res.ok, true);
+    assert.equal(res.tweetId, '2139999999999999999');
+    assert.equal(res.xUrl, 'https://x.com/Antigravity_res/status/2139999999999999999');
+    assert.equal(db.kv.get('x_oauth2_access_token'), 'new_acc');
+    assert.equal(db.kv.get('x_oauth2_refresh_token'), 'new_ref');
+    assert.ok(db.kv.get('x_oauth2_expires_at'));
+    assert.equal(calls.filter((c) => c.url.includes('/2/oauth2/token')).length, 1);
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Ops Report - uses /api/admin/ops-notify and falls back to direct email API', async () => {
+  const origFetch = globalThis.fetch;
+  try {
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/api/admin/ops-notify')) {
+        return new Response(JSON.stringify({ success: true }), { status: 200 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+    const okApi = await sendCloudBreakingOpsReport(
+      { DB: {}, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      SAMPLE_RESET,
+      { emailCount: 42, telegram: false, banner: null, cachePurged: true, xResult: { ok: true, xUrl: 'https://x.com/Antigravity_res/status/123' }, takeoverReason: 'mac_offline' }
+    );
+    assert.equal(okApi.ok, true);
+    assert.equal(okApi.via, 'admin_api');
+
+    globalThis.fetch = async (url) => {
+      if (String(url).includes('/api/admin/ops-notify')) return new Response('down', { status: 502 });
+      if (String(url).includes('api.resend.com/emails')) return new Response(JSON.stringify({ id: 'em_1' }), { status: 200 });
+      return new Response('no', { status: 500 });
+    };
+    const okFallback = await sendCloudBreakingOpsReport(
+      { DB: {}, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok', RESEND_API_KEY: 're_test' },
+      SAMPLE_RESET,
+      { emailCount: 42, telegram: false, banner: null, cachePurged: true, xResult: { ok: false, error: 'err' }, takeoverReason: 'mac_claim_timeout' }
+    );
+    assert.equal(okFallback.ok, true);
+    assert.equal(okFallback.via, 'direct_email');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
+});
+
+test('Mac-Online-First - defers banner/X/ops-email when Mac heartbeat is fresh, takes over when offline or timed out', async () => {
+  const origFetch = globalThis.fetch;
+  const nowMs = Date.parse('2027-01-02T08:00:00.000Z');
+  try {
+    const calledUrls = [];
+    globalThis.fetch = async (url) => {
+      const u = String(url);
+      calledUrls.push(u);
+      if (u.includes('/api/admin/purge-cache')) return new Response(JSON.stringify({ purged: true }), { status: 200 });
+      if (u.includes('/api/admin/watch-banner')) return new Response(JSON.stringify({ success: true }), { status: 200 });
+      if (u.includes('/api/admin/ops-notify')) return new Response(JSON.stringify({ success: true }), { status: 200 });
+      if (u.includes('/2/tweets')) return new Response(JSON.stringify({ data: { id: '2140000000000000001' } }), { status: 201 });
+      return new Response('{}', { status: 200 });
+    };
+
+    // 1. Fresh heartbeat (60s old) -> ONLINE -> defer to Mac
+    const onlineDb = createKvMockDb({
+      [MAC_HEARTBEAT_KV_KEY]: new Date(nowMs - 60_000).toISOString(),
+      x_oauth2_access_token: 'acc_tok',
+      x_oauth2_expires_at: new Date(nowMs + 3600_000).toISOString()
+    });
+    const onlineStatus = await isMacOnline(onlineDb, nowMs, MAC_ONLINE_TTL_MS);
+    assert.equal(onlineStatus.online, true);
+
+    const deferred = await dispatchPublishedReset(
+      { DB: onlineDb, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      SAMPLE_RESET,
+      'Resetting Gemini quota',
+      nowMs
+    );
+    assert.equal(deferred.deferredToMac, true);
+    assert.equal(deferred.receipt.status, 'awaiting_mac');
+    assert.equal(deferred.cachePurged, true);
+    assert.ok(!calledUrls.some((u) => u.includes('/2/tweets')), 'Must NOT post X tweet while Mac is online');
+    assert.ok(!calledUrls.some((u) => u.includes('/api/admin/watch-banner')), 'Must NOT overwrite banner while Mac is online');
+    assert.ok(!calledUrls.some((u) => u.includes('/api/admin/ops-notify')), 'Must NOT send cloud ops email while Mac is online');
+
+    // 2. Timeout safety net: before deadline -> no takeover
+    const noTakeover = await checkPendingCloudTakeover(
+      { DB: onlineDb, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      nowMs + MAC_CLAIM_GRACE_MS - 10_000
+    );
+    assert.equal(noTakeover.takenOver, false);
+
+    // After 5m claim deadline -> Cloud automatically takes over!
+    const timedOut = await checkPendingCloudTakeover(
+      { DB: onlineDb, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      nowMs + MAC_CLAIM_GRACE_MS + 10_000
+    );
+    assert.equal(timedOut.takenOver, true);
+    assert.equal(timedOut.reason, 'mac_claim_timeout');
+    const afterReceipt = JSON.parse(onlineDb.kv.get(CLOUD_DISPATCH_LATEST_KEY));
+    assert.equal(afterReceipt.status, 'cloud_taken_over');
+    assert.equal(afterReceipt.xPosted, true);
+    assert.equal(afterReceipt.bannerUpdated, true);
+    assert.equal(afterReceipt.opsEmailSent, true);
+    assert.equal(afterReceipt.macCatchupDone, false);
+
+    // 3. Stale heartbeat (10m old) -> OFFLINE -> Cloud takes over immediately
+    calledUrls.length = 0;
+    const offlineDb = createKvMockDb({
+      [MAC_HEARTBEAT_KV_KEY]: new Date(nowMs - 10 * 60_000).toISOString(),
+      x_oauth2_access_token: 'acc_tok',
+      x_oauth2_expires_at: new Date(nowMs + 3600_000).toISOString()
+    });
+    const immediate = await dispatchPublishedReset(
+      { DB: offlineDb, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      SAMPLE_RESET,
+      'Resetting Gemini quota',
+      nowMs
+    );
+    assert.equal(immediate.deferredToMac, false);
+    assert.equal(immediate.receipt.status, 'cloud_taken_over');
+    assert.equal(immediate.receipt.takeoverReason, 'mac_offline');
+    assert.equal(immediate.receipt.xPosted, true);
+    assert.equal(immediate.receipt.bannerUpdated, true);
+    assert.equal(immediate.receipt.opsEmailSent, true);
+
+    // 4. Claimed timeout (10m after claim) -> Cloud automatically takes over!
+    const claimedDb = createKvMockDb({
+      x_oauth2_access_token: 'acc_tok',
+      x_oauth2_expires_at: new Date(nowMs + 3600_000).toISOString(),
+      [CLOUD_DISPATCH_LATEST_KEY]: JSON.stringify({
+        ...immediate.receipt,
+        status: 'mac_claimed',
+        completeDeadlineAt: new Date(nowMs + MAC_COMPLETE_GRACE_MS).toISOString(),
+        xPosted: false,
+        xUrl: null
+      })
+    });
+    const claimTimedOut = await checkPendingCloudTakeover(
+      { DB: claimedDb, APP_URL: 'https://reset-antigravity.com', ADMIN_TOKEN: 'tok' },
+      nowMs + MAC_COMPLETE_GRACE_MS + 5_000
+    );
+    assert.equal(claimTimedOut.takenOver, true);
+    assert.equal(claimTimedOut.reason, 'mac_complete_timeout');
+  } finally {
+    globalThis.fetch = origFetch;
+  }
 });

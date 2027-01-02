@@ -1,4 +1,124 @@
 import type { IngestEnv, ResetRecord } from '../types.ts';
+import { formatResetTimes } from '../summarizer.ts';
+
+const X_KV_ACCESS_TOKEN = 'x_oauth2_access_token';
+const X_KV_REFRESH_TOKEN = 'x_oauth2_refresh_token';
+const X_KV_EXPIRES_AT = 'x_oauth2_expires_at';
+const X_KV_USERNAME = 'x_oauth2_username';
+
+const BARE_DOMAIN_RE =
+  /(^|[^@\w])[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|dev|ai|google|app|co|online|xyz|me)\b/i;
+
+export interface XPostResult {
+  ok: boolean;
+  tweetId?: string;
+  xUrl?: string;
+  error?: string;
+  skipped?: boolean;
+}
+
+export function computeXWeightedLength(text: string): number {
+  const withoutUrls = String(text || '').replace(/https?:\/\/\S+/g, () => 'X'.repeat(23));
+  let weight = 0;
+  for (const ch of withoutUrls) {
+    const cp = ch.codePointAt(0) || 0;
+    if (
+      cp > 0x10ff &&
+      !(cp >= 0x2000 && cp <= 0x206f) &&
+      !(cp >= 0x2190 && cp <= 0x21ff)
+    ) {
+      weight += 2;
+    } else if (cp >= 0x2600 && cp <= 0x27bf) {
+      weight += 2;
+    } else {
+      weight += 1;
+    }
+  }
+  return weight;
+}
+
+/**
+ * Hard $0.015 cost guard: rejects http(s) URLs, www. prefixes, AND bare domains
+ * that X auto-wraps in t.co links ($0.20 surcharge per post), plus >280 weighted chars.
+ */
+export function assertZeroUrlCloudTweet(rawText: string): { text: string; weightedLength: number } {
+  const text = String(rawText || '').trim();
+  if (!text) {
+    throw new Error('URL_COST_GUARD: Tweet text is empty.');
+  }
+  if (/https?:\/\/|www\./i.test(text) || BARE_DOMAIN_RE.test(text)) {
+    throw new Error(
+      'URL_COST_GUARD: Cloud main tweet contains a URL or bare domain (triggers $0.20 t.co surcharge).'
+    );
+  }
+  const weightedLength = computeXWeightedLength(text);
+  if (weightedLength > 280) {
+    throw new Error(`Tweet exceeds 280 weighted characters (${weightedLength}/280).`);
+  }
+  return { text, weightedLength };
+}
+
+function stripUrlsAndDomains(input: string): string {
+  return String(input || '')
+    .replace(/https?:\/\/\S+/gi, '')
+    .replace(/\bwww\.\S+/gi, '')
+    .replace(
+      /\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|org|net|io|dev|ai|google|app|co|online|xyz|me)(?:\/\S*)?/gi,
+      ''
+    )
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function truncateToWeightedBudget(text: string, maxWeight: number): string {
+  if (maxWeight <= 0) return '';
+  if (computeXWeightedLength(text) <= maxWeight) return text;
+  let acc = '';
+  let weight = 0;
+  for (const ch of text) {
+    const step = computeXWeightedLength(ch);
+    if (weight + step + 2 > maxWeight) break;
+    acc += ch;
+    weight += step;
+  }
+  const lastSpace = acc.lastIndexOf(' ');
+  const cut = lastSpace >= Math.floor(acc.length * 0.6) ? acc.slice(0, lastSpace) : acc;
+  return `${cut.replace(/[,;:\-–—\s]+$/, '')}…`;
+}
+
+/**
+ * Build a strictly 0-URL, 0-bare-domain breaking tweet for X API v2 ($0.015/post).
+ * Links are posted separately in a free self-reply once Mac wakes up.
+ */
+export function buildCloudBreakingTweetText(reset: ResetRecord): string {
+  const isPlanned = reset.event_kind === 'planned';
+  const headline = isPlanned
+    ? '📢 [PLANNED] Antigravity upcoming quota reset notice'
+    : '⚡ Antigravity global quota reset confirmed!';
+  const { utcShort, hktShort } = formatResetTimes(reset.reset_at);
+  const author = stripUrlsAndDomains(reset.source_author || '@antigravity') || '@antigravity';
+  const footerLines = [
+    `🕒 ${hktShort} (${utcShort})`,
+    `Source: ${author}`,
+    `Live tracker & official link in replies.`,
+    `#Antigravity #GoogleAntigravity #QuotaReset`
+  ];
+
+  const cleanSummary = stripUrlsAndDomains(reset.summary_en || '');
+  const baseWithNoSummary = [headline, '', ...footerLines].join('\n');
+  const remainingBudget = 280 - computeXWeightedLength(baseWithNoSummary) - 2; // blank line separator
+
+  const summaryLine =
+    cleanSummary && remainingBudget >= 24
+      ? truncateToWeightedBudget(cleanSummary, remainingBudget)
+      : '';
+
+  const text = summaryLine
+    ? [headline, '', summaryLine, '', ...footerLines].join('\n')
+    : baseWithNoSummary;
+
+  return assertZeroUrlCloudTweet(text).text;
+}
 
 function percentEncode(str: string): string {
   return encodeURIComponent(str).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
@@ -42,7 +162,6 @@ async function generateOAuthHeader(
     oauth_version: '1.0'
   };
 
-  // Sort parameters alphabetically
   const paramPairs = Object.entries(oauthParams)
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([k, v]) => `${percentEncode(k)}=${percentEncode(v)}`);
@@ -63,7 +182,10 @@ async function generateOAuthHeader(
 
 async function getKvValue(db: D1Database, key: string): Promise<string | null> {
   try {
-    const row = await db.prepare('SELECT value FROM system_kv WHERE key = ? LIMIT 1').bind(key).first<{ value: string }>();
+    const row = await db
+      .prepare('SELECT value FROM system_kv WHERE key = ? LIMIT 1')
+      .bind(key)
+      .first<{ value: string }>();
     return row?.value || null;
   } catch {
     return null;
@@ -87,7 +209,7 @@ async function setKvValue(db: D1Database, key: string, value: string): Promise<v
 async function refreshOAuth2Token(
   env: IngestEnv,
   refreshToken: string
-): Promise<{ access_token: string; refresh_token?: string } | null> {
+): Promise<{ access_token: string; refresh_token?: string; expires_at: string } | null> {
   if (!env.X_CLIENT_ID) return null;
 
   const body = new URLSearchParams({
@@ -112,13 +234,16 @@ async function refreshOAuth2Token(
     if (!resp.ok) return null;
     const data = (await resp.json()) as any;
     if (data?.access_token) {
-      await setKvValue(env.DB, 'x_oauth2_access_token', data.access_token);
+      const expiresAt = new Date(Date.now() + (Number(data.expires_in) || 7200) * 1000).toISOString();
+      await setKvValue(env.DB, X_KV_ACCESS_TOKEN, data.access_token);
+      await setKvValue(env.DB, X_KV_EXPIRES_AT, expiresAt);
       if (data.refresh_token) {
-        await setKvValue(env.DB, 'x_oauth2_refresh_token', data.refresh_token);
+        await setKvValue(env.DB, X_KV_REFRESH_TOKEN, data.refresh_token);
       }
       return {
         access_token: data.access_token,
-        refresh_token: data.refresh_token
+        refresh_token: data.refresh_token,
+        expires_at: expiresAt
       };
     }
   } catch {
@@ -127,38 +252,59 @@ async function refreshOAuth2Token(
   return null;
 }
 
+function parseTweetSuccess(data: any, username: string): XPostResult {
+  const tweetId = String(data?.data?.id || '').trim();
+  if (!tweetId) {
+    return { ok: false, error: 'X API response missing tweet ID' };
+  }
+  const cleanUser = (username || 'Antigravity_res').replace(/^@+/, '');
+  return {
+    ok: true,
+    tweetId,
+    xUrl: `https://x.com/${cleanUser}/status/${tweetId}`
+  };
+}
+
 /**
- * Post tweet via X API v2 Free (POST https://api.x.com/2/tweets)
- * Supports OAuth 2.0 Bearer (with D1 refresh token rotation) and OAuth 1.0a.
+ * Post strictly 0-URL breaking tweet via X API v2 (POST https://api.x.com/2/tweets).
+ * Uses D1 system_kv as the canonical OAuth 2.0 token store shared with local Mac ops-x-api-post.mjs.
  */
 export async function postTweetToX(
   env: IngestEnv,
   reset: ResetRecord
-): Promise<boolean> {
+): Promise<XPostResult> {
   const endpoint = 'https://api.x.com/2/tweets';
-  const appUrl = env.APP_URL || 'https://reset-antigravity.com';
+  let tweetText: string;
+  try {
+    tweetText = buildCloudBreakingTweetText(reset);
+  } catch (err: any) {
+    return { ok: false, error: err?.message || 'URL_COST_GUARD' };
+  }
 
-  const isPlanned = reset.event_kind === 'planned';
-  const tweetText = [
-    isPlanned
-      ? `📢 [PLANNED] Google Antigravity upcoming quota reset notice:`
-      : `⚡ Google Antigravity global quota reset confirmed!`,
-    ``,
-    `🕒 Time: ${reset.reset_at} (UTC)`,
-    `🔍 Source: ${reset.source_author || reset.source_type}`,
-    ``,
-    `Live telemetry & historical heatmaps:`,
-    `${appUrl}`,
-    ``,
-    `#Antigravity #GoogleAntigravity #QuotaReset`
-  ].join('\n');
+  const kvAccessToken = await getKvValue(env.DB, X_KV_ACCESS_TOKEN);
+  const kvRefreshToken = await getKvValue(env.DB, X_KV_REFRESH_TOKEN);
+  const kvExpiresAt = await getKvValue(env.DB, X_KV_EXPIRES_AT);
+  const username = (await getKvValue(env.DB, X_KV_USERNAME)) || 'Antigravity_res';
 
-  // 1. Prefer OAuth 2.0 User Context (with automatic refresh token rotation)
-  if (env.X_OAUTH2_ACCESS_TOKEN || env.X_OAUTH2_REFRESH_TOKEN) {
-    let accessToken = (await getKvValue(env.DB, 'x_oauth2_access_token')) || env.X_OAUTH2_ACCESS_TOKEN || '';
-    const refreshToken = (await getKvValue(env.DB, 'x_oauth2_refresh_token')) || env.X_OAUTH2_REFRESH_TOKEN || '';
+  const hasOAuth2 = Boolean(
+    kvAccessToken || kvRefreshToken || env.X_OAUTH2_ACCESS_TOKEN || env.X_OAUTH2_REFRESH_TOKEN
+  );
+
+  // 1. Prefer OAuth 2.0 User Context (D1 system_kv is canonical single source of truth)
+  if (hasOAuth2) {
+    let accessToken = kvAccessToken || env.X_OAUTH2_ACCESS_TOKEN || '';
+    const refreshToken = kvRefreshToken || env.X_OAUTH2_REFRESH_TOKEN || '';
+    const expiresMs = kvExpiresAt ? Date.parse(kvExpiresAt) : NaN;
+    const isNearExpiry = Number.isFinite(expiresMs) && Date.now() >= expiresMs - 120_000;
 
     try {
+      if ((!accessToken || isNearExpiry) && refreshToken && env.X_CLIENT_ID) {
+        const refreshed = await refreshOAuth2Token(env, refreshToken);
+        if (refreshed?.access_token) {
+          accessToken = refreshed.access_token;
+        }
+      }
+
       if (accessToken) {
         const resp = await fetch(endpoint, {
           method: 'POST',
@@ -168,8 +314,14 @@ export async function postTweetToX(
           },
           body: JSON.stringify({ text: tweetText })
         });
-        if (resp.ok) return true;
-        if (resp.status !== 401) return false;
+        if (resp.ok) {
+          const data = await resp.json().catch(() => ({}));
+          return parseTweetSuccess(data, username);
+        }
+        if (resp.status !== 401) {
+          const errText = await resp.text().catch(() => '');
+          return { ok: false, error: `X API HTTP ${resp.status}: ${errText.slice(0, 200)}` };
+        }
       }
 
       if (refreshToken && env.X_CLIENT_ID) {
@@ -183,13 +335,19 @@ export async function postTweetToX(
             },
             body: JSON.stringify({ text: tweetText })
           });
-          return retryResp.ok;
+          if (retryResp.ok) {
+            const data = await retryResp.json().catch(() => ({}));
+            return parseTweetSuccess(data, username);
+          }
+          const errText = await retryResp.text().catch(() => '');
+          return { ok: false, error: `X API retry HTTP ${retryResp.status}: ${errText.slice(0, 200)}` };
         }
+        return { ok: false, error: 'X OAuth2 token refresh failed' };
       }
-    } catch {
-      return false;
+      return { ok: false, error: 'X OAuth2 access token unauthorized and refresh unavailable' };
+    } catch (err: any) {
+      return { ok: false, error: err?.message || String(err) };
     }
-    return false;
   }
 
   // 2. Fallback to OAuth 1.0a
@@ -199,7 +357,7 @@ export async function postTweetToX(
     !env.X_ACCESS_TOKEN ||
     !env.X_ACCESS_SECRET
   ) {
-    return false;
+    return { ok: false, skipped: true, error: 'X API credentials unconfigured' };
   }
 
   try {
@@ -221,8 +379,13 @@ export async function postTweetToX(
       body: JSON.stringify({ text: tweetText })
     });
 
-    return resp.ok;
-  } catch {
-    return false;
+    if (!resp.ok) {
+      const errText = await resp.text().catch(() => '');
+      return { ok: false, error: `X OAuth1 HTTP ${resp.status}: ${errText.slice(0, 200)}` };
+    }
+    const data = await resp.json().catch(() => ({}));
+    return parseTweetSuccess(data, username);
+  } catch (err: any) {
+    return { ok: false, error: err?.message || String(err) };
   }
 }

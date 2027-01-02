@@ -1254,25 +1254,71 @@ test('Admin Notify Reset - enforces auth, 404/409/503 guards, and dispatches Res
   }
 });
 
-test('Email Failover - automatically falls back to Brevo when Resend returns 429 daily quota exceeded (single + batch)', async () => {
+test('Email Failover - single emails stay Resend-first -> Brevo, while batch resets use Brevo-first -> Resend failover', async () => {
   const ctx = { waitUntil() {} };
   const calls = [];
+  const loggedRows = [];
   const origFetch = globalThis.fetch;
 
-  globalThis.fetch = async (url, opts) => {
-    const u = String(url);
-    calls.push({ url: u, headers: opts?.headers, body: JSON.parse(opts?.body || '{}') });
-    if (u.startsWith('https://api.resend.com/')) {
-      return new Response(JSON.stringify({ name: 'daily_quota_exceeded', message: 'Daily limit reached' }), { status: 429 });
+  const makeMockDb = () => ({
+    prepare(sql) {
+      let args = [];
+      return {
+        bind(...vals) {
+          args = vals;
+          return this;
+        },
+        async first() {
+          if (sql.includes('FROM resets WHERE id = ?')) {
+            return {
+              id: 67,
+              event_uid: 'x-status-2136233307503525904',
+              reset_at: '2026-12-24T22:51:24.000Z',
+              status: 'published',
+              event_kind: 'confirmed',
+              scope: 'global',
+              source_type: 'x_rss',
+              source_url: 'https://x.com/_mohansolo/status/2136233307503525904',
+              source_author: '@_mohansolo',
+              summary_en: 'Holiday reset',
+              summary_zh: '圣诞重置',
+              notified_at: null
+            };
+          }
+          return null;
+        },
+        async all() {
+          return {
+            results: [
+              { email: 'en@example.com', locale: 'en', unsub_token_hash: 'hash_en_1234567890' },
+              { email: 'zh@example.com', locale: 'zh', unsub_token_hash: 'hash_zh_1234567890' }
+            ]
+          };
+        },
+        async run() {
+          if (sql.includes('INSERT INTO ingest_logs')) {
+            loggedRows.push({ source: args[0], status: args[1], detail: args[2] });
+          }
+          return { meta: { changes: 1 } };
+        }
+      };
     }
-    if (u === 'https://api.brevo.com/v3/smtp/email') {
-      return new Response(JSON.stringify({ messageId: '<brevo-ok-1>' }), { status: 201 });
-    }
-    return new Response('unexpected', { status: 500 });
-  };
+  });
 
   try {
-    // 1. Single email failover via POST /api/admin/ops-notify
+    // 1. Single email failover via POST /api/admin/ops-notify (Resend 429 -> Brevo)
+    globalThis.fetch = async (url, opts) => {
+      const u = String(url);
+      calls.push({ url: u, headers: opts?.headers, body: JSON.parse(opts?.body || '{}') });
+      if (u.startsWith('https://api.resend.com/')) {
+        return new Response(JSON.stringify({ name: 'daily_quota_exceeded', message: 'Daily limit reached' }), { status: 429 });
+      }
+      if (u === 'https://api.brevo.com/v3/smtp/email') {
+        return new Response(JSON.stringify({ messageId: '<brevo-ok-1>' }), { status: 201 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+
     const rSingle = await worker.fetch(
       new Request('https://reset-antigravity.com/api/admin/ops-notify', {
         method: 'POST',
@@ -1291,60 +1337,65 @@ test('Email Failover - automatically falls back to Brevo when Resend returns 429
     assert.equal(calls[1].url, 'https://api.brevo.com/v3/smtp/email');
     assert.equal(calls[1].headers['api-key'], 'xkeysib-test');
 
-    // 2. Batch reset email failover via POST /api/admin/resets/67/notify
+    // 2a. Batch reset email normal path: Brevo primary with messageVersions
     calls.length = 0;
-    const db = {
-      prepare(sql) {
-        return {
-          bind() { return this; },
-          async first() {
-            if (sql.includes('FROM resets WHERE id = ?')) {
-              return {
-                id: 67,
-                event_uid: 'x-status-2136233307503525904',
-                reset_at: '2026-12-24T22:51:24.000Z',
-                status: 'published',
-                event_kind: 'confirmed',
-                scope: 'global',
-                source_type: 'x_rss',
-                source_url: 'https://x.com/_mohansolo/status/2136233307503525904',
-                source_author: '@_mohansolo',
-                summary_en: 'Holiday reset',
-                summary_zh: '圣诞重置',
-                notified_at: null
-              };
-            }
-            return null;
-          },
-          async all() {
-            return {
-              results: [
-                { email: 'en@example.com', locale: 'en', unsub_token_hash: 'hash_en_1234567890' },
-                { email: 'zh@example.com', locale: 'zh', unsub_token_hash: 'hash_zh_1234567890' }
-              ]
-            };
-          },
-          async run() { return { meta: { changes: 1 } }; }
-        };
-      }
-    };
-
-    const rBatch = await worker.fetch(
+    loggedRows.length = 0;
+    const rBatchPrimary = await worker.fetch(
       new Request('https://reset-antigravity.com/api/admin/resets/67/notify', {
         method: 'POST',
         headers: { Authorization: 'Bearer tok' }
       }),
-      { DB: db, ADMIN_TOKEN: 'tok', RESEND_API_KEY: 're_full', BREVO_API_KEY: 'xkeysib-test' },
+      { DB: makeMockDb(), ADMIN_TOKEN: 'tok', RESEND_API_KEY: 're_full', BREVO_API_KEY: 'xkeysib-test' },
       ctx
     );
-    assert.equal(rBatch.status, 200);
-    const batchBody = await rBatch.json();
-    assert.equal(batchBody.success, true);
-    assert.equal(batchBody.sent, 2);
-    assert.deepEqual(batchBody.providersUsed, ['brevo']);
-    assert.equal(calls[0].url, 'https://api.resend.com/emails/batch');
-    assert.equal(calls[1].url, 'https://api.brevo.com/v3/smtp/email');
-    assert.ok(Array.isArray(calls[1].body.messageVersions));
+    assert.equal(rBatchPrimary.status, 200);
+    const batchPrimaryBody = await rBatchPrimary.json();
+    assert.equal(batchPrimaryBody.success, true);
+    assert.equal(batchPrimaryBody.sent, 2);
+    assert.equal(batchPrimaryBody.brevoSent, 2);
+    assert.equal(batchPrimaryBody.resendSent, 0);
+    assert.deepEqual(batchPrimaryBody.providersUsed, ['brevo']);
+    assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+    assert.ok(Array.isArray(calls[0].body.messageVersions));
+    assert.equal(loggedRows.length, 1);
+    assert.equal(loggedRows[0].source, 'reset_email');
+    assert.equal(loggedRows[0].status, 'ok');
+
+    // 2b. Batch reset email failover: Brevo 429 -> automatic Resend /emails/batch
+    calls.length = 0;
+    loggedRows.length = 0;
+    globalThis.fetch = async (url, opts) => {
+      const u = String(url);
+      calls.push({ url: u, headers: opts?.headers, body: JSON.parse(opts?.body || '{}') });
+      if (u === 'https://api.brevo.com/v3/smtp/email') {
+        return new Response('Daily quota reached', { status: 429 });
+      }
+      if (u === 'https://api.resend.com/emails/batch') {
+        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+      }
+      return new Response('unexpected', { status: 500 });
+    };
+
+    const rBatchFailover = await worker.fetch(
+      new Request('https://reset-antigravity.com/api/admin/resets/67/notify', {
+        method: 'POST',
+        headers: { Authorization: 'Bearer tok' }
+      }),
+      { DB: makeMockDb(), ADMIN_TOKEN: 'tok', RESEND_API_KEY: 're_ok', BREVO_API_KEY: 'xkeysib-full' },
+      ctx
+    );
+    assert.equal(rBatchFailover.status, 200);
+    const batchFailoverBody = await rBatchFailover.json();
+    assert.equal(batchFailoverBody.success, true);
+    assert.equal(batchFailoverBody.sent, 2);
+    assert.equal(batchFailoverBody.brevoSent, 0);
+    assert.equal(batchFailoverBody.resendSent, 2);
+    assert.deepEqual(batchFailoverBody.providersUsed, ['resend']);
+    assert.equal(calls[0].url, 'https://api.brevo.com/v3/smtp/email');
+    assert.equal(calls[1].url, 'https://api.resend.com/emails/batch');
+    assert.equal(loggedRows.length, 1);
+    assert.equal(loggedRows[0].source, 'reset_email');
+    assert.equal(loggedRows[0].status, 'ok');
   } finally {
     globalThis.fetch = origFetch;
   }

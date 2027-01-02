@@ -40,6 +40,11 @@ export interface CloudDispatchReceipt {
   rawText?: string;
   dispatchedAt: string;
   emailCount: number;
+  emailFailed?: number;
+  emailBrevoSent?: number;
+  emailResendSent?: number;
+  emailProviders?: Array<'brevo' | 'resend'>;
+  emailError?: string | null;
   telegramSent?: boolean;
   bannerUpdated: boolean;
   bannerId: string | null;
@@ -114,6 +119,11 @@ async function executeCloudTakeover(
   rawText: string,
   meta: {
     emailCount: number;
+    emailFailed?: number;
+    emailBrevoSent?: number;
+    emailResendSent?: number;
+    emailProviders?: Array<'brevo' | 'resend'>;
+    emailError?: string | null;
     telegram: boolean;
     takeoverReason: CloudTakeoverReason;
     macHeartbeatAt?: string | null;
@@ -160,6 +170,11 @@ async function executeCloudTakeover(
 
   const opsReport = await sendCloudBreakingOpsReport(env, reset, {
     emailCount: meta.emailCount,
+    emailFailed: meta.emailFailed,
+    emailBrevoSent: meta.emailBrevoSent,
+    emailResendSent: meta.emailResendSent,
+    emailProviders: meta.emailProviders,
+    emailError: meta.emailError,
     telegram: meta.telegram,
     banner,
     cachePurged,
@@ -193,6 +208,11 @@ async function executeCloudTakeover(
     rawText: (rawText || meta.priorReceipt?.rawText || '').slice(0, 800),
     dispatchedAt: new Date().toISOString(),
     emailCount: meta.emailCount,
+    emailFailed: meta.emailFailed,
+    emailBrevoSent: meta.emailBrevoSent,
+    emailResendSent: meta.emailResendSent,
+    emailProviders: meta.emailProviders,
+    emailError: meta.emailError ?? null,
     telegramSent: meta.telegram,
     bannerUpdated: Boolean(banner?.ok),
     bannerId: banner?.ok ? banner.bannerId : null,
@@ -238,7 +258,13 @@ export async function dispatchPublishedReset(
     isMacOnline(env.DB, nowMs)
   ]);
 
-  const emailCount = emailRes.status === 'fulfilled' ? emailRes.value.count : 0;
+  const emailPayload = emailRes.status === 'fulfilled' ? emailRes.value : null;
+  const emailCount = emailPayload ? emailPayload.count : 0;
+  const emailFailed = emailPayload ? emailPayload.failed : undefined;
+  const emailBrevoSent = emailPayload ? emailPayload.brevoSent : undefined;
+  const emailResendSent = emailPayload ? emailPayload.resendSent : undefined;
+  const emailProviders = emailPayload ? emailPayload.providersUsed : undefined;
+  const emailError = emailPayload?.error ?? (emailRes.status === 'rejected' ? String(emailRes.reason) : null);
   const telegramOk = tgRes.status === 'fulfilled' ? tgRes.value : false;
   const macStatus: MacOnlineStatus =
     macRes.status === 'fulfilled'
@@ -277,6 +303,11 @@ export async function dispatchPublishedReset(
       rawText: rawText.slice(0, 800),
       dispatchedAt: new Date(nowMs).toISOString(),
       emailCount,
+      emailFailed,
+      emailBrevoSent,
+      emailResendSent,
+      emailProviders,
+      emailError,
       telegramSent: telegramOk,
       bannerUpdated: false,
       bannerId: null,
@@ -305,6 +336,11 @@ export async function dispatchPublishedReset(
   // 4. Mac OFFLINE -> Cloud immediately takes over the full 3-minute closed loop
   const takeover = await executeCloudTakeover(env, reset, rawText, {
     emailCount,
+    emailFailed,
+    emailBrevoSent,
+    emailResendSent,
+    emailProviders,
+    emailError,
     telegram: telegramOk,
     takeoverReason: 'mac_offline',
     macHeartbeatAt: macStatus.lastHeartbeatAt
@@ -389,6 +425,11 @@ export async function checkPendingCloudTakeover(
 
   await executeCloudTakeover(env, reset, receipt.rawText || '', {
     emailCount: Number(receipt.emailCount || 0),
+    emailFailed: receipt.emailFailed,
+    emailBrevoSent: receipt.emailBrevoSent,
+    emailResendSent: receipt.emailResendSent,
+    emailProviders: receipt.emailProviders,
+    emailError: receipt.emailError ?? null,
     telegram: Boolean(receipt.telegramSent),
     takeoverReason: reason,
     macHeartbeatAt: receipt.macHeartbeatAt,

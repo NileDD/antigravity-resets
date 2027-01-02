@@ -105,7 +105,7 @@ test('New Year email templates render all 5 locales with Starlight palette and r
   }
 });
 
-test('105-subscriber broadcast fails over from Resend 429 on 3rd chunk to Brevo with 100% delivery', async () => {
+test('105-subscriber broadcast uses Brevo primary and fails over from Brevo 429 to Resend with 100% delivery', async () => {
   const locales = ['zh', 'zh-Hant', 'en', 'ja', 'ko'];
   const subs = Array.from({ length: 105 }, (_, i) => ({
     email: `user${i}@example.com`,
@@ -115,26 +115,27 @@ test('105-subscriber broadcast fails over from Resend 429 on 3rd chunk to Brevo 
   }));
   const db = createMemoryD1(subs);
   const prevFetch = globalThis.fetch;
-  let resendBatchCalls = 0;
+  let brevoCalls = 0;
   let brevoSentTotal = 0;
-  const brevoLocales = [];
+  let resendSentTotal = 0;
 
   globalThis.fetch = async (url, init) => {
     const u = String(url);
-    if (u === 'https://api.resend.com/emails/batch') {
-      resendBatchCalls++;
-      if (resendBatchCalls <= 2) {
-        return new Response(JSON.stringify({ data: [] }), { status: 200 });
+    if (u === 'https://api.brevo.com/v3/smtp/email') {
+      brevoCalls++;
+      if (brevoCalls <= 2) {
+        const payload = JSON.parse(String(init?.body || '{}'));
+        if (Array.isArray(payload.messageVersions)) {
+          brevoSentTotal += payload.messageVersions.length;
+        }
+        return new Response(JSON.stringify({ messageId: 'brevo-ok' }), { status: 201 });
       }
       return new Response('Daily email sending quota exceeded', { status: 429 });
     }
-    if (u === 'https://api.brevo.com/v3/smtp/email') {
-      const payload = JSON.parse(String(init?.body || '{}'));
-      if (Array.isArray(payload.messageVersions)) {
-        brevoSentTotal += payload.messageVersions.length;
-        brevoLocales.push(payload.subject);
-      }
-      return new Response(JSON.stringify({ messageId: 'brevo-ok' }), { status: 201 });
+    if (u === 'https://api.resend.com/emails/batch') {
+      const payload = JSON.parse(String(init?.body || '[]'));
+      resendSentTotal += Array.isArray(payload) ? payload.length : 0;
+      return new Response(JSON.stringify({ data: [] }), { status: 200 });
     }
     if (u === 'https://api.resend.com/emails') {
       return new Response(JSON.stringify({ id: 'ops-confirm-ok' }), { status: 200 });
@@ -156,10 +157,12 @@ test('105-subscriber broadcast fails over from Resend 429 on 3rd chunk to Brevo 
     assert.equal(res.totalActive, 105);
     assert.equal(res.sent, 105);
     assert.equal(res.failed, 0);
-    assert.equal(resendBatchCalls, 3);
-    assert.equal(brevoSentTotal, 5);
+    assert.equal(brevoCalls, 3);
+    assert.equal(brevoSentTotal, 42);
+    assert.equal(resendSentTotal, 63);
+    assert.equal(res.brevoSent, 42);
+    assert.equal(res.resendSent, 63);
     assert.deepEqual(res.providersUsed.sort(), ['brevo', 'resend']);
-    assert.ok(brevoLocales.length >= 1, 'Brevo handled remaining chunk');
 
     // Second call without force must be blocked by atomic D1 system_kv lock
     const dup = await sendNewYearBroadcast(
@@ -174,6 +177,8 @@ test('105-subscriber broadcast fails over from Resend 429 on 3rd chunk to Brevo 
     const stored = JSON.parse(db.kv.get(NEW_YEAR_EMAIL_KV_KEY));
     assert.equal(stored.status, 'sent');
     assert.equal(stored.sent, 105);
+    assert.equal(stored.brevoSent, 42);
+    assert.equal(stored.resendSent, 63);
   } finally {
     globalThis.fetch = prevFetch;
   }

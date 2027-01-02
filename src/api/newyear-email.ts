@@ -32,7 +32,9 @@ export interface NewYearStatusRecord {
   totalActive?: number;
   sent?: number;
   failed?: number;
-  providersUsed?: Array<'resend' | 'brevo'>;
+  brevoSent?: number;
+  resendSent?: number;
+  providersUsed?: Array<'brevo' | 'resend'>;
   lastErrorDetail?: string;
   chatUrl?: string;
 }
@@ -45,7 +47,9 @@ export interface NewYearBroadcastResult {
   totalActive?: number;
   sent?: number;
   failed?: number;
-  providersUsed?: Array<'resend' | 'brevo'>;
+  brevoSent?: number;
+  resendSent?: number;
+  providersUsed?: Array<'brevo' | 'resend'>;
   lastErrorDetail?: string;
   completedAt?: string;
 }
@@ -429,20 +433,32 @@ export async function sendNewYearPreviewEmail(
   };
 }
 
-async function sendBrevoLocaleGroup(
+async function sendBrevoLocaleGroup<
+  T extends { email: string; chatUrl: string; dashUrl: string; supportUrl: string; unsubUrl: string }
+>(
   env: EmailProviderEnv,
   sender: { name: string; email: string },
   subject: string,
   templateHtml: string,
-  recipients: Array<{ email: string; chatUrl: string; dashUrl: string; supportUrl: string; unsubUrl: string }>
-): Promise<{ sent: number; failed: number; error?: string }> {
+  recipients: T[]
+): Promise<{
+  sent: number;
+  failedChunks: T[];
+  exhausted: boolean;
+  error?: string;
+}> {
   let sent = 0;
-  let failed = 0;
   let lastError: string | undefined;
+  let exhausted = false;
+  const failedChunks: T[] = [];
   const BATCH_SIZE = 50;
 
   for (let i = 0; i < recipients.length; i += BATCH_SIZE) {
     const chunk = recipients.slice(i, i + BATCH_SIZE);
+    if (exhausted) {
+      failedChunks.push(...chunk);
+      continue;
+    }
     try {
       const resp = await fetch('https://api.brevo.com/v3/smtp/email', {
         method: 'POST',
@@ -470,16 +486,20 @@ async function sendBrevoLocaleGroup(
       if (resp.ok) {
         sent += chunk.length;
       } else {
-        failed += chunk.length;
-        lastError = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+        const bodyText = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+        lastError = `Brevo (${resp.status}): ${bodyText}`;
+        if (resp.status === 429 || resp.status === 402) {
+          exhausted = true;
+        }
+        failedChunks.push(...chunk);
       }
     } catch (err: any) {
-      failed += chunk.length;
-      lastError = err?.message || String(err);
+      lastError = `Brevo: ${err?.message || String(err)}`;
+      failedChunks.push(...chunk);
     }
   }
 
-  return { sent, failed, error: lastError };
+  return { sent, failedChunks, exhausted, error: lastError };
 }
 
 export async function readNewYearEmailStatus(db: D1Database): Promise<NewYearStatusRecord | null> {
@@ -609,19 +629,54 @@ export async function sendNewYearBroadcast(
 
   let sent = 0;
   let failed = 0;
+  let brevoSent = 0;
+  let resendSent = 0;
   let lastErrorDetail = '';
-  const providersSet = new Set<'resend' | 'brevo'>();
-  const brevoQueue: typeof enriched = [];
+  const providersSet = new Set<'brevo' | 'resend'>();
+  const resendQueue: typeof enriched = [];
 
-  if (env.RESEND_API_KEY) {
-    const BATCH_SIZE = 50;
-    let resendExhausted = false;
-    for (let i = 0; i < enriched.length; i += BATCH_SIZE) {
-      const chunk = enriched.slice(i, i + BATCH_SIZE);
-      if (resendExhausted) {
-        brevoQueue.push(...chunk);
+  if (env.BREVO_API_KEY) {
+    const sender = parseSender(DEFAULT_FROM, env);
+    const byLocale = new Map<NewYearLocale, typeof enriched>();
+    for (const item of enriched) {
+      const list = byLocale.get(item.locale) || [];
+      list.push(item);
+      byLocale.set(item.locale, list);
+    }
+
+    let brevoExhaustedGlobal = false;
+    for (const [loc, group] of byLocale.entries()) {
+      if (brevoExhaustedGlobal) {
+        if (env.RESEND_API_KEY) {
+          resendQueue.push(...group);
+        } else {
+          failed += group.length;
+        }
         continue;
       }
+      const tpl = getTpl(loc);
+      const res = await sendBrevoLocaleGroup(env, sender, tpl.subject, tpl.templateHtml, group);
+      sent += res.sent;
+      brevoSent += res.sent;
+      if (res.sent > 0) providersSet.add('brevo');
+      if (res.error) lastErrorDetail = res.error;
+      if (res.exhausted) brevoExhaustedGlobal = true;
+      if (res.failedChunks.length > 0) {
+        if (env.RESEND_API_KEY) {
+          resendQueue.push(...res.failedChunks);
+        } else {
+          failed += res.failedChunks.length;
+        }
+      }
+    }
+  } else if (env.RESEND_API_KEY) {
+    resendQueue.push(...enriched);
+  }
+
+  if (resendQueue.length > 0 && env.RESEND_API_KEY) {
+    const BATCH_SIZE = 50;
+    for (let i = 0; i < resendQueue.length; i += BATCH_SIZE) {
+      const chunk = resendQueue.slice(i, i + BATCH_SIZE);
       try {
         const resp = await fetch('https://api.resend.com/emails/batch', {
           method: 'POST',
@@ -634,47 +689,19 @@ export async function sendNewYearBroadcast(
 
         if (resp.ok) {
           sent += chunk.length;
+          resendSent += chunk.length;
           providersSet.add('resend');
         } else {
-          lastErrorDetail = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
-          if (resp.status === 429 || resp.status === 402) {
-            resendExhausted = true;
-          }
-          if (env.BREVO_API_KEY) {
-            brevoQueue.push(...chunk);
-          } else {
-            failed += chunk.length;
-          }
+          failed += chunk.length;
+          const bodyText = (await resp.text().catch(() => `HTTP ${resp.status}`)).slice(0, 300);
+          const errStr = `Resend (${resp.status}): ${bodyText}`;
+          lastErrorDetail = lastErrorDetail ? `${lastErrorDetail} | ${errStr}` : errStr;
         }
       } catch (err: any) {
-        lastErrorDetail = err?.message || String(err);
-        if (env.BREVO_API_KEY) {
-          brevoQueue.push(...chunk);
-        } else {
-          failed += chunk.length;
-        }
+        failed += chunk.length;
+        const errStr = `Resend: ${err?.message || String(err)}`;
+        lastErrorDetail = lastErrorDetail ? `${lastErrorDetail} | ${errStr}` : errStr;
       }
-    }
-  } else if (env.BREVO_API_KEY) {
-    brevoQueue.push(...enriched);
-  }
-
-  if (brevoQueue.length > 0 && env.BREVO_API_KEY) {
-    const sender = parseSender(DEFAULT_FROM, env);
-    const byLocale = new Map<NewYearLocale, typeof enriched>();
-    for (const item of brevoQueue) {
-      const list = byLocale.get(item.locale) || [];
-      list.push(item);
-      byLocale.set(item.locale, list);
-    }
-
-    for (const [loc, group] of byLocale.entries()) {
-      const tpl = getTpl(loc);
-      const res = await sendBrevoLocaleGroup(env, sender, tpl.subject, tpl.templateHtml, group);
-      sent += res.sent;
-      failed += res.failed;
-      if (res.sent > 0) providersSet.add('brevo');
-      if (res.error) lastErrorDetail = res.error;
     }
   }
 
@@ -696,6 +723,8 @@ export async function sendNewYearBroadcast(
       totalActive: subscribers.length,
       sent,
       failed,
+      brevoSent,
+      resendSent,
       providersUsed,
       lastErrorDetail: lastErrorDetail || undefined,
       chatUrl: chatBase
@@ -711,8 +740,8 @@ export async function sendNewYearBroadcast(
     await env.DB.prepare('INSERT INTO ingest_logs (source, status, detail) VALUES (?, ?, ?)')
       .bind(
         'newyear_email',
-        sent === 0 && failed > 0 ? 'error' : 'ok',
-        JSON.stringify({ triggerSource, totalActive: subscribers.length, sent, failed, providersUsed, lastErrorDetail })
+        sent === 0 && failed > 0 ? 'error' : failed > 0 ? 'partial' : 'ok',
+        JSON.stringify({ triggerSource, totalActive: subscribers.length, sent, failed, brevoSent, resendSent, providersUsed, lastErrorDetail })
       )
       .run();
   } catch {
@@ -729,7 +758,7 @@ export async function sendNewYearBroadcast(
         <h2 style="color:#fde68a;margin-top:0;">🎆 2027 跨年星辉关怀邮件群发完成</h2>
         <p style="color:#cbd5e1;line-height:1.7;">触发来源：<code>${escapeEmailHtml(triggerSource)}</code><br/>
         成功送达：<strong>${sent}</strong> / ${subscribers.length}（失败：${failed}）<br/>
-        邮件通道：<code>${escapeEmailHtml(providersUsed.join(', ') || 'none')}</code><br/>
+        邮件通道：<code>${escapeEmailHtml(providersUsed.join(', ') || 'none')}</code>（Brevo ${brevoSent} / Resend ${resendSent}）<br/>
         聊天群地址：<a href="${escapeEmailHtml(chatBase)}" style="color:#c4b5fd;">${escapeEmailHtml(chatBase)}</a><br/>
         完成时间 (UTC)：${escapeEmailHtml(completedAt)}</p>
         ${lastErrorDetail ? `<p style="color:#fca5a5;font-size:12px;">Fallback/Error: ${escapeEmailHtml(lastErrorDetail)}</p>` : ''}
@@ -742,6 +771,8 @@ export async function sendNewYearBroadcast(
     totalActive: subscribers.length,
     sent,
     failed,
+    brevoSent,
+    resendSent,
     providersUsed,
     lastErrorDetail: lastErrorDetail || undefined,
     completedAt
